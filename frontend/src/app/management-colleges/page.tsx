@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { fetchInstitutionsByCategory } from "../lib/api";
+import ManagementListingView from "../components/ManagementListingView";
+
+export const metadata: Metadata = {
+  title: "Top Management Colleges in India (2026–2027) - MBA / PGDM Fees & Placements",
+  description:
+    "Explore top MBA & PGDM colleges in India. Compare IIMs, premier Autonomous B-Schools, CAT/SNAP cutoffs, Finance & Marketing specializations, and audited placement CTC reports.",
+  keywords: [
+    "Top MBA Colleges in India",
+    "Best PGDM Colleges in Mumbai Pune",
+    "IIM CAT Cutoffs 2026",
+    "SNAP Accepted MBA Colleges",
+    "Highest Placement MBA Colleges",
+    "AACSB Accredited B-Schools India",
+    "MBA in Finance Colleges",
+  ],
+  alternates: {
+    canonical: "https://proeduserv.com/management-colleges",
+  },
+  openGraph: {
+    title: "Top Management Colleges in India (MBA / PGDM) | ProEduServ",
+    description:
+      "Find top-ranked business schools in India. Compare CAT cutoffs, average packages up to ₹33+ LPA, course fees, and global accreditations.",
+    url: "https://proeduserv.com/management-colleges",
+    siteName: "ProEduServ",
+    type: "website",
+  },
+};
+
+export default async function ManagementCollegesPage() {
+  const managementColleges = await fetchInstitutionsByCategory("management");
+
+  return <ManagementListingView initialInstitutions={managementColleges} />;
+}

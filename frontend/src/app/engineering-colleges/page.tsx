@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { fetchInstitutionsByCategory } from "../lib/api";
+import EngineeringListingView from "../components/EngineeringListingView";
+
+export const metadata: Metadata = {
+  title: "Top Engineering Colleges in India (2026–2027) - B.Tech Cutoffs, NIRF & Placements",
+  description:
+    "Compare top engineering colleges in India including IITs, NITs, and premier Autonomous institutions. Filter by CSE, AI & Data Science branches, JEE Main cutoffs, and verified placement packages.",
+  keywords: [
+    "Top Engineering Colleges in India",
+    "B.Tech Colleges Cutoff 2026",
+    "Engineering Colleges in Pune",
+    "Autonomous Engineering Colleges",
+    "Government Engineering Colleges",
+    "Highest Placement B.Tech Colleges",
+    "MHT CET Engineering Colleges",
+  ],
+  alternates: {
+    canonical: "https://proeduserv.com/engineering-colleges",
+  },
+  openGraph: {
+    title: "Top Engineering Colleges in India (B.Tech / M.Tech) | ProEduServ",
+    description:
+      "Find premier engineering faculties across India. Audited placement CTC, JEE Main cutoffs, NAAC accreditations, and annual tuition fees.",
+    url: "https://proeduserv.com/engineering-colleges",
+    siteName: "ProEduServ",
+    type: "website",
+  },
+};
+
+export default async function EngineeringCollegesPage() {
+  const engineeringColleges = await fetchInstitutionsByCategory("engineering");
+
+  return <EngineeringListingView initialInstitutions={engineeringColleges} />;
+}

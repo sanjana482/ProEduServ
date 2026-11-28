@@ -1,0 +1,34 @@
+# Python / Django Backend
+backend/.venv/
+.venv/
+venv/
+**/__pycache__/
+*.py[cod]
+backend/db.sqlite3
+backend/staticfiles/
+backend/media/
+
+# Environment Secrets (NEVER commit .env!)
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env.local
+
+# Next.js / Node Frontend
+frontend/node_modules/
+node_modules/
+frontend/.next/
+frontend/out/
+npm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Root temporary scratch scripts
+/*.py
+/converted_sections.tsx
+/extracted_sections.html
