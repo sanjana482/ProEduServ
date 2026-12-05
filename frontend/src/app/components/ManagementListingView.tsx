@@ -26,6 +26,8 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("recommended");
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 20;
 
   // Accordion Group state
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
@@ -222,6 +224,30 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
     sortBy,
   ]);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    selectedStates,
+    selectedCities,
+    selectedOwnership,
+    selectedInstituteTypes,
+    selectedCourses,
+    selectedSpecializations,
+    selectedExams,
+    selectedAccreditations,
+    minFee,
+    maxFee,
+    minCtc,
+    sortBy,
+  ]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredColleges.length / PAGE_SIZE));
+  const paginatedColleges = useMemo(
+    () => filteredColleges.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [filteredColleges, currentPage]
+  );
+
   // SEO Breadcrumb & ItemList Schema
   const breadcrumbs = [
     { name: "Home", url: "/" },
@@ -230,7 +256,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
 
   const schemaItems = filteredColleges.map((i) => ({
     name: i.name,
-    url: `/institution/${i.slug}`,
+    url: `/college/${i.slug}`,
     description: i.shortDescription,
     image: i.image,
     rating: i.rating,
@@ -659,11 +685,11 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
               </div>
             ) : (
               <div className="space-y-6">
-                {filteredColleges.map((college) => {
+                {paginatedColleges.map((college) => {
                   const bestCourse = college.courses[0];
-                  const highestCtc = Math.max(...college.courses.map((c) => c.highestPackage || 0));
-                  const avgCtc = Math.max(...college.courses.map((c) => c.avgPackage || 0));
-                  const totalFee = bestCourse.totalFee || bestCourse.annualFee * 2;
+                  const highestCtc = college.courses.length ? Math.max(...college.courses.map((c) => c.highestPackage || 0)) : 0;
+                  const avgCtc = college.courses.length ? Math.max(...college.courses.map((c) => c.avgPackage || 0)) : 0;
+                  const totalFee = bestCourse ? (bestCourse.totalFee || bestCourse.annualFee * 2) : 0;
 
                   return (
                     <article
@@ -712,7 +738,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
 
                           {/* Title & Location */}
                           <h2 className="font-serif text-xl sm:text-2xl font-bold text-primary hover:text-secondary transition-colors">
-                            <Link href={`/institution/${college.slug}`}>{college.name}</Link>
+                            <Link href={`/college/${college.slug}`}>{college.name}</Link>
                           </h2>
                           <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-1">
                             <span className="material-symbols-outlined text-xs text-secondary">location_on</span>
@@ -741,7 +767,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
                             </div>
                             <div>
                               <span className="text-[10px] text-outline uppercase font-bold block">Exams Accepted</span>
-                              <span className="font-semibold text-primary truncate block">{bestCourse.examsAccepted.join(", ")}</span>
+                              <span className="font-semibold text-primary truncate block">{bestCourse?.examsAccepted?.join(", ") || "N/A"}</span>
                             </div>
                           </div>
 
@@ -764,13 +790,13 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
                           </div>
                           <div className="flex items-center gap-2">
                             <Link
-                              href={`/institution/${college.slug}`}
+                              href={`/college/${college.slug}`}
                               className="px-4 py-2 rounded-xl text-xs font-bold text-primary bg-primary-container/15 hover:bg-primary hover:text-on-primary transition-all"
                             >
                               Cutoffs &amp; Fees
                             </Link>
                             <Link
-                              href={`/institution/${college.slug}#enquiry`}
+                              href={`/college/${college.slug}#enquiry`}
                               className="px-4 py-2 rounded-xl text-xs font-bold text-on-secondary bg-secondary hover:bg-secondary/90 transition-all shadow-sm"
                             >
                               Apply / Enquire
@@ -781,6 +807,42 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
                     </article>
                   );
                 })}
+
+                {totalPages > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-primary-container/10">
+                    <span className="text-xs text-on-surface-variant font-medium">
+                      Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredColleges.length)} of{" "}
+                      {filteredColleges.length} colleges
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={currentPage === 1}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.max(1, p - 1));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold border border-primary-container/20 text-primary disabled:opacity-40 hover:bg-primary-container/10 transition-colors"
+                      >
+                        Previous
+                      </button>
+                      <span className="text-xs font-bold text-primary px-2">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={currentPage === totalPages}
+                        onClick={() => {
+                          setCurrentPage((p) => Math.min(totalPages, p + 1));
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary disabled:opacity-40 hover:bg-primary-container transition-colors"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

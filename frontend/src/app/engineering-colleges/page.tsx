@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { fetchInstitutionsByCategory } from "../lib/api";
-import EngineeringListingView from "../components/EngineeringListingView";
+import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
   title: "Top Engineering Colleges in India (2026–2027) - B.Tech Cutoffs, NIRF & Placements",
@@ -31,5 +31,5 @@ export const metadata: Metadata = {
 export default async function EngineeringCollegesPage() {
   const engineeringColleges = await fetchInstitutionsByCategory("engineering");
 
-  return <EngineeringListingView initialInstitutions={engineeringColleges} />;
+  return <StateCategoryListingClient stateSlug="india" forcedCategory="engineering" initialInstitutions={engineeringColleges} />;
 }

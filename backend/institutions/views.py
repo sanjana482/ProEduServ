@@ -1,17 +1,15 @@
 from django.db.models import Q
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from .models import (
     Institution,
     Enquiry,
     Review,
-    BoardMaster,
-    OwnershipMaster,
+    UniversityMaster,
     InstituteTypeMaster,
     EntranceExamMaster,
     SpecializationMaster,
-    AccreditationMaster,
     FacilityMaster,
     StateMaster,
 )
@@ -28,12 +26,30 @@ class InstitutionViewSet(viewsets.ReadOnlyModelViewSet):
         return super().paginate_queryset(queryset)
 
     def get_queryset(self):
-        qs = Institution.objects.prefetch_related("courses").all()
+        qs = (
+            Institution.objects.select_related("university", "review_summary", "school_profile")
+            .prefetch_related(
+                "categories",
+                "accreditation_records",
+                "institution_facilities__facility",
+                "media_items",
+                "courses__course_exams__exam",
+                "courses__fee_items",
+                "placement_records",
+                "recruiters",
+                "cutoff_records",
+                "scholarships",
+                "ranking_records",
+                "admission_events__exam",
+            )
+            .all()
+        )
         p = self.request.query_params
 
         category = p.get("category")
         if category:
-            qs = qs.filter(category=category)
+            cat_lower = category.lower()
+            qs = qs.filter(Q(category=cat_lower) | Q(categories__category=cat_lower)).distinct()
 
         state = p.get("state")
         if state:
@@ -45,15 +61,15 @@ class InstitutionViewSet(viewsets.ReadOnlyModelViewSet):
 
         board = p.get("board")
         if board:
-            qs = qs.filter(board__iexact=board)
+            qs = qs.filter(school_profile__board__iexact=board)
 
         gender = p.get("gender")
         if gender:
-            qs = qs.filter(gender__iexact=gender)
+            qs = qs.filter(school_profile__gender__iexact=gender)
 
         boarding_type = p.get("boarding_type")
         if boarding_type:
-            qs = qs.filter(boarding_type__iexact=boarding_type)
+            qs = qs.filter(school_profile__boarding_type__iexact=boarding_type)
 
         ownership = p.get("ownership")
         if ownership:
@@ -69,8 +85,8 @@ class InstitutionViewSet(viewsets.ReadOnlyModelViewSet):
                 Q(name__icontains=q)
                 | Q(city__icontains=q)
                 | Q(state__icontains=q)
-                | Q(board__icontains=q)
-                | Q(courses__branch_or_specialization__icontains=q)
+                | Q(school_profile__board__icontains=q)
+                | Q(courses__specialization__icontains=q)
             ).distinct()
 
         return qs
@@ -90,17 +106,15 @@ class ReviewViewSet(viewsets.ModelViewSet):
 
 @api_view(["GET"])
 def master_meta(request):
-    """Returns all Super Admin Master Tables dynamically (no hardcoded dropdowns)."""
+    """Returns all Master Tables dynamically (no hardcoded dropdowns)."""
     return Response(
         {
-            "boards": list(BoardMaster.objects.values("name", "label")),
-            "ownerships": list(OwnershipMaster.objects.values_list("name", flat=True)),
-            "instituteTypes": list(InstituteTypeMaster.objects.values("category", "name")),
-            "entranceExams": list(EntranceExamMaster.objects.values("category", "name")),
-            "specializations": list(SpecializationMaster.objects.values("category", "name")),
-            "accreditations": list(AccreditationMaster.objects.values_list("name", flat=True)),
-            "facilities": list(FacilityMaster.objects.values_list("name", flat=True)),
+            "ownerships": [c[0] for c in Institution.OWNERSHIP_CHOICES],
+            "instituteTypes": list(InstituteTypeMaster.objects.values_list("name", flat=True)),
+            "entranceExams": list(EntranceExamMaster.objects.values_list("name", flat=True)),
+            "specializations": list(SpecializationMaster.objects.values_list("name", flat=True)),
+            "universities": list(UniversityMaster.objects.values_list("name", flat=True)),
+            "facilities": list(FacilityMaster.objects.values("name", "icon")),
             "states": list(StateMaster.objects.values("name", "slug")),
-        },
-        status=status.HTTP_200_OK,
+        }
     )

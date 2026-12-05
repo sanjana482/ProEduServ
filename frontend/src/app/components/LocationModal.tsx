@@ -46,13 +46,16 @@ export default function LocationModal({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (initialCategory) {
+      setSelectedCategory(initialCategory as CategoryLabel);
+    }
     const pref = readPreference();
     if (pref) {
-      setSelectedCategory(pref.category);
+      if (!initialCategory) setSelectedCategory(pref.category);
       if (pref.kind === "city") setBrowseTab("cities");
       else if (pref.kind === "state") setBrowseTab("states");
     }
-  }, [isOpen]);
+  }, [isOpen, initialCategory]);
 
   if (!isOpen) return null;
 
@@ -395,10 +398,43 @@ export default function LocationModal({
         onSelectLocation(itemToApply.name, selectedCategory);
       }
       onClose();
+      const catRoute = selectedCategory.toLowerCase().includes("engineering")
+        ? "engineering-colleges"
+        : selectedCategory.toLowerCase().includes("management")
+        ? "management-colleges"
+        : "boarding-schools";
+
       if (browseTab === "states") {
-        router.push(`/states/${itemToApply.slug}`);
+        router.push(`/${catRoute}/${itemToApply.slug}`);
       } else {
-        router.push(`/city/${itemToApply.slug}`);
+        const cityStateMap: Record<string, string> = {
+          pune: "maharashtra",
+          mumbai: "maharashtra",
+          nagpur: "maharashtra",
+          nashik: "maharashtra",
+          bengaluru: "karnataka",
+          bangalore: "karnataka",
+          mysuru: "karnataka",
+          manipal: "karnataka",
+          dehradun: "uttarakhand",
+          mussoorie: "uttarakhand",
+          roorkee: "uttarakhand",
+          delhi: "delhi-ncr",
+          noida: "uttar-pradesh",
+          gurugram: "haryana",
+          hyderabad: "telangana",
+          chennai: "tamil-nadu",
+          jaipur: "rajasthan",
+          kolkata: "west-bengal",
+          ahmedabad: "gujarat",
+          chandigarh: "punjab",
+        };
+        const stSlug = cityStateMap[itemToApply.slug.toLowerCase()];
+        if (stSlug) {
+          router.push(`/${catRoute}/${stSlug}/${itemToApply.slug}`);
+        } else {
+          router.push(`/city/${itemToApply.slug}`);
+        }
       }
     } else {
       savePreference({
@@ -465,7 +501,7 @@ export default function LocationModal({
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs md:text-sm font-semibold transition-all duration-200 cursor-pointer ${
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs md:text-sm font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                       isSelected
                         ? "bg-[#430d6e] text-white shadow-md shadow-purple-900/20"
                         : "bg-white border border-slate-200 text-slate-700 hover:border-purple-300 hover:bg-purple-50/30"
@@ -482,7 +518,7 @@ export default function LocationModal({
                         <span className="w-1.5 h-1.5 rounded-full bg-[#430d6e]"></span>
                       )}
                     </span>
-                    <span>{cat}</span>
+                    <span>{cat.replace(/\s*\([^)]*\)/g, "")}</span>
                   </button>
                 );
               })}
@@ -510,54 +546,54 @@ export default function LocationModal({
             </div>
           </div>
 
-          {/* BROWSE BY TABS & ALL LINK */}
+          {/* TABS */}
           <div className="flex items-center justify-between pt-1 flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Browse By:
-              </span>
-              <div className="inline-flex bg-slate-100 p-1 rounded-full text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setBrowseTab("states")}
-                  className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
-                    browseTab === "states"
-                      ? "bg-[#f0e3ff] text-[#430d6e] shadow-sm font-bold"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  All States (28)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBrowseTab("cities")}
-                  className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
-                    browseTab === "cities"
-                      ? "bg-[#f0e3ff] text-[#430d6e] shadow-sm font-bold"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Top Hub Cities
-                </button>
-              </div>
+            <div className="inline-flex bg-slate-100 p-1 rounded-full text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setBrowseTab("states")}
+                className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                  browseTab === "states"
+                    ? "bg-[#f0e3ff] text-[#430d6e] shadow-sm font-bold"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                All States (28)
+              </button>
+              <button
+                type="button"
+                onClick={() => setBrowseTab("cities")}
+                className={`px-4 py-1.5 rounded-full transition-all cursor-pointer ${
+                  browseTab === "cities"
+                    ? "bg-[#f0e3ff] text-[#430d6e] shadow-sm font-bold"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Top Hub Cities
+              </button>
             </div>
-
-            <Link
-              href="/states"
-              onClick={onClose}
-              className="text-xs font-bold text-primary hover:text-secondary flex items-center gap-1.5 transition-colors"
-            >
-              <span className="material-symbols-outlined text-base text-secondary">
-                hub
-              </span>
-              <span>View All 14,500+ Institutes in India →</span>
-            </Link>
           </div>
 
-          {/* 16 CARDS GRID */}
+          {/* CARDS GRID */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
             {filteredList.map((item) => {
               const isSelected = selectedItem?.id === item.id;
+              const fallbackIcons: Record<string, string> = {
+                uttarakhand: "landscape",
+                maharashtra: "location_city",
+                karnataka: "memory",
+                "tamil-nadu": "temple_hindu",
+                "delhi-ncr": "account_balance",
+                "uttar-pradesh": "fort",
+                pune: "school",
+                mumbai: "apartment",
+                bengaluru: "hub",
+                dehradun: "forest",
+                delhi: "account_balance",
+                hyderabad: "domain",
+                chennai: "beach_access",
+              };
+              const iconName = item.icon || fallbackIcons[item.id] || "location_on";
               return (
                 <div
                   key={item.id}
@@ -571,38 +607,22 @@ export default function LocationModal({
                       : "bg-[#fbf7fd] hover:bg-purple-50/70 border-purple-100/70 hover:border-purple-300 shadow-sm hover:shadow"
                   }`}
                 >
-                  {/* Thumbnail / Icon */}
-                  {item.img ? (
-                    <div className="w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-slate-200 shadow-inner">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.img}
-                        alt={item.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner group-hover:scale-105 transition-transform duration-200"
-                      style={{
-                        backgroundColor: item.iconBg || "#f3e8ff",
-                        color: item.iconColor || "#5b2a86",
-                      }}
-                    >
-                      <span className="material-symbols-outlined text-2xl">
-                        {item.icon || "location_on"}
-                      </span>
-                    </div>
-                  )}
+                  {/* State / City Icon */}
+                  <div
+                    className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-inner group-hover:scale-105 transition-transform duration-200"
+                    style={{
+                      backgroundColor: item.iconBg || "#f3e8ff",
+                      color: item.iconColor || "#5b2a86",
+                    }}
+                  >
+                    <span className="material-symbols-outlined text-2xl">{iconName}</span>
+                  </div>
 
-                  {/* Name and count */}
+                  {/* Name only */}
                   <div className="min-w-0 flex-1">
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-primary truncate transition-colors">
                       {item.name}
                     </h4>
-                    <p className="text-[11px] font-medium text-slate-500 mt-0.5 truncate">
-                      {item.count}
-                    </p>
                   </div>
                 </div>
               );
@@ -630,23 +650,16 @@ export default function LocationModal({
         <div className="px-6 md:px-8 py-4 bg-slate-50/80 border-t border-purple-50 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Covering 28 States &amp; 8 Union Territories with verified entrance quotas</span>
+            <span>Pick a state or city to explore verified campuses, courses, and admission details.</span>
           </div>
 
           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
             <button
               type="button"
-              onClick={handleClear}
-              className="text-xs font-semibold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-xl hover:bg-slate-200/60 transition-colors cursor-pointer"
-            >
-              Clear Filters
-            </button>
-            <button
-              type="button"
               onClick={() => handleApply()}
               className="bg-[#430d6e] hover:bg-[#5b2a86] text-white text-xs md:text-sm font-bold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Apply Location Filter</span>
+              <span>Confirm Location</span>
               <span className="material-symbols-outlined text-base">check</span>
             </button>
           </div>

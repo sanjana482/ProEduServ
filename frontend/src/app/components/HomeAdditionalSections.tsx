@@ -1,11 +1,74 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import EngineeringDiscoveryWidgets from "./EngineeringDiscoveryWidgets";
+import { readPreference, PREF_EVENT } from "../lib/preferences";
+
+interface ShowcaseItem {
+  id: number;
+  name: string;
+  slug: string;
+  city: string;
+  state: string;
+  rating: number;
+  badge?: string;
+  kind: "college" | "boarding_school";
+}
+
+interface BlogItem {
+  id: number;
+  title: string;
+  slug: string;
+  excerpt: string;
+  category: string;
+  author_name?: string;
+  created_at?: string;
+}
 
 export default function HomeAdditionalSections() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("Engineering");
+  const [recommendedItems, setRecommendedItems] = useState<ShowcaseItem[]>([]);
+  const [liveBlogs, setLiveBlogs] = useState<BlogItem[]>([]);
+
+  useEffect(() => {
+    const syncPref = () => {
+      const pref = readPreference();
+      if (pref?.category) setSelectedCategory(pref.category);
+    };
+    syncPref();
+    window.addEventListener(PREF_EVENT, syncPref);
+    return () => window.removeEventListener(PREF_EVENT, syncPref);
+  }, []);
+
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+    let active = true;
+    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data && Array.isArray(data.recommended)) {
+          setRecommendedItems(data.recommended);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/blogs/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data)) {
+          setLiveBlogs(data.slice(0, 3));
+        } else if (active && data && Array.isArray(data.results)) {
+          setLiveBlogs(data.results.slice(0, 3));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCategory]);
 
   const toggleFaq = (index: number) => {
     setOpenFaq(openFaq === index ? null : index);
@@ -36,7 +99,7 @@ export default function HomeAdditionalSections() {
 
   return (
     <>
-      {/* SECTION: How ProEduServ Works (Warm Ambient Gradient & Glowing Step Cards) */}
+      {/* SECTION: How ProEduServ Works (Guided 4-Step Instructions) */}
       <section className="w-full py-20 md:py-28 bg-gradient-to-b from-[#fbf4ff] via-[#fdf6f0] to-[#f7eeff] border-y border-purple-200/50 relative overflow-hidden">
         <div className="absolute -top-32 right-10 w-96 h-96 bg-purple-200/40 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute bottom-0 left-8 w-80 h-80 bg-amber-200/30 rounded-full blur-3xl pointer-events-none"></div>
@@ -49,96 +112,92 @@ export default function HomeAdditionalSections() {
               How ProEduServ Works
             </h2>
             <p className="text-base md:text-lg text-on-surface-variant">
-              A zero-brokerage, transparent four-stage pathway engineered to eliminate conflicting advice and pair families with the ideal campus.
+              Follow these 4 simple steps to shortlist verified schools and colleges, compare real fees &amp; placements, and enquire directly.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Step 01 */}
             <div className="bg-surface-container-lowest rounded-[22px] p-6 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 border-2 border-purple-200/70 flex flex-col justify-between relative group">
               <div className="absolute -top-3 left-6 bg-primary text-white text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full shadow-md flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Step 01 • Instant
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Step 01 • Select
               </div>
               <div className="pt-3 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-purple-100 text-primary flex items-center justify-center shadow-inner mb-5 group-hover:scale-110 transition-transform">
                   <span className="material-symbols-outlined text-3xl">travel_explore</span>
                 </div>
-                <h3 className="text-xl text-primary font-bold mb-2">Discover &amp; Compare</h3>
+                <h3 className="text-xl text-primary font-bold mb-2">Pick Stream &amp; Location</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed">
-                  Filter across 14,500+ verified institutes, real audited annual fees, faculty-student ratios, and NIRF cutoffs.
+                  Click Location or Institutes in the top bar, choose Boarding, Management, or Engineering, and select your preferred state or city.
                 </p>
               </div>
               <div className="pt-4 border-t border-purple-100 flex items-center gap-2 text-xs text-primary font-bold">
                 <span className="material-symbols-outlined text-base text-secondary-container" style={{ fontVariationSettings: "'FILL' 1" }}>
                   verified
                 </span>
-                100% Audited Fees
+                State &amp; City Filters
               </div>
             </div>
 
-            {/* Step 02 */}
             <div className="bg-surface-container-lowest rounded-[22px] p-6 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 border-2 border-amber-200/80 flex flex-col justify-between relative group">
               <div className="absolute -top-3 left-6 bg-secondary text-white text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full shadow-md flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-200"></span> Step 02 • 1-on-1
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-200"></span> Step 02 • Evaluate
               </div>
               <div className="pt-3 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-amber-100 text-secondary flex items-center justify-center shadow-inner mb-5 group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined text-3xl">psychology_alt</span>
+                  <span className="material-symbols-outlined text-3xl">fact_check</span>
                 </div>
-                <h3 className="text-xl text-secondary font-bold mb-2">Unbiased Counseling</h3>
+                <h3 className="text-xl text-secondary font-bold mb-2">Check Fees &amp; Cutoffs</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed">
-                  Connect directly with certified senior counselors specialized in Boarding Schools, top MBA, and B.Tech entrance quotas.
+                  Open any campus profile to inspect course eligibility, annual tuition fees, entrance exams accepted, and past cutoff ranks.
                 </p>
               </div>
               <div className="pt-4 border-t border-amber-100 flex items-center gap-2 text-xs text-secondary font-bold">
                 <span className="material-symbols-outlined text-base text-secondary-container" style={{ fontVariationSettings: "'FILL' 1" }}>
                   verified
                 </span>
-                Non-Commissioned Mentors
+                Transparent Fee Data
               </div>
             </div>
 
-            {/* Step 03 */}
             <div className="bg-surface-container-lowest rounded-[22px] p-6 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 border-2 border-indigo-200/70 flex flex-col justify-between relative group">
               <div className="absolute -top-3 left-6 bg-indigo-900 text-white text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full shadow-md flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-300"></span> Step 03 • Immersive
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-300"></span> Step 03 • Compare
               </div>
               <div className="pt-3 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center shadow-inner mb-5 group-hover:scale-110 transition-transform">
-                  <span className="material-symbols-outlined text-3xl">view_in_ar</span>
+                  <span className="material-symbols-outlined text-3xl">compare_arrows</span>
                 </div>
-                <h3 className="text-xl text-indigo-950 font-bold mb-2">Verified Walkthroughs</h3>
+                <h3 className="text-xl text-indigo-950 font-bold mb-2">Shortlist &amp; Compare</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed">
-                  Explore interactive 360-degree virtual walkthroughs or schedule fast-track in-person parent campus passes.
+                  Shortlist your top choices and compare placements, highest/average packages, rankings, and campus facilities side by side.
                 </p>
               </div>
               <div className="pt-4 border-t border-indigo-100 flex items-center gap-2 text-xs text-indigo-900 font-bold">
                 <span className="material-symbols-outlined text-base text-indigo-600" style={{ fontVariationSettings: "'FILL' 1" }}>
                   verified
                 </span>
-                Hostel &amp; Lab Audits
+                Side-by-Side Comparison
               </div>
             </div>
 
-            {/* Step 04 */}
             <div className="bg-surface-container-lowest rounded-[22px] p-6 shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 border-2 border-emerald-200/80 flex flex-col justify-between relative group">
               <div className="absolute -top-3 left-6 bg-emerald-800 text-white text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full shadow-md flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> Step 04 • Official
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-300"></span> Step 04 • Enquire
               </div>
               <div className="pt-3 mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-inner mb-5 group-hover:scale-110 transition-transform">
                   <span className="material-symbols-outlined text-3xl">verified_user</span>
                 </div>
-                <h3 className="text-xl text-emerald-950 font-bold mb-2">Direct Allotment</h3>
+                <h3 className="text-xl text-emerald-950 font-bold mb-2">Enquire &amp; Apply</h3>
                 <p className="text-sm text-on-surface-variant leading-relaxed">
-                  Track application rounds, scholarship evaluations, and fee escrow deposits directly with institute authorities.
+                  Submit a quick enquiry on the college profile to get admission dates, brochure details, and direct guidance with zero brokerage.
                 </p>
               </div>
               <div className="pt-4 border-t border-emerald-100 flex items-center gap-2 text-xs text-emerald-900 font-bold">
                 <span className="material-symbols-outlined text-base text-emerald-600" style={{ fontVariationSettings: "'FILL' 1" }}>
                   verified
                 </span>
-                Zero Intermediaries
+                Zero Hidden Charges
               </div>
             </div>
           </div>
@@ -172,6 +231,58 @@ export default function HomeAdditionalSections() {
             </Link>
           </div>
 
+          {/* Recommended Institutes Grid (Dynamic from Super Admin / Plan Purchases) */}
+          {recommendedItems.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              {recommendedItems.slice(0, 4).map((item) => {
+                const detailHref = item.kind === "boarding_school" ? `/boarding-schools/${item.slug}` : `/college/${item.slug}`;
+                return (
+                  <div
+                    key={`${item.kind}-${item.id}`}
+                    className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group"
+                  >
+                    <div>
+                      <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center p-4 text-white">
+                        <span className="material-symbols-outlined text-4xl opacity-90">
+                          {item.kind === "boarding_school" ? "school" : "account_balance"}
+                        </span>
+                        <span className="absolute top-3 left-3 bg-purple-900/90 text-white text-[11px] font-bold px-3 py-1 rounded-full backdrop-blur-md shadow-sm">
+                          {item.badge || "Recommended"}
+                        </span>
+                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-xs font-bold">
+                          <span className="flex items-center gap-1 bg-black/40 px-2.5 py-0.5 rounded-lg backdrop-blur-sm">
+                            <span className="material-symbols-outlined text-amber-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                            {Number(item.rating || 4.7).toFixed(1)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-5">
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-1">
+                          <span className="material-symbols-outlined text-sm text-secondary-container">location_on</span>
+                          {item.city}, {item.state}
+                        </div>
+                        <h3 className="font-serif text-lg font-bold text-slate-900 group-hover:text-primary transition-colors line-clamp-2 mb-2">
+                          {item.name}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                          Verified {selectedCategory} institution recommended for academic quality and transparent admissions.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="px-5 pb-5">
+                      <Link
+                        href={detailHref}
+                        className="w-full inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-container text-white text-xs font-bold py-2.5 rounded-xl transition-all"
+                      >
+                        <span>View Profile</span>
+                        <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           {/* Recommended Institutes Grid (4 Distinct Cards across categories) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Card 1: Mayo College, Ajmer */}
@@ -413,7 +524,7 @@ export default function HomeAdditionalSections() {
         </div>
       </section>
 
-      {/* SECTION: Highest Rated Schools & Colleges (High Rating Institutes in Exact Voices of Trust Deck Format) */}
+      {/* SECTION: Education Blogs & Admission Guides (Dark Purple Deck Format) */}
       <section className="w-full py-20 md:py-28 bg-[#1f1633] text-white relative overflow-hidden">
         <div className="absolute -left-20 top-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -right-20 top-10 w-96 h-96 bg-amber-600/15 rounded-full blur-3xl pointer-events-none"></div>
@@ -421,143 +532,157 @@ export default function HomeAdditionalSections() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
             <div>
               <span className="text-xs text-secondary-fixed font-bold uppercase tracking-wider block mb-2 flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm">stars</span> National Benchmark Ratings &amp; Audits
+                <span className="material-symbols-outlined text-sm">article</span> ProEduServ Journal &amp; Guides
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-white font-bold">
-                Highest Rated Schools &amp; Colleges in India
+                Admission Blogs &amp; Campus Guides
               </h2>
             </div>
             <div className="flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-5 py-2.5 rounded-2xl shadow-lg">
-              <div className="flex items-center gap-0.5 text-amber-400">
-                {[...Array(5)].map((_, i) => (
-                  <span key={i} className="material-symbols-outlined text-lg" style={{ fontVariationSettings: "'FILL' 1" }}>
-                    star
-                  </span>
-                ))}
-              </div>
-              <span className="text-base text-white font-bold">4.96 / 5.0</span>
-              <span className="text-xs text-purple-200 font-medium">(Verified National Audits)</span>
+              <span className="material-symbols-outlined text-amber-400 text-lg">auto_stories</span>
+              <Link href="/blog" className="text-sm text-white font-bold hover:underline">2026 Admission Playbooks →</Link>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Institute 1: The Doon School */}
+            {liveBlogs.map((blog) => (
+              <div
+                key={blog.id}
+                className="bg-gradient-to-b from-white/[0.14] to-white/[0.06] backdrop-blur-md p-7 rounded-[22px] border border-amber-400/35 shadow-xl hover:border-amber-400/70 transition-all flex flex-col justify-between group"
+              >
+                <div className="mb-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-bold bg-amber-400/15 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
+                      {blog.category || "Admission Guide"}
+                    </span>
+                    <span className="text-xs text-purple-200 font-medium">Latest Post</span>
+                  </div>
+                  <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug line-clamp-2">
+                    {blog.title}
+                  </h3>
+                  <p className="text-sm text-slate-200 leading-relaxed mb-4 line-clamp-3">
+                    {blog.excerpt || "Read our latest verified admission playbook and campus guide."}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-5 border-t border-white/10">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md text-xs">
+                      {(blog.author_name || "PE").slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-white">{blog.author_name || "ProEduServ Desk"}</h4>
+                      <p className="text-xs text-purple-200">Published Guide</p>
+                    </div>
+                  </div>
+                  <Link
+                    href={`/blog/${blog.slug}`}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white flex items-center justify-center transition-all flex-shrink-0"
+                    title={blog.title}
+                  >
+                    <span className="material-symbols-outlined text-base">arrow_forward</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
             <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-amber-400/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <span key={i} className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        star
-                      </span>
-                    ))}
-                    <span className="text-xs font-bold text-white ml-1">5.0 / 5.0</span>
-                  </div>
                   <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-bold bg-amber-400/10 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
-                    <span className="material-symbols-outlined text-xs">verified</span> #1 All-India Boarding
+                    Boarding Guide
                   </span>
+                  <span className="text-xs text-purple-200 font-medium">5 min read</span>
                 </div>
-                <div className="text-amber-400/40 text-4xl font-serif leading-none mb-2">“</div>
-                <p className="text-sm md:text-base text-slate-100 italic leading-relaxed mb-4">
-                  Ranked #1 All-India Residential School for 18 consecutive years. Exemplary 1:8 pastoral ratio, 72-acre heritage estate, and 100% admissions into Ivy League, Oxford, Cambridge &amp; premier Indian universities.
+                <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug">
+                  CBSE vs IB vs ICSE: Choosing the Right Residential School Board
+                </h3>
+                <p className="text-sm text-slate-200 leading-relaxed mb-4">
+                  Compare curriculum rigor, global university recognition, hostel pastoral care, and annual boarding fee structures before finalizing your child&apos;s school.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-5 border-t border-white/10">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md">
-                    DS
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md text-xs">
+                    PE
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">The Doon School</h4>
-                    <p className="text-xs text-purple-200">Dehradun, Uttarakhand • CBSE / IB Boarding</p>
+                    <h4 className="text-sm font-bold text-white">Residential Advisory</h4>
+                    <p className="text-xs text-purple-200">Updated for 2026–27</p>
                   </div>
                 </div>
                 <Link
                   href="/boarding-schools"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="View Doon School"
+                  title="Explore Boarding Schools"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
               </div>
             </div>
 
-            {/* Institute 2: SIBM Pune */}
             <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-secondary-container/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <span key={i} className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        star
-                      </span>
-                    ))}
-                    <span className="text-xs font-bold text-white ml-1">4.9 / 5.0</span>
-                  </div>
                   <span className="inline-flex items-center gap-1 text-[11px] text-secondary-fixed font-bold bg-secondary-container/20 border border-secondary-container/40 px-2.5 py-0.5 rounded-full">
-                    <span className="material-symbols-outlined text-xs">school</span> NAAC A++ • NIRF Top 15
+                    Engineering Admissions
                   </span>
+                  <span className="text-xs text-purple-200 font-medium">6 min read</span>
                 </div>
-                <div className="text-secondary-container/40 text-4xl font-serif leading-none mb-2">“</div>
-                <p className="text-sm md:text-base text-slate-100 italic leading-relaxed mb-4">
-                  India&apos;s premier residential MBA destination with ₹28.05 LPA average CTC, 100% verified placement record across Fortune 500 recruiters, and world-class hilltop campus at Lavale, Pune.
+                <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug">
+                  How to Evaluate B.Tech Colleges Beyond Rankings: Cutoffs &amp; ROI
+                </h3>
+                <p className="text-sm text-slate-200 leading-relaxed mb-4">
+                  A practical checklist covering JEE Main &amp; state CET cutoffs, median vs highest packages, lab infrastructure, and branch-wise placement trends.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-5 border-t border-white/10">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md">
-                    SB
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md text-xs">
+                    BTech
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">SIBM Pune</h4>
-                    <p className="text-xs text-purple-200">Pune, Maharashtra • SNAP Accredited MBA</p>
+                    <h4 className="text-sm font-bold text-white">Engineering Desk</h4>
+                    <p className="text-xs text-purple-200">Cutoffs &amp; Placements</p>
                   </div>
                 </div>
                 <Link
-                  href="/institution/sibm-pune"
+                  href="/top-engineering-colleges"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-secondary-container hover:text-white text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="View SIBM Pune"
+                  title="Explore Engineering Colleges"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
               </div>
             </div>
 
-            {/* Institute 3: COEP Technological University */}
             <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-emerald-400/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-1 text-amber-400">
-                    {[...Array(5)].map((_, i) => (
-                      <span key={i} className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                        star
-                      </span>
-                    ))}
-                    <span className="text-xs font-bold text-white ml-1">4.9 / 5.0</span>
-                  </div>
                   <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 font-bold bg-emerald-400/10 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
-                    <span className="material-symbols-outlined text-xs">verified</span> Govt. Autonomous Engg
+                    MBA &amp; PGDM
                   </span>
+                  <span className="text-xs text-purple-200 font-medium">4 min read</span>
                 </div>
-                <div className="text-emerald-400/40 text-4xl font-serif leading-none mb-2">“</div>
-                <p className="text-sm md:text-base text-slate-100 italic leading-relaxed mb-4">
-                  Asia&apos;s 3rd oldest engineering university with ₹50.5 LPA peak package, cutting-edge AI &amp; robotics research facilities, and a stellar 98.4% placement conversion rate in core engineering domains.
+                <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug">
+                  CAT, XAT &amp; SNAP 2026: Shortlisting High-ROI B-Schools in India
+                </h3>
+                <p className="text-sm text-slate-200 leading-relaxed mb-4">
+                  Understand percentile brackets, total programme fees, average CTC benchmarks, and scholarship options across India&apos;s top management institutes.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-5 border-t border-white/10">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md">
-                    CP
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md text-xs">
+                    MBA
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-white">COEP Tech University</h4>
-                    <p className="text-xs text-purple-200">Pune, Maharashtra • B.Tech / M.Tech Faculty</p>
+                    <h4 className="text-sm font-bold text-white">Management Desk</h4>
+                    <p className="text-xs text-purple-200">ROI &amp; Entrance Guide</p>
                   </div>
                 </div>
                 <Link
-                  href="/engineering-colleges"
+                  href="/top-management-colleges"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-emerald-500 hover:text-white text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="View COEP Tech"
+                  title="Explore Management Colleges"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
@@ -568,170 +693,181 @@ export default function HomeAdditionalSections() {
       </section>
 
       {/* SECTION: Explore Engineering Colleges By Branch & By Fees */}
-      <EngineeringDiscoveryWidgets />
+      <EngineeringDiscoveryWidgets category={selectedCategory} />
 
-      {/* SECTION: Upcoming Admissions & Cutoff Calendar 2025-26 (Dynamic Color Coded) */}
+      {/* SECTION: Highest Rated Schools & Colleges in India (Clean Light Spotlight Format) */}
       <section className="w-full py-20 md:py-28 bg-[#faf6fe] border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                Deadlines &amp; Entrance Schedules
+                National Benchmark Ratings &amp; Audits
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-on-surface font-bold">
-                Upcoming Admissions Calendar 2025–26
+                Highest Rated Schools &amp; Colleges in India
               </h2>
             </div>
-            <div className="text-xs text-on-surface-variant bg-surface-container-high px-3.5 py-2 rounded-xl flex items-center gap-2 border border-purple-200/50 shadow-sm">
-              <span className="w-2.5 h-2.5 rounded-full bg-secondary-container animate-ping"></span>
-              <span className="font-semibold text-primary">Live Council Notification Feeds</span>
+            <div className="text-xs text-on-surface-variant bg-white px-4 py-2.5 rounded-xl flex items-center gap-2 border border-purple-200/60 shadow-sm">
+              <span className="material-symbols-outlined text-amber-500 text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+                star
+              </span>
+              <span className="font-bold text-primary">4.9 / 5.0 Verified Campus Ratings</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* CAT CARD */}
-            <div className="bg-white rounded-[22px] shadow-lg border-2 border-orange-200 overflow-hidden flex flex-col justify-between hover:shadow-xl transition-all">
-              <div className="bg-gradient-to-r from-orange-600 to-amber-500 text-white p-5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-md uppercase tracking-wide">
-                    MBA / PGDM Intake
+            <div className="bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+              <div className="p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-primary">
+                    Boarding School
                   </span>
-                  <span className="text-xs bg-red-500/90 text-white px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Closing Soon
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+                    5.0 ★
                   </span>
                 </div>
-                <h3 className="text-xl md:text-2xl font-bold text-white">CAT, SNAP &amp; XAT 2025</h3>
-              </div>
-              <div className="p-6 flex-1 flex flex-col justify-between">
-                <p className="text-sm text-on-surface-variant mb-5">
-                  Official application windows &amp; GD-PI shortlist dates for top 50 B-Schools across Mumbai, Delhi NCR, and Bangalore.
+                <div>
+                  <h3 className="font-serif text-2xl font-bold text-primary">The Doon School</h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">Dehradun, Uttarakhand • CBSE / IB</p>
+                </div>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  72-acre heritage residential campus with 1:8 faculty-student ratio and global university placements.
                 </p>
-                <div className="bg-amber-50/70 border border-amber-200/70 p-4 rounded-xl space-y-2.5 text-xs text-on-surface-variant mb-6">
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Registration Deadline:</span>
-                    <strong className="text-orange-950 font-bold bg-orange-100 px-2 py-0.5 rounded">30 Nov 2024</strong>
+                <div className="grid grid-cols-2 gap-2.5 bg-surface-container-low rounded-2xl p-3.5 text-xs">
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Rank</span>
+                    <strong className="text-primary font-bold">#1 Boarding</strong>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Entrance Exam:</span>
-                    <strong className="text-on-surface font-semibold">Dec 2024 – Jan 2025</strong>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Expected Cutoff:</span>
-                    <strong className="text-orange-700 font-bold">88% – 99.5% ile</strong>
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Ratio</span>
+                    <strong className="text-secondary font-bold">1:8 Pastoral</strong>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/colleges?category=Management+Colleges"
-                    className="flex-1 bg-secondary-container hover:bg-secondary text-white py-3 rounded-xl transition-all text-xs font-bold shadow-md flex items-center justify-center gap-1.5"
-                  >
-                    <span className="material-symbols-outlined text-sm">notifications_active</span> Set Deadline Alert
-                  </Link>
-                  <Link
-                    href="/colleges?category=Management+Colleges"
-                    className="px-3.5 py-3 rounded-xl border-2 border-orange-300 text-orange-900 hover:bg-orange-50 text-xs font-bold"
-                  >
-                    Brochure
-                  </Link>
-                </div>
+              </div>
+              <div className="px-6 pb-6">
+                <Link
+                  href="/boarding-schools"
+                  className="w-full bg-primary hover:bg-primary-container text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <span>Explore Boarding Schools</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </Link>
               </div>
             </div>
 
-            {/* JEE CARD */}
-            <div className="bg-white rounded-[22px] shadow-lg border-2 border-indigo-200 overflow-hidden flex flex-col justify-between hover:shadow-xl transition-all">
-              <div className="bg-gradient-to-r from-indigo-700 to-blue-600 text-white p-5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-md uppercase tracking-wide">
-                    Engineering B.Tech
+            <div className="bg-white rounded-[24px] shadow-md border border-orange-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+              <div className="p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-secondary">
+                    Engineering (B.Tech)
                   </span>
-                  <span className="text-xs bg-emerald-500 text-white px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span> Round 1 Active
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+                    4.9 ★
                   </span>
                 </div>
-                <h3 className="text-xl md:text-2xl font-bold text-white">JEE Main &amp; MHT-CET</h3>
-              </div>
-              <div className="p-6 flex-1 flex flex-col justify-between">
-                <p className="text-sm text-on-surface-variant mb-5">
-                  Autonomous university choice filling, state merit lists, and direct institute quota seat allocation schedules.
+                <div>
+                  <h3 className="font-serif text-2xl font-bold text-primary">R.V. College of Engineering</h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">Bengaluru, Karnataka • NAAC • AICTE</p>
+                </div>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  Premier autonomous engineering campus with strong R&amp;D labs and top-tier tech placements.
                 </p>
-                <div className="bg-indigo-50/70 border border-indigo-200/70 p-4 rounded-xl space-y-2.5 text-xs text-on-surface-variant mb-6">
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Option Form Entry:</span>
-                    <strong className="text-indigo-950 font-bold bg-indigo-100 px-2 py-0.5 rounded">Active Today</strong>
+                <div className="grid grid-cols-2 gap-2.5 bg-surface-container-low rounded-2xl p-3.5 text-xs">
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Highest CTC</span>
+                    <strong className="text-secondary font-bold">₹56.00 LPA</strong>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Cap Round 1 Allotment:</span>
-                    <strong className="text-on-surface font-semibold">12 Dec 2024</strong>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Seat Acceptance Fee:</span>
-                    <strong className="text-indigo-700 font-bold">₹1,000 Regulated</strong>
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Average CTC</span>
+                    <strong className="text-primary font-bold">₹11.47 LPA</strong>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/colleges?category=Engineering+Colleges"
-                    className="flex-1 bg-indigo-700 hover:bg-indigo-800 text-white py-3 rounded-xl transition-all text-xs font-bold shadow-md flex items-center justify-center gap-1.5"
-                  >
-                    <span className="material-symbols-outlined text-sm">notifications_active</span> Set Deadline Alert
-                  </Link>
-                  <Link
-                    href="/colleges?category=Engineering+Colleges"
-                    className="px-3.5 py-3 rounded-xl border-2 border-indigo-300 text-indigo-900 hover:bg-indigo-50 text-xs font-bold"
-                  >
-                    Brochure
-                  </Link>
-                </div>
+              </div>
+              <div className="px-6 pb-6">
+                <Link
+                  href="/top-engineering-colleges"
+                  className="w-full bg-secondary-container hover:bg-secondary text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <span>Explore Engineering Colleges</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </Link>
               </div>
             </div>
 
-            {/* BOARDING CARD */}
-            <div className="bg-white rounded-[22px] shadow-lg border-2 border-purple-200 overflow-hidden flex flex-col justify-between hover:shadow-xl transition-all">
-              <div className="bg-gradient-to-r from-primary-container to-purple-700 text-white p-5">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-md uppercase tracking-wide">
-                    Boarding Schools
+            <div className="bg-white rounded-[24px] shadow-md border border-indigo-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+              <div className="p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">
+                    Management (MBA)
                   </span>
-                  <span className="text-xs bg-amber-400 text-purple-950 px-2.5 py-1 rounded-full font-bold flex items-center gap-1.5 shadow-sm">
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-950 animate-pulse"></span> Open Admissions
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+                    4.9 ★
                   </span>
                 </div>
-                <h3 className="text-xl md:text-2xl font-bold text-white">CBSE &amp; CISCE Residential</h3>
-              </div>
-              <div className="p-6 flex-1 flex flex-col justify-between">
-                <p className="text-sm text-on-surface-variant mb-5">
-                  Class 4 to 11 entrance assessments, pastoral interviews, and scholarship trials across Dehradun, Ooty, and Mussoorie.
+                <div>
+                  <h3 className="font-serif text-2xl font-bold text-primary">SIBM Pune</h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">Pune, Maharashtra • NAAC A++</p>
+                </div>
+                <p className="text-sm text-on-surface-variant leading-relaxed">
+                  Top residential B-School with Fortune 500 recruiters, global immersion, and high-ROI MBA programmes.
                 </p>
-                <div className="bg-purple-50/70 border border-purple-200/70 p-4 rounded-xl space-y-2.5 text-xs text-on-surface-variant mb-6">
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Campus Assessment:</span>
-                    <strong className="text-purple-950 font-bold bg-purple-100 px-2 py-0.5 rounded">Nov 2024 – Feb 2025</strong>
+                <div className="grid grid-cols-2 gap-2.5 bg-surface-container-low rounded-2xl p-3.5 text-xs">
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Average CTC</span>
+                    <strong className="text-primary font-bold">₹28.05 LPA</strong>
                   </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Fee Schedule Release:</span>
-                    <strong className="text-on-surface font-semibold">Available Now</strong>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium">Pastoral Interview:</span>
-                    <strong className="text-primary font-bold">Hybrid / In-Person</strong>
+                  <div>
+                    <span className="text-outline block text-[10px] uppercase font-bold">Rank</span>
+                    <strong className="text-secondary font-bold">NIRF Top 15</strong>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/colleges?category=Boarding+Schools"
-                    className="flex-1 bg-primary hover:bg-primary-container text-white py-3 rounded-xl transition-all text-xs font-bold shadow-md flex items-center justify-center gap-1.5"
-                  >
-                    <span className="material-symbols-outlined text-sm">notifications_active</span> Set Deadline Alert
-                  </Link>
-                  <Link
-                    href="/colleges?category=Boarding+Schools"
-                    className="px-3.5 py-3 rounded-xl border-2 border-purple-300 text-purple-900 hover:bg-purple-50 text-xs font-bold"
-                  >
-                    Brochure
-                  </Link>
-                </div>
+              </div>
+              <div className="px-6 pb-6">
+                <Link
+                  href="/top-management-colleges"
+                  className="w-full bg-indigo-700 hover:bg-indigo-800 text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
+                >
+                  <span>Explore Management Colleges</span>
+                  <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                </Link>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: Animated Free Admissions Counselling Banner */}
+      <section className="w-full py-16 md:py-20 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white relative overflow-hidden">
+        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-purple-400/20 blur-3xl animate-pulse pointer-events-none" />
+        <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-orange-400/20 blur-3xl animate-pulse pointer-events-none" />
+        <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="max-w-2xl space-y-3 text-center lg:text-left">
+            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#ffb580] bg-white/10 px-3.5 py-1.5 rounded-full">
+              <span className="w-2 h-2 rounded-full bg-[#fc7129] animate-ping" />
+              100% Free &amp; Unbiased Guidance
+            </span>
+            <h2 className="font-serif text-3xl md:text-4xl font-bold leading-tight">
+              Not sure which {selectedCategory === "Boarding Schools" ? "boarding school" : selectedCategory === "Management" ? "MBA / PGDM college" : "engineering college"} fits best?
+            </h2>
+            <p className="text-sm md:text-base text-purple-100 leading-relaxed">
+              Talk to an experienced ProEduServ Counsellor for personalized shortlisting, fee-ROI comparison, cutoff insights, and campus visit scheduling.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("proeduserv-counsellor"))}
+              className="px-7 py-4 rounded-2xl bg-[#fc7129] hover:bg-[#e8611c] text-white font-bold text-sm shadow-xl hover:shadow-2xl hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-xl animate-bounce">support_agent</span>
+              <span>Talk to a Counsellor Now</span>
+            </button>
+            <Link
+              href="/states"
+              className="px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition-all"
+            >
+              Browse by State
+            </Link>
           </div>
         </div>
       </section>

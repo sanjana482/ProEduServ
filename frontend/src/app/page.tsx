@@ -6,12 +6,24 @@ import { useRouter } from "next/navigation";
 import HomeAdditionalSections from "./components/HomeAdditionalSections";
 import LocationModal from "./components/LocationModal";
 import AnimatedBackground from "./components/AnimatedBackground";
+import { InstantSearchBar } from "./components/InstantSearchBar";
 import { readPreference, PREF_EVENT } from "./lib/preferences";
 
 export default function HomePage() {
   const router = useRouter();
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("All India");
+  const [selectedCategory, setSelectedCategory] = useState("Engineering");
+  const [featuredItems, setFeaturedItems] = useState<Array<{
+    id: number;
+    name: string;
+    slug: string;
+    city: string;
+    state: string;
+    rating: number;
+    badge?: string;
+    kind: "college" | "boarding_school";
+  }>>([]);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -22,19 +34,45 @@ export default function HomePage() {
       } else {
         setSelectedLocation("All India");
       }
+      if (pref?.category) {
+        setSelectedCategory(pref.category);
+      }
     };
     syncFromCookie();
     window.addEventListener(PREF_EVENT, syncFromCookie);
     return () => window.removeEventListener(PREF_EVENT, syncFromCookie);
   }, []);
 
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+    let active = true;
+    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data && Array.isArray(data.featured)) {
+          setFeaturedItems(data.featured);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedCategory]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const pref = readPreference();
+    const catRoute = pref?.category?.toLowerCase().includes("management")
+      ? "management-colleges"
+      : pref?.category?.toLowerCase().includes("boarding")
+      ? "boarding-schools"
+      : "engineering-colleges";
+
     if (selectedLocation && selectedLocation !== "All India") {
       const slug = selectedLocation.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      router.push(`/states/${slug}`);
+      router.push(`/${catRoute}/${slug}`);
     } else if (searchQuery.trim()) {
-      router.push(`/states/maharashtra?q=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/${catRoute}/maharashtra?q=${encodeURIComponent(searchQuery.trim())}`);
     } else {
       setIsLocationModalOpen(true);
     }
@@ -78,78 +116,55 @@ export default function HomePage() {
                 India&apos;s most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state.
               </p>
 
-              {/* Search Bar Box with Interactive All India Location Modal Trigger */}
-              <form
-                onSubmit={handleSearchSubmit}
-                className="animate-fade-in-up w-full max-w-2xl bg-surface-container-lowest p-2 md:p-2.5 rounded-2xl shadow-md hover:shadow-xl focus-within:shadow-xl focus-within:ring-2 focus-within:ring-primary/20 transition-all duration-300 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mb-12 border border-primary-container/10"
-                style={{ animationDelay: "350ms" }}
-              >
-                <div className="flex items-center gap-3 px-3 flex-1 min-w-0">
-                  <span className="material-symbols-outlined text-secondary-container text-2xl flex-shrink-0 animate-pulse">
-                    search
-                  </span>
-                  <input
-                    className="w-full bg-transparent font-sans text-sm md:text-base text-on-surface placeholder:text-outline focus:outline-none py-2"
-                    placeholder="Search school, college or city (e.g. Pune, SIBM, COEP)..."
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                </div>
-
-                {/* All India Location Picker Button */}
-                <button
-                  type="button"
-                  onClick={() => setIsLocationModalOpen(true)}
-                  className="flex items-center px-3.5 py-2 md:py-1.5 bg-purple-50/70 hover:bg-purple-100 rounded-xl text-primary text-xs font-bold gap-1.5 flex-shrink-0 cursor-pointer border border-primary-container/15 hover:border-primary-container/30 transition-all hover:scale-105 active:scale-95 shadow-sm group/loc"
-                  title="Click to explore all 28 states & top cities"
-                >
-                  <span className="material-symbols-outlined text-sm text-secondary-container group-hover/loc:animate-bounce">
-                    location_on
-                  </span>
-                  <span className="truncate max-w-[120px]">{selectedLocation}</span>
-                  <span className="material-symbols-outlined text-xs text-on-surface-variant group-hover/loc:translate-y-0.5 transition-transform">
-                    expand_more
-                  </span>
-                </button>
-
-                <button
-                  type="submit"
-                  className="bg-primary-container hover:bg-primary text-on-primary font-semibold text-sm px-6 py-3.5 rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 flex-shrink-0 group cursor-pointer"
-                >
-                  <span>Search</span>
-                  <span className="material-symbols-outlined text-base group-hover:translate-x-1 transition-transform duration-200">
-                    arrow_forward
-                  </span>
-                </button>
-              </form>
+              {/* Search Bar Box with Live College & School Autocomplete + Location Trigger */}
+              <div className="animate-fade-in-up w-full max-w-2xl mb-12 relative z-30" style={{ animationDelay: "350ms" }}>
+                <InstantSearchBar
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  onSubmit={handleSearchSubmit}
+                  placeholder="Search school, college or city (e.g. Pune, RVCE, Doon)..."
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => setIsLocationModalOpen(true)}
+                      title="Click to explore all 28 states & top cities"
+                      className="bg-primary-container hover:bg-primary text-on-primary font-semibold text-sm px-6 py-3.5 rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 flex-shrink-0 group cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-lg">
+                        location_on
+                      </span>
+                      <span>{selectedLocation !== "All India" ? selectedLocation : "Location"}</span>
+                    </button>
+                  }
+                />
+              </div>
 
               {/* 3 Stat Metrics */}
               <div
-                className="animate-fade-in-up grid grid-cols-3 gap-3 md:gap-6 w-full max-w-xl"
+                className="animate-fade-in-up grid grid-cols-3 gap-2 sm:gap-3 md:gap-6 w-full max-w-xl"
                 style={{ animationDelay: "450ms" }}
               >
-                <div className="bg-surface-container-lowest p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
+                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
+                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
                     14,500+
                   </span>
-                  <span className="text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
                     Institutes
                   </span>
                 </div>
-                <div className="bg-surface-container-lowest p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
+                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
+                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
                     28
                   </span>
-                  <span className="text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
                     States
                   </span>
                 </div>
-                <div className="bg-surface-container-lowest p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
+                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
+                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
                     350+
                   </span>
-                  <span className="text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
+                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
                     Cities
                   </span>
                 </div>
@@ -157,24 +172,24 @@ export default function HomePage() {
             </div>
 
             {/* Right Hero Collage & Architectural Arches */}
-            <div className="lg:col-span-5 relative w-full h-[460px] md:h-[540px] flex items-center justify-center">
+            <div className="lg:col-span-5 relative w-full h-[350px] sm:h-[460px] md:h-[540px] flex items-center justify-center">
               {/* Background Architectural Arch 1: Deep Purple */}
-              <div className="absolute right-4 top-4 w-72 h-[420px] bg-primary-container rounded-t-[140px] rounded-b-2xl opacity-90 shadow-xl overflow-hidden hover:scale-[1.02] transition-transform duration-700">
+              <div className="absolute right-2 sm:right-4 top-2 sm:top-4 w-48 sm:w-72 h-[290px] sm:h-[420px] bg-primary-container rounded-t-[100px] sm:rounded-t-[140px] rounded-b-2xl opacity-90 shadow-xl overflow-hidden hover:scale-[1.02] transition-transform duration-700">
                 <div className="w-full h-full bg-gradient-to-t from-primary to-transparent opacity-60" />
               </div>
 
               {/* Secondary Arch: Orange Terracotta Accent */}
-              <div className="animate-float-slow absolute left-6 bottom-4 w-60 h-[320px] bg-secondary-container rounded-t-[120px] rounded-b-2xl opacity-95 shadow-lg transform -rotate-3 overflow-hidden flex flex-col justify-end p-6 hover:rotate-0 transition-transform duration-500">
+              <div className="animate-float-slow absolute left-2 sm:left-6 bottom-2 sm:bottom-4 w-44 sm:w-60 h-[220px] sm:h-[320px] bg-secondary-container rounded-t-[90px] sm:rounded-t-[120px] rounded-b-2xl opacity-95 shadow-lg transform -rotate-3 overflow-hidden flex flex-col justify-end p-4 sm:p-6 hover:rotate-0 transition-transform duration-500">
                 <div className="text-on-primary">
-                  <span className="font-serif text-3xl md:text-4xl leading-none font-bold block mb-1">
+                  <span className="font-serif text-2xl sm:text-3xl md:text-4xl leading-none font-bold block mb-1">
                     99.4%
                   </span>
-                  <span className="text-xs font-semibold opacity-90 block">Parent Satisfaction Rate</span>
+                  <span className="text-[11px] sm:text-xs font-semibold opacity-90 block">Parent Satisfaction Rate</span>
                 </div>
               </div>
 
               {/* Primary Hero Photo Card Inside Arch Silhouette */}
-              <div className="relative z-10 w-72 md:w-80 h-[400px] rounded-t-[150px] rounded-b-2xl overflow-hidden shadow-2xl bg-surface-container-lowest group hover:shadow-2xl transition-all duration-500">
+              <div className="relative z-10 w-52 sm:w-72 md:w-80 h-[280px] sm:h-[400px] rounded-t-[110px] sm:rounded-t-[150px] rounded-b-2xl overflow-hidden shadow-2xl bg-surface-container-lowest group hover:shadow-2xl transition-all duration-500">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
@@ -230,11 +245,11 @@ export default function HomePage() {
                 Institutional Sectors
               </span>
               <h2 className="font-serif text-3xl md:text-4xl text-on-surface">
-                Disciplines designed for lifetime distinction.
+                Choose the right academic path for your future.
               </h2>
             </div>
             <p className="font-sans text-sm md:text-base text-on-surface-variant max-w-md">
-              Explore three cornerstone pillars of Indian schooling and collegiate studies with audited fee structures and placement audits.
+              Browse verified boarding schools, premier MBA campuses, and top engineering institutes across India with transparent fees and placement insights.
             </p>
           </div>
 
@@ -461,177 +476,243 @@ export default function HomePage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
             <div>
               <span className="text-xs font-bold text-secondary uppercase tracking-wider block mb-2">
-                Editorial Selection
+                Editorial &amp; Partner Selection • {selectedCategory}
               </span>
               <h2 className="font-serif text-3xl md:text-4xl text-on-surface">
-                Featured This Week
+                Featured {selectedCategory === "Boarding Schools" ? "Boarding Schools" : selectedCategory === "Management" ? "Management Colleges" : "Engineering Colleges"}
               </h2>
             </div>
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant bg-surface-container px-3 py-1.5 rounded-full border border-primary-container/10">
                 <span className="w-2 h-2 rounded-full bg-secondary-container animate-ping" />
-                Weekly Certified Openings
+                Live Featured Placement
               </span>
             </div>
           </div>
 
           {/* Horizontal Cards Stack */}
           <div className="flex flex-col gap-6">
-            {/* CARD 1: SIBM Pune */}
-            <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
-              <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
-                  alt="SIBM Pune"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtQ2zwHD9efiWiP0iLRBa7F-plLFyUgwzofg2Slf3L8cAI9gLgc3N3no88UHTuXQ7r3bEhRy7MkcmeBX0cD_IHjFVBrpZMPCTtYvKo1zfPK3ddOCMxKwfAT20uKpCxyBRSm-odXoxugqInNVd6SH2Tpy0uwcS4dPp3pBgizhcGzjVLWLDsNFvb_ctL01G58L4BplbfqA7xE2oNkq4i8pevctPuguHTZXsZQKUq0rP3"
-                />
-                <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
-                  Management (MBA)
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-3 mb-1">
-                  <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
-                    <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Pune, Maharashtra
-                  </span>
-                  <span className="text-outline-variant">•</span>
-                  <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
-                    <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                    <span className="text-on-surface">4.9</span>
-                    <span className="text-on-surface-variant font-normal">(980 reviews)</span>
+            {featuredItems.length > 0 ? (
+              featuredItems.slice(0, 4).map((item) => {
+                const detailHref = item.kind === "boarding_school" ? `/boarding-schools/${item.slug}` : `/college/${item.slug}`;
+                const badgeLabel = item.badge || (item.kind === "boarding_school" ? "Featured Boarding School" : `${selectedCategory} Featured`);
+                return (
+                  <div
+                    key={`${item.kind}-${item.id}`}
+                    className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30"
+                  >
+                    <div className="w-full lg:w-72 h-44 rounded-xl overflow-hidden flex-shrink-0 relative bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center p-5 text-white">
+                      <div className="text-center">
+                        <span className="material-symbols-outlined text-4xl mb-1 opacity-90">
+                          {item.kind === "boarding_school" ? "school" : "account_balance"}
+                        </span>
+                        <p className="text-xs font-bold uppercase tracking-wider opacity-90 line-clamp-1">{item.city || item.state}</p>
+                      </div>
+                      <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
+                        {badgeLabel}
+                      </div>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-center min-w-0">
+                      <div className="flex items-center gap-3 mb-1">
+                        <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
+                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> {item.city}, {item.state}
+                        </span>
+                        <span className="text-outline-variant">•</span>
+                        <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
+                          <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                          <span className="text-on-surface">{Number(item.rating || 4.6).toFixed(1)}</span>
+                          <span className="text-on-surface-variant font-normal">Verified Partner</span>
+                        </div>
+                      </div>
+                      <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
+                        {item.name}
+                      </h3>
+                      <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
+                        Featured {item.kind === "boarding_school" ? "residential campus" : "higher education institution"} in {item.city}, {item.state} with verified admissions, fees, and direct enquiry support.
+                      </p>
+                      <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Featured Partner</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Direct Enquiry</span>
+                      </div>
+                    </div>
+                    <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
+                      <div className="lg:text-right">
+                        <span className="text-xs text-on-surface-variant block">Admissions 2026–27</span>
+                        <span className="font-serif text-lg font-bold text-primary">Applications Open</span>
+                      </div>
+                      <Link
+                        href={detailHref}
+                        className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
+                      >
+                        <span>View Details</span>
+                        <span className="material-symbols-outlined text-base">chevron_right</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-                <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
-                  Symbiosis Institute of Business Management (SIBM)
-                </h3>
-                <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
-                  Flagship B-School under Symbiosis Deemed University. 300-acre residential hilltop campus, AACSB member, SNAP accepted with top-tier corporate placements.
-                </p>
-                <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">NIRF #17</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Avg CTC: ₹26.77 LPA</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Highest CTC: ₹35.05 LPA</span>
-                </div>
-              </div>
-              <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
-                <div className="lg:text-right">
-                  <span className="text-xs text-on-surface-variant block">Course Package</span>
-                  <span className="font-serif text-xl font-bold text-primary">₹24,20,000 Total</span>
-                </div>
-                <Link
-                  href="/institution/sibm-pune"
-                  className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
-                >
-                  <span>View Details</span>
-                  <span className="material-symbols-outlined text-base">chevron_right</span>
-                </Link>
-              </div>
-            </div>
+                );
+              })
+            ) : (
+              <>
+                {(selectedCategory.toLowerCase().includes("management") || selectedCategory.toLowerCase().includes("mba")) && (
+                  <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
+                    <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
+                        alt="SIBM Pune"
+                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtQ2zwHD9efiWiP0iLRBa7F-plLFyUgwzofg2Slf3L8cAI9gLgc3N3no88UHTuXQ7r3bEhRy7MkcmeBX0cD_IHjFVBrpZMPCTtYvKo1zfPK3ddOCMxKwfAT20uKpCxyBRSm-odXoxugqInNVd6SH2Tpy0uwcS4dPp3pBgizhcGzjVLWLDsNFvb_ctL01G58L4BplbfqA7xE2oNkq4i8pevctPuguHTZXsZQKUq0rP3"
+                      />
+                      <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
+                        Management (MBA)
+                      </div>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-center min-w-0">
+                      <div className="flex items-center gap-3 mb-1">
+                        <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
+                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Pune, Maharashtra
+                        </span>
+                        <span className="text-outline-variant">•</span>
+                        <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
+                          <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                          <span className="text-on-surface">4.9</span>
+                          <span className="text-on-surface-variant font-normal">(980 reviews)</span>
+                        </div>
+                      </div>
+                      <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
+                        Symbiosis Institute of Business Management (SIBM)
+                      </h3>
+                      <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
+                        Flagship B-School under Symbiosis Deemed University. 300-acre residential hilltop campus, AACSB member, SNAP accepted with top-tier corporate placements.
+                      </p>
+                      <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">NIRF #17</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Avg CTC: ₹26.77 LPA</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Highest CTC: ₹35.05 LPA</span>
+                      </div>
+                    </div>
+                    <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
+                      <div className="lg:text-right">
+                        <span className="text-xs text-on-surface-variant block">Course Package</span>
+                        <span className="font-serif text-xl font-bold text-primary">₹24,20,000 Total</span>
+                      </div>
+                      <Link
+                        href="/management-colleges/maharashtra"
+                        className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
+                      >
+                        <span>View Details</span>
+                        <span className="material-symbols-outlined text-base">chevron_right</span>
+                      </Link>
+                    </div>
+                  </div>
+                )}
 
-            {/* CARD 2: COEP Technological University */}
-            <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
-              <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
-                  alt="COEP Tech"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuNwq1L0KGNCP6iFErrW3nESIrlCdpctljHYuTOI-sAhoZjDEEANStmzIObp64N2ga6eHfMQQ8T2jLzznz11Q0Gr07EO8SKKmh2AUUymBxa0uf7yYjWPvAyougndyE6ofb316VIrICoqLiQUoaMsNf0q3fZZTvoZQ1nLorChuDumd1IAxRbLv2OnnHhxNKzYpS0GmybaDOk-KBDKHGChsU3Bv9VOCAQlYmeBKfbq_P"
-                />
-                <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
-                  Engineering (B.Tech)
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-3 mb-1">
-                  <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
-                    <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Shivajinagar, Pune
-                  </span>
-                  <span className="text-outline-variant">•</span>
-                  <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
-                    <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                    <span className="text-on-surface">4.8</span>
-                    <span className="text-on-surface-variant font-normal">(1,420 reviews)</span>
+                {(!selectedCategory.toLowerCase().includes("management") && !selectedCategory.toLowerCase().includes("boarding")) && (
+                  <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
+                    <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
+                        alt="COEP Tech"
+                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuNwq1L0KGNCP6iFErrW3nESIrlCdpctljHYuTOI-sAhoZjDEEANStmzIObp64N2ga6eHfMQQ8T2jLzznz11Q0Gr07EO8SKKmh2AUUymBxa0uf7yYjWPvAyougndyE6ofb316VIrICoqLiQUoaMsNf0q3fZZTvoZQ1nLorChuDumd1IAxRbLv2OnnHhxNKzYpS0GmybaDOk-KBDKHGChsU3Bv9VOCAQlYmeBKfbq_P"
+                      />
+                      <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
+                        Engineering (B.Tech)
+                      </div>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-center min-w-0">
+                      <div className="flex items-center gap-3 mb-1">
+                        <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
+                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Shivajinagar, Pune
+                        </span>
+                        <span className="text-outline-variant">•</span>
+                        <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
+                          <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                          <span className="text-on-surface">4.8</span>
+                          <span className="text-on-surface-variant font-normal">(1,420 reviews)</span>
+                        </div>
+                      </div>
+                      <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
+                        College of Engineering Pune (COEP Tech)
+                      </h3>
+                      <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
+                        Established in 1854, Asia&apos;s 3rd oldest engineering institute. Elite academic pedigree, MHT-CET &amp; JEE Main accepted with CS median packages of ₹14.5 LPA.
+                      </p>
+                      <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">NIRF #52</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Govt Autonomous</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Peak CTC: ₹50.5 LPA</span>
+                      </div>
+                    </div>
+                    <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
+                      <div className="lg:text-right">
+                        <span className="text-xs text-on-surface-variant block">Subsidized Annual Tuition</span>
+                        <span className="font-serif text-xl font-bold text-primary">₹1,65,000 / yr</span>
+                      </div>
+                      <Link
+                        href="/engineering-colleges/maharashtra"
+                        className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
+                      >
+                        <span>View Details</span>
+                        <span className="material-symbols-outlined text-base">chevron_right</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-                <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
-                  College of Engineering Pune (COEP Tech)
-                </h3>
-                <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
-                  Established in 1854, Asia&apos;s 3rd oldest engineering institute. Elite academic pedigree, MHT-CET &amp; JEE Main accepted with CS median packages of ₹14.5 LPA.
-                </p>
-                <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">NIRF #52</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Govt Autonomous</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Peak CTC: ₹50.5 LPA</span>
-                </div>
-              </div>
-              <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
-                <div className="lg:text-right">
-                  <span className="text-xs text-on-surface-variant block">Subsidized Annual Tuition</span>
-                  <span className="font-serif text-xl font-bold text-primary">₹1,65,000 / yr</span>
-                </div>
-                <Link
-                  href="/institution/sibm-pune"
-                  className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
-                >
-                  <span>View Details</span>
-                  <span className="material-symbols-outlined text-base">chevron_right</span>
-                </Link>
-              </div>
-            </div>
+                )}
 
-            {/* CARD 3: The Doon Valley Residential School */}
-            <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
-              <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
-                  alt="Doon Valley"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0QgfnG45NF_C4POJJg-bXAKX7UDnUI7cSObjNAduZiaANQJ7esHcf8qODahncZ4w0G7WDyyy0ydjoP4lQ1HNTYXiCdPmWEcH4XpskUWROzvTt2KVJBnVO5j3s-m9FvKSTN2F-grPg7lJCwCuvVE3Mj-4leiHd4E8T1vHYnQMpOAUzfvGE75XPUMRYB-bN7YOYKgDzVUTTSscsyTNUoqmU-1JkBsp88PNbxCttgAaN"
-                />
-                <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
-                  Boarding School
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-3 mb-1">
-                  <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
-                    <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Dehradun, Uttarakhand
-                  </span>
-                  <span className="text-outline-variant">•</span>
-                  <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
-                    <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                    <span className="text-on-surface">4.9</span>
-                    <span className="text-on-surface-variant font-normal">(320+ parent reviews)</span>
+                {selectedCategory.toLowerCase().includes("boarding") && (
+                  <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
+                    <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
+                        alt="Doon Valley"
+                        src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0QgfnG45NF_C4POJJg-bXAKX7UDnUI7cSObjNAduZiaANQJ7esHcf8qODahncZ4w0G7WDyyy0ydjoP4lQ1HNTYXiCdPmWEcH4XpskUWROzvTt2KVJBnVO5j3s-m9FvKSTN2F-grPg7lJCwCuvVE3Mj-4leiHd4E8T1vHYnQMpOAUzfvGE75XPUMRYB-bN7YOYKgDzVUTTSscsyTNUoqmU-1JkBsp88PNbxCttgAaN"
+                      />
+                      <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
+                        Boarding School
+                      </div>
+                    </div>
+                    <div className="flex-1 flex flex-col justify-center min-w-0">
+                      <div className="flex items-center gap-3 mb-1">
+                        <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
+                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> Dehradun, Uttarakhand
+                        </span>
+                        <span className="text-outline-variant">•</span>
+                        <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
+                          <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
+                          <span className="text-on-surface">4.9</span>
+                          <span className="text-on-surface-variant font-normal">(320+ parent reviews)</span>
+                        </div>
+                      </div>
+                      <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
+                        The Doon Valley Residential School
+                      </h3>
+                      <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
+                        Co-educational residential learning affiliated with CISCE and IB Diploma Programme. 70-acre green campus with equestrian facilities and comprehensive pastoral wardenship.
+                      </p>
+                      <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">CBSE &amp; IB DP</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Boys &amp; Girls Boarding</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Est. 1968</span>
+                      </div>
+                    </div>
+                    <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
+                      <div className="lg:text-right">
+                        <span className="text-xs text-on-surface-variant block">Annual All-Inclusive Fee</span>
+                        <span className="font-serif text-xl font-bold text-primary">From ₹5.8 Lakhs/yr</span>
+                      </div>
+                      <Link
+                        href="/boarding-schools/uttarakhand"
+                        className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
+                      >
+                        <span>View Details</span>
+                        <span className="material-symbols-outlined text-base">chevron_right</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-                <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
-                  The Doon Valley Residential School
-                </h3>
-                <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
-                  Co-educational residential learning affiliated with CISCE and IB Diploma Programme. 70-acre green campus with equestrian facilities and comprehensive pastoral wardenship.
-                </p>
-                <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">CBSE &amp; IB DP</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Boys &amp; Girls Boarding</span>
-                  <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Est. 1968</span>
-                </div>
-              </div>
-              <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
-                <div className="lg:text-right">
-                  <span className="text-xs text-on-surface-variant block">Annual All-Inclusive Fee</span>
-                  <span className="font-serif text-xl font-bold text-primary">From ₹5.8 Lakhs/yr</span>
-                </div>
-                <Link
-                  href="/institution/sibm-pune"
-                  className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
-                >
-                  <span>View Details</span>
-                  <span className="material-symbols-outlined text-base">chevron_right</span>
-                </Link>
-              </div>
-            </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -658,7 +739,7 @@ export default function HomePage() {
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-4 flex-shrink-0 w-full lg:w-auto relative z-10">
               <Link
-                href="/login"
+                href="/institution-login"
                 className="w-full sm:w-auto inline-flex items-center justify-center text-sm font-semibold text-on-primary bg-primary-container hover:bg-primary active:scale-95 px-8 py-4 rounded-xl shadow-md transition-all gap-2 group/btn"
               >
                 <span>Register Institute Now</span>

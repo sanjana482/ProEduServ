@@ -6,6 +6,10 @@ from django.conf.urls.static import static
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("institutions.urls")),
+    path("api/", include("colleges.urls")),
+    path("api/auth/", include("accounts.urls")),
+    path("api/sections/", include("sections.urls")),
+    path("api/", include("portal_ops.urls")),
 ]
 
 if settings.DEBUG:

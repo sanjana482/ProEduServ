@@ -131,8 +131,63 @@ const ENTRANCE_EXAMS: ExamItem[] = [
 
 const EXAM_TABS = ["All", "National", "State", "University", "Postgraduate"];
 
-export default function EngineeringDiscoveryWidgets() {
-  // Widget 1: Branch Explorer state
+const MBA_BRANCHES: BranchItem[] = [
+  { name: "Finance & FinTech", icon: "chart", count: 490, avgCtc: "₹14 LPA", tags: ["Core"], trending: true, colors: ["#6a3fb5", "#9b7bf0"] },
+  { name: "Marketing & Brand Mgmt", icon: "signal", count: 520, avgCtc: "₹13 LPA", tags: ["Core"], trending: true, colors: ["#e2652a", "#f9a24f"] },
+  { name: "Business Analytics", icon: "chip", count: 310, avgCtc: "₹15 LPA", tags: ["Emerging"], trending: true, colors: ["#4b2587", "#c25be0"] },
+  { name: "Human Resources (HR)", icon: "build", count: 390, avgCtc: "₹11 LPA", tags: ["Core"], trending: false, colors: ["#0f8f8f", "#5dd6c0"] },
+  { name: "Operations & Supply Chain", icon: "gear", count: 280, avgCtc: "₹12.5 LPA", tags: ["Core"], trending: false, colors: ["#2c4fa8", "#6f93f0"] },
+  { name: "International Business", icon: "rocket", count: 185, avgCtc: "₹13.5 LPA", tags: ["Emerging"], trending: false, colors: ["#7a3b9f", "#d08be8"] },
+  { name: "Healthcare & Hospital Mgmt", icon: "dna", count: 140, avgCtc: "₹10.5 LPA", tags: ["Specialized"], trending: false, colors: ["#1c9a5a", "#7fd7a2"] },
+  { name: "Entrepreneurship & Family Biz", icon: "bolt", count: 120, avgCtc: "₹12 LPA", tags: ["Emerging"], trending: false, colors: ["#e8a317", "#f9d56e"] },
+];
+const MBA_TABS = ["All", "Core", "Emerging", "Specialized"];
+
+const SCHOOL_BOARDS: BranchItem[] = [
+  { name: "CBSE Residential", icon: "build", count: 540, avgCtc: "₹3.5L – ₹7L/yr", tags: ["National"], trending: true, colors: ["#6a3fb5", "#9b7bf0"] },
+  { name: "ICSE / ISC Boarding", icon: "monitor", count: 260, avgCtc: "₹4.5L – ₹9L/yr", tags: ["National"], trending: true, colors: ["#2c4fa8", "#6f93f0"] },
+  { name: "IB Diploma & PYP", icon: "rocket", count: 115, avgCtc: "₹8L – ₹16L/yr", tags: ["International"], trending: true, colors: ["#4b2587", "#c25be0"] },
+  { name: "Cambridge (IGCSE)", icon: "chip", count: 145, avgCtc: "₹6L – ₹14L/yr", tags: ["International"], trending: false, colors: ["#0f8f8f", "#5dd6c0"] },
+  { name: "Girls Boarding Schools", icon: "dna", count: 110, avgCtc: "₹4L – ₹10L/yr", tags: ["Format"], trending: false, colors: ["#c4344f", "#f58a9c"] },
+  { name: "Boys Heritage Schools", icon: "gear", count: 95, avgCtc: "₹5L – ₹12L/yr", tags: ["Format"], trending: false, colors: ["#e2652a", "#f9a24f"] },
+  { name: "Co-Ed Boarding Campuses", icon: "signal", count: 480, avgCtc: "₹3.8L – ₹11L/yr", tags: ["Format"], trending: true, colors: ["#1c9a5a", "#7fd7a2"] },
+];
+const BOARD_TABS = ["All", "National", "International", "Format"];
+
+const MBA_EXAMS: ExamItem[] = [
+  { short: "CAT", full: "Common Admission Test", by: "Indian Institutes of Management (IIMs)", levels: ["National"], acceptedBy: "IIMs, FMS, MDI, SPJIMR, IIT DoMS & 1,000+ B-Schools", subjects: "VARC · DILR · Quantitative Ability", eligibility: "Bachelor's degree with 50% marks", count: 1150, colors: ["#6a3fb5", "#9b7bf0"] },
+  { short: "XAT", full: "Xavier Aptitude Test", by: "XLRI Jamshedpur", levels: ["National"], acceptedBy: "XLRI, XIMB, IMT, TAPMI, Great Lakes & 800+ institutes", subjects: "VALR · Decision Making · QADI · GK", eligibility: "Recognized Bachelor's degree", count: 820, colors: ["#c4344f", "#f58a9c"] },
+  { short: "SNAP", full: "Symbiosis National Aptitude Test", by: "Symbiosis International University", levels: ["University"], acceptedBy: "SIBM Pune, SCMHRD, SIIB, SIOM & 16 SIU institutes", subjects: "General English · Analytical & Logical · Quant", eligibility: "Graduation with 50% (45% SC/ST)", count: 16, colors: ["#e2652a", "#f9a24f"] },
+  { short: "NMAT", full: "NMAT by GMAC", by: "Graduate Management Admission Council", levels: ["National"], acceptedBy: "NMIMS, KJ Somaiya, XIM, TAPMI, SDA Bocconi", subjects: "Language Skills · Quant · Logical Reasoning", eligibility: "Bachelor's degree in any discipline", count: 55, colors: ["#0f8f8f", "#5dd6c0"] },
+  { short: "CMAT", full: "Common Management Admission Test", by: "National Testing Agency (NTA)", levels: ["National"], acceptedBy: "JBIMS, SIMSREE, Welingkar, GIM & AICTE colleges", subjects: "Quant · Logical · Language · GK · Innovation", eligibility: "Graduation in any stream", count: 950, colors: ["#2c4fa8", "#6f93f0"] },
+  { short: "MAH-MBA CET", full: "Maharashtra MBA Common Entrance Test", by: "State CET Cell, Maharashtra", levels: ["State"], acceptedBy: "JBIMS, SIMSREE, PUMBA & Maharashtra B-Schools", subjects: "Logical · Abstract · Quant · Verbal", eligibility: "Graduation with 50%", count: 330, colors: ["#1c9a5a", "#7fd7a2"] },
+];
+const MBA_EXAM_TABS = ["All", "National", "State", "University"];
+
+const BOARDING_HUBS: ExamItem[] = [
+  { short: "Dehradun", full: "Dehradun Valley Heritage Hub", by: "Uttarakhand Residential Cluster", levels: ["North"], acceptedBy: "The Doon School, Welham, Kasiga, Woodstock nearby", subjects: "CBSE · CISCE · IB Diploma · Cambridge", eligibility: "Classes 1–12 • Admissions Nov–Mar", count: 48, colors: ["#6a3fb5", "#9b7bf0"] },
+  { short: "Mussoorie", full: "Mussoorie Hill Station Schools", by: "Garhwal Himalayan Cluster", levels: ["North"], acceptedBy: "Woodstock School, Wynberg-Allen, St. George's", subjects: "IB · Cambridge IGCSE · ICSE/ISC", eligibility: "Classes 3–12 • International & Heritage", count: 22, colors: ["#2c4fa8", "#6f93f0"] },
+  { short: "Ajmer", full: "Ajmer Royal Heritage Campuses", by: "Rajasthan Residential Cluster", levels: ["West"], acceptedBy: "Mayo College, Mayo College Girls' School", subjects: "CBSE · Cambridge · Equestrian & Sports", eligibility: "Classes 4–12 • Entrance Assessment", count: 16, colors: ["#e2652a", "#f9a24f"] },
+  { short: "Ooty", full: "Ooty & Nilgiris Residential Belt", by: "Tamil Nadu Hill Cluster", levels: ["South"], acceptedBy: "Lawrence School Lovedale, Good Shepherd, Hebron", subjects: "CBSE · ICSE · IB · IGCSE", eligibility: "Classes 1–12 • 100+ Acre Green Campuses", count: 28, colors: ["#0f8f8f", "#5dd6c0"] },
+  { short: "Panchgani", full: "Panchgani & Mahabaleshwar", by: "Sahyadri Boarding Cluster", levels: ["West"], acceptedBy: "New Era, Sanjeewan Vidyalaya, St. Peter's", subjects: "CBSE · ICSE · State Board", eligibility: "Classes 1–12 • Near Pune & Mumbai", count: 25, colors: ["#1c9a5a", "#7fd7a2"] },
+  { short: "Bengaluru", full: "Bengaluru Global Residential", by: "Karnataka International Cluster", levels: ["South"], acceptedBy: "TISB, Indus International, Jain International", subjects: "IB PYP/MYP/DP · Cambridge · CBSE", eligibility: "Day-cum-Boarding & Weekly Boarding", count: 35, colors: ["#7a3b9f", "#d08be8"] },
+];
+const BOARDING_HUB_TABS = ["All", "North", "South", "West"];
+
+export default function EngineeringDiscoveryWidgets({ category = "Engineering" }: { category?: string }) {
+  const mode = category.toLowerCase().includes("boarding")
+    ? "boarding"
+    : category.toLowerCase().includes("management") || category.toLowerCase().includes("mba")
+    ? "management"
+    : "engineering";
+
+  const activeBranches = mode === "boarding" ? SCHOOL_BOARDS : mode === "management" ? MBA_BRANCHES : BRANCHES;
+  const activeBranchTabs = mode === "boarding" ? BOARD_TABS : mode === "management" ? MBA_TABS : BRANCH_TABS;
+  const activeExams = mode === "boarding" ? BOARDING_HUBS : mode === "management" ? MBA_EXAMS : ENTRANCE_EXAMS;
+  const activeExamTabs = mode === "boarding" ? BOARDING_HUB_TABS : mode === "management" ? MBA_EXAM_TABS : EXAM_TABS;
+  const categoryRoute = mode === "boarding" ? "/boarding-schools" : mode === "management" ? "/management-colleges" : "/engineering-colleges";
+
+  // Widget 1: Branch/Board Explorer state
   const [activeTab, setActiveTab] = useState("All");
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [canPrev, setCanPrev] = useState(false);
@@ -140,7 +195,13 @@ export default function EngineeringDiscoveryWidgets() {
   const [scrollProgress, setScrollProgress] = useState({ width: 30, left: 0 });
   const dragState = useRef({ down: false, sx: 0, s0: 0, moved: false });
 
-  const filteredBranches = BRANCHES.filter(
+  useEffect(() => {
+    setActiveTab("All");
+    setExamTab("All");
+    setSelectedExamIdx(0);
+  }, [mode]);
+
+  const filteredBranches = activeBranches.filter(
     (b) => activeTab === "All" || b.tags.includes(activeTab)
   );
 
@@ -188,10 +249,10 @@ export default function EngineeringDiscoveryWidgets() {
 
   const activeRange = activeRangeIndex >= 0 ? FEE_RANGES[activeRangeIndex] : null;
 
-  // Widget 3: Entrance Exam Explorer state
+  // Widget 3: Entrance Exam / Hub Explorer state
   const [examTab, setExamTab] = useState("All");
   const [selectedExamIdx, setSelectedExamIdx] = useState(0);
-  const filteredExams = ENTRANCE_EXAMS.filter(
+  const filteredExams = activeExams.filter(
     (e) => examTab === "All" || e.levels.includes(examTab)
   );
   const activeExam = filteredExams[selectedExamIdx] || filteredExams[0];
@@ -199,28 +260,34 @@ export default function EngineeringDiscoveryWidgets() {
   return (
     <>
       {/* ================================================================= */}
-      {/* SECTION 1: EXPLORE ENGINEERING COLLEGES BY BRANCH                 */}
+      {/* SECTION 1: EXPLORE BY BRANCH / SPECIALIZATION / BOARD              */}
       {/* ================================================================= */}
       <section className="w-full py-20 md:py-28 bg-white border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                Interactive Branch Explorer
+                {mode === "boarding" ? "Curriculum & Boarding Explorer" : mode === "management" ? "MBA Specialization Explorer" : "Interactive Branch Explorer"}
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                Explore Engineering Colleges{" "}
-                <span className="italic text-primary-container">By Branch</span>
+                {mode === "boarding" ? "Explore Boarding Schools " : mode === "management" ? "Explore Management Colleges " : "Explore Engineering Colleges "}
+                <span className="italic text-primary-container">
+                  {mode === "boarding" ? "By Board" : mode === "management" ? "By Specialization" : "By Branch"}
+                </span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                Instantly filter and view top-rated engineering colleges based on the branch that best suits your career.
+                {mode === "boarding"
+                  ? "Filter residential campuses across India by CBSE, ICSE, IB, Cambridge curricula and boarding formats."
+                  : mode === "management"
+                  ? "Instantly discover top B-Schools and PGDM institutes across Finance, Marketing, Analytics, HR, and Operations."
+                  : "Instantly filter and view top-rated engineering colleges based on the branch that best suits your career."}
               </p>
             </div>
             <Link
-              href="/engineering-colleges"
+              href={categoryRoute}
               className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:text-secondary transition-colors self-start md:self-auto"
             >
-              <span>View All Branches</span>
+              <span>{mode === "boarding" ? "View All Boards" : mode === "management" ? "View All Specializations" : "View All Branches"}</span>
               <span className="material-symbols-outlined text-base">arrow_forward</span>
             </Link>
           </div>
@@ -228,7 +295,7 @@ export default function EngineeringDiscoveryWidgets() {
           {/* Filter Tabs & Carousel Arrows */}
           <div className="flex items-center justify-between gap-4 flex-wrap mb-8">
             <div className="flex items-center gap-2.5 flex-wrap">
-              {BRANCH_TABS.map((t) => {
+              {activeBranchTabs.map((t) => {
                 const active = activeTab === t;
                 return (
                   <button
@@ -294,7 +361,7 @@ export default function EngineeringDiscoveryWidgets() {
             {filteredBranches.map((b) => (
               <Link
                 key={b.name}
-                href="/engineering-colleges"
+                href={categoryRoute}
                 onClick={(e) => {
                   if (dragState.current.moved) {
                     e.preventDefault();
@@ -366,11 +433,15 @@ export default function EngineeringDiscoveryWidgets() {
                 Smart Tuition Budget Planner
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                Engineering Colleges{" "}
+                {mode === "boarding" ? "Boarding Schools " : mode === "management" ? "Management Colleges " : "Engineering Colleges "}
                 <span className="italic text-primary-container">By Fees</span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                Discover B.Tech colleges in India that match your family&apos;s yearly or total 4-year education budget.
+                {mode === "boarding"
+                  ? "Discover residential schools in India that match your family's annual boarding & tuition budget."
+                  : mode === "management"
+                  ? "Discover MBA & PGDM colleges in India that match your yearly or total 2-year management budget."
+                  : "Discover B.Tech colleges in India that match your family's yearly or total 4-year education budget."}
               </p>
             </div>
             <div className="flex bg-white border border-purple-200/70 rounded-full p-1.5 shadow-sm self-start md:self-auto">
@@ -528,21 +599,25 @@ export default function EngineeringDiscoveryWidgets() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                National, State &amp; University Exams
+                {mode === "boarding" ? "Top Residential Cities & Heritage Clusters" : "National, State & University Exams"}
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                Explore Engineering Colleges{" "}
-                <span className="italic text-primary-container">By Entrance Exam</span>
+                {mode === "boarding" ? "Explore Boarding Schools " : mode === "management" ? "Explore Management Colleges " : "Explore Engineering Colleges "}
+                <span className="italic text-primary-container">
+                  {mode === "boarding" ? "By Heritage City" : "By Entrance Exam"}
+                </span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body.
+                {mode === "boarding"
+                  ? "Choose India's premier boarding school destinations to compare pastoral care, climate, curricula, and heritage campuses."
+                  : "Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body."}
               </p>
             </div>
           </div>
 
-          {/* Exam Level Filter Tabs */}
+          {/* Exam Level / Region Filter Tabs */}
           <div className="flex items-center gap-2.5 flex-wrap mb-8">
-            {EXAM_TABS.map((t) => {
+            {activeExamTabs.map((t) => {
               const active = examTab === t;
               return (
                 <button

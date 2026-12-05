@@ -1,73 +1,128 @@
-# ProEduServ.com — Frontend & Design Prototype
+# ProEduServ — Education Discovery & Admissions Marketplace
 
-**Project:** ProEduServ.com — India's Trusted Academic Search Platform  
-**Target Categories:**
-- Boarding Schools
-- Management Colleges (MBA / PGDM / BBA)
-- Engineering Colleges (B.Tech / M.Tech)
+**ProEduServ** is a full-stack, database-driven education discovery and lead-generation platform for **Engineering Colleges**, **Management Colleges (MBA / PGDM)**, and **Boarding Schools** across India.
+
+Built with **Next.js (App Router, TypeScript, Tailwind CSS)** on the frontend and **Django REST Framework + PostgreSQL** on the backend, the platform connects **Parents / Students**, **Institution Owners**, and **Super Admins** through real-time approvals, masked lead management, dynamic SEO, and a built-in Blog CMS.
 
 ---
 
-## 1. Localhost Pe Kaise Run Karein (Quick Start)
+## Key Features
 
-Open PowerShell terminal:
+### 1. Public Discovery & Personalization
+- **Dynamic Category Personalization:** Switching between **Engineering (B.Tech / M.Tech)**, **Management (MBA / PGDM)**, and **Boarding Schools** updates the homepage **Featured**, **Recommended**, **Blogs**, **Branch / Board Explorer**, **Fee Budget Planner**, and **Entrance Exam / Heritage Hub** sections.
+- **State & City Listing Pages:** Responsive listing pages (`/engineering-colleges`, `/management-colleges`, `/boarding-schools`, and state/city routes) with multi-faceted filters, sorting, mobile slide-over filter drawer, and Super Admin SEO/About/FAQ overrides.
+- **3-Step Institution Enquiry & Counselling:** Context-aware enquiry modal (showing only actual courses for colleges and offered grades for boarding schools), separate **Counselling Leads** flow, and **Compare** tool (`/compare`).
+- **Blogs & SEO:** Public blog listing (`/blog`) and article pages (`/blog/[slug]`) with `Article` JSON-LD structured data and dynamic `sitemap.xml`.
 
-```powershell
-cd d:\proeduserv\frontend
-npm run dev
+### 2. Parent / Student Portal (`/login`, `/parent`)
+- Dedicated **Parent / Student** authentication with SVG CAPTCHA, Email OTP verification, password strength meter, and persistent JWT sessions.
+- Shortlist institutions, submit & track enquiries, write reviews, raise support tickets, and receive real-time notifications.
+
+### 3. Institution Owner Portal (`/institution-login`, `/school`)
+- Dedicated **Institution Owner** registration & login with immediate duplicate-email detection, Email OTP, and Super Admin approval workflow.
+- **Masked Leads & Plan Credits:** Incoming parent enquiries arrive masked; owners purchase plans (with optional **Featured** / **Recommended** auto-placement) and unlock leads using credits.
+- **Approval-Gated Profile Edits:** Profile updates and new institution requests are queued as `PendingChangeRequest` items and published only after Super Admin review.
+
+### 4. Super Admin Panel (`/super-admin`)
+- **Operations & Approvals:** Unified **Owners & Approvals** table + modal (formatted field diffs, linked institutions, approve/reject with mandatory reason, password management), **Registered Parents** directory, **Duplicates Detector**, **Enquiries**, **Counselling Leads**, **Tickets Inbox**, and **Team & RBAC**.
+- **CMS, Blogs & SEO:** **Homepage Control (CMS)**, **Blogs & Articles** (Draft / Scheduled / Published), **Listing SEO & About**, **Redirects**, **Rankings Control**, **Plans & Billing**, **Provider-Agnostic SMTP Settings**, and **Audit Logs with Snapshot Revert**.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | Next.js `14.2.35` (App Router), React `18`, TypeScript `5`, Tailwind CSS `3.4`, Lucide Icons |
+| **Backend** | Django `5.0.14`, Django REST Framework `3.15.2`, `django-cors-headers`, Gunicorn, WhiteNoise |
+| **Database** | PostgreSQL (`psycopg[binary]`, `dj-database-url`) |
+| **Auth & Email** | JWT Sessions, Image/SVG CAPTCHA, Django SMTP (`django.core.mail`) |
+
+---
+
+## Project Structure
+
+```text
+proeduserv/
+├── backend/
+│   ├── config/          # Django settings, URLs, WSGI/ASGI
+│   ├── colleges/        # Colleges, Boarding Schools, Courses, Fees, Placements
+│   ├── institutions/    # Institution directory & search models
+│   ├── portal_ops/      # Auth, OTP, Parent/Owner portals, Super Admin APIs, SMTP service
+│   ├── sections/        # Homepage CMS, Featured/Recommended, Listing SEO
+│   ├── manage.py
+│   └── requirements.txt
+└── frontend/
+    ├── src/app/
+    │   ├── page.tsx                 # Dynamic personalized homepage
+    │   ├── login/                   # Parent / Student login & registration
+    │   ├── institution-login/       # Institution Owner login & registration
+    │   ├── parent/                  # Parent Dashboard
+    │   ├── school/                  # Institution Owner Dashboard
+    │   ├── super-admin/             # Super Admin Panel
+    │   ├── blog/                    # Public Blog listing & detail pages
+    │   ├── engineering-colleges/    # Engineering listings
+    │   ├── management-colleges/     # Management listings
+    │   ├── boarding-schools/        # Boarding school listings
+    │   └── components/              # Shared UI, modals, Header, NotificationBell
+    └── package.json
 ```
 
-Browser me open karein:
-👉 **http://localhost:3000**
+---
+
+## Local Development Setup
+
+### 1. Backend (Django)
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver 0.0.0.0:8000
+```
+
+### 2. Frontend (Next.js)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+By default, the frontend connects to `http://127.0.0.1:8000/api` unless `NEXT_PUBLIC_API_URL` is configured.
 
 ---
 
-## 2. Completed & Ready Pages (Full Design & Responsive UI)
+## Verification Commands
 
-1. **Home Page (`/`)**:
-   - Header with helpline banner & verified academic admissions 2025–26.
-   - Hero Section with architectural collegiate arches, badges, search bar, stat counters (14,500+ Institutes, 28 States, 350+ Cities).
-   - 3 Numbered Sectors (01 Boarding Schools, 02 Management Colleges, 03 Engineering Colleges).
-   - Pan-India Academic Geography (Browse by State - Imperial Purple `#5B2A86`).
-   - Featured This Week (Institutional cards: SIBM Pune, COEP Tech, Doon Valley, Lawrence Heritage).
-   - Institutional Listing Partnership CTA Banner.
+```bash
+# Backend system check & end-to-end tests
+cd backend
+python manage.py check
+python manage.py test portal_ops -v 2
 
-2. **State Page (`/states/maharashtra`)**:
-   - Breadcrumbs & Geographic Hub badge.
-   - Quick statistics (Boarding, MBA, B.Tech, Annual fee range).
-   - Category filter pills (`All Institutes`, `Boarding Schools`, `Management`, `Engineering`).
-   - Campus city clusters (Pune, Mumbai, Nagpur, Nashik, etc.).
-   - Left Sidebar Filters (Annual fees, Affiliations, Ratings, Campus facilities).
-   - Institute listing cards with view details & enquiry triggers.
-
-3. **City Page (`/city/pune`)**:
-   - Oxford of the East header with verified listing counters.
-   - Interactive filter bar (Budget, User ratings, Sort by, Live locality search).
-   - 3-column institutional grid cards with NIRF rank, CS Median placement CTC, fees.
-   - Editorial section: "Why Pune is India's Foremost Knowledge Capital".
-
-4. **Institution / College Detail Page (`/institution/sibm-pune`)**:
-   - Header with NIRF #17, NAAC A++, AACSB badges & review stars.
-   - Campus Image Mosaic Gallery (+18 Photos view gallery).
-   - Quick Facts strip (Established, Flagship fees, Campus size, Highest/Avg CTC).
-   - Sticky in-page navigation tabs (Overview, Facilities, Fees, Admissions, Reviews, Similar).
-   - Placement Bento Callout Grid (₹35.05 LPA Highest CTC, ₹26.77 LPA Average CTC, 110+ Recruiters).
-   - Facilities Grid (300-acre Wi-Fi, Amphitheaters, Bloomberg Lab, Olympic Pool, etc.).
-   - Fee breakdown table & Admission criteria with SNAP cutoff timeline.
-   - Sticky Official Enquiry Card ("ProEduServ Desk").
-
-5. **Category Directories & Utility Pages**:
-   - `/boarding-schools`
-   - `/management-colleges`
-   - `/engineering-colleges`
-   - `/states`
-   - `/contact`
-   - `/login`
+# Frontend TypeScript & production build check
+cd frontend
+npx tsc --noEmit
+npm run build
+```
 
 ---
 
-## 3. Database & Backend (Next Phase)
+## Deployment Environment Variables
 
-Jab aap pgAdmin se local database setup karenge:
-- Backend Django models me `Institution` model ko connect karenge.
-- Super Admin, School Dashboard, aur Parent Dashboard ko is frontend ke sath connect karenge.
+### Render (Django Backend)
+- `DJANGO_SECRET_KEY`: Strong random production secret key
+- `DJANGO_DEBUG`: `False`
+- `DJANGO_ALLOWED_HOSTS`: Your Render service domain (e.g. `proeduserv-api.onrender.com`)
+- `DATABASE_URL`: PostgreSQL connection string
+- `CORS_ALLOWED_ORIGINS`: Comma-separated Vercel frontend URL(s) (e.g. `https://proeduserv.vercel.app`)
+- `EMAIL_HOST`: SMTP server host (e.g. `smtp.gmail.com`)
+- `EMAIL_PORT`: `587`
+- `EMAIL_USE_TLS`: `True`
+- `EMAIL_HOST_USER`: SMTP username / sender email
+- `EMAIL_HOST_PASSWORD`: SMTP password / App Password
+- `DEFAULT_FROM_EMAIL`: Sender display address (e.g. `ProEduServ <noreply@yourdomain.com>`)
+
+### Vercel (Next.js Frontend)
+- `NEXT_PUBLIC_API_URL`: Live Render backend API URL ending with `/api` (e.g. `https://proeduserv-api.onrender.com/api`)

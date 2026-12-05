@@ -1,0 +1,34 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import Header from "./Header";
+import Footer from "./Footer";
+import { EntryCounsellingPopup } from "./portal/EntryCounsellingPopup";
+import { EnquireModal } from "./portal/EnquireModal";
+import { CounsellorModal } from "./portal/CounsellorModal";
+
+export default function LayoutShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isFullScreenRoute =
+    pathname?.startsWith("/super-admin") ||
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/institution-login") ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/parent") ||
+    pathname?.startsWith("/school");
+
+  if (isFullScreenRoute) {
+    return <main className="w-full min-h-screen bg-background">{children}</main>;
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col pb-[66px] lg:pb-0">
+      <Header />
+      <main className="w-full pt-16 md:pt-20 bg-background flex-1">{children}</main>
+      <Footer />
+      <EntryCounsellingPopup />
+      <EnquireModal />
+      <CounsellorModal />
+    </div>
+  );
+}

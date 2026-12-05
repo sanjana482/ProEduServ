@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { fetchInstitutionsByCategory } from "../lib/api";
-import ManagementListingView from "../components/ManagementListingView";
+import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
   title: "Top Management Colleges in India (2026–2027) - MBA / PGDM Fees & Placements",
@@ -31,5 +31,5 @@ export const metadata: Metadata = {
 export default async function ManagementCollegesPage() {
   const managementColleges = await fetchInstitutionsByCategory("management");
 
-  return <ManagementListingView initialInstitutions={managementColleges} />;
+  return <StateCategoryListingClient stateSlug="india" forcedCategory="management" initialInstitutions={managementColleges} />;
 }

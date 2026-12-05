@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { fetchInstitutionsByCategory } from "../lib/api";
-import BoardingListingView from "../components/BoardingListingView";
+import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
   title: "Top Boarding Schools in India (2026–2027) - Fees, Rankings & Admissions",
@@ -31,5 +31,5 @@ export const metadata: Metadata = {
 export default async function BoardingSchoolsPage() {
   const boardingSchools = await fetchInstitutionsByCategory("boarding");
 
-  return <BoardingListingView initialInstitutions={boardingSchools} />;
+  return <StateCategoryListingClient stateSlug="india" forcedCategory="boarding" initialInstitutions={boardingSchools} />;
 }

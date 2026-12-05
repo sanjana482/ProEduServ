@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Header from "./components/Header";
-import Footer from "./components/Footer";
+import LayoutShell from "./components/LayoutShell";
 
 export const metadata: Metadata = {
   title: "ProEduServ - India's Trusted Academic Search Platform",
@@ -41,12 +40,8 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-background font-sans text-on-surface antialiased min-h-screen flex flex-col">
-        <Header />
-        <main className="w-full pt-20 bg-background flex-1">
-          {children}
-        </main>
-        <Footer />
+      <body className="bg-background font-sans text-on-surface antialiased min-h-screen">
+        <LayoutShell>{children}</LayoutShell>
       </body>
     </html>
   );

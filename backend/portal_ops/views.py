@@ -1,0 +1,1732 @@
+import csv
+import io
+import json
+import re
+from datetime import timedelta
+
+from django.contrib.auth import authenticate, get_user_model
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.utils import timezone
+from django.utils.text import slugify
+from rest_framework import status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from colleges.models import BoardingSchool, College, CounsellingLead
+from .models import (
+    AuditLog,
+    ContentItem,
+    Coupon,
+    EmailConfig,
+    EmailLog,
+    EmailTemplate,
+    EnquiryTicket,
+    InstitutionEnquiry,
+    InstitutionRank,
+    LandingPageRecord,
+    LandingVersionSnapshot,
+    MasterDataItem,
+    Notification,
+    PaymentInvoice,
+    PendingChangeRequest,
+    PermissionRequest,
+    Plan,
+    PopupSubmission,
+    PortalAccount,
+    RedirectRule,
+    SearchLog,
+    SiteConfig,
+    StaffPermission,
+    Subscription,
+    TicketReply,
+    TrashItem,
+    UserActivity,
+    VersionSnapshot,
+)
+from .services import (
+    create_captcha_challenge,
+    create_snapshot,
+    encode_secret,
+    ensure_defaults,
+    has_module_permission,
+    log_audit,
+    notify_user,
+    send_otp_code,
+    send_portal_email,
+    verify_captcha_challenge,
+    verify_otp_code,
+)
+
+User = get_user_model()
+
+
+def _require_admin_perm(request, module: str, action: str):
+    if not request.user or not request.user.is_authenticated:
+        return Response({"error": "Authentication required."}, status=status.HTTP_401_UNAUTHORIZED)
+    if not has_module_permission(request.user, module, action):
+        return Response(
+            {"error": f"Permission denied for {module}:{action}."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    return None
+
+
+def _jwt_for_user(user):
+    refresh = RefreshToken.for_user(user)
+    return str(refresh.access_token), str(refresh)
+
+
+# ==============================================================================
+# 1. PORTAL AUTH (CAPTCHA, OTP, REGISTER, LOGIN, PASSWORD RESET)
+# ==============================================================================
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def portal_captcha(request):
+    ensure_defaults()
+    return Response(create_captcha_challenge())
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_send_otp(request):
+    email = (request.data.get("email") or "").strip().lower()
+    purpose = request.data.get("purpose") or "register"
+    cap_token = request.data.get("captchaToken") or ""
+    cap_ans = request.data.get("captchaAnswer") or ""
+
+    if not email or "@" not in email:
+        return Response({"error": "Valid email address is required."}, status=400)
+    if purpose == "register" and User.objects.filter(Q(username=email) | Q(email__iexact=email)).exists():
+        return Response({"error": "This email is already registered. Please login instead."}, status=400)
+    if cap_token and not verify_captcha_challenge(cap_token, cap_ans):
+        return Response({"error": "Incorrect security CAPTCHA answer."}, status=400)
+
+    ok, msg, _ = send_otp_code(email, purpose)
+    if not ok:
+        return Response({"error": msg}, status=429)
+    return Response({"ok": True, "message": msg})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_verify_otp(request):
+    email = (request.data.get("email") or "").strip().lower()
+    otp = (request.data.get("otp") or "").strip()
+    ok, msg = verify_otp_code(email, otp)
+    if not ok:
+        return Response({"error": msg}, status=400)
+    return Response({"ok": True, "verified": True, "message": msg})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_parent_register(request):
+    data = request.data
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    parent_name = (data.get("parentName") or "").strip()
+    student_name = (data.get("studentName") or "").strip()
+    mobile = (data.get("mobile") or "").strip()
+
+    if not email or len(password) < 6 or not parent_name:
+        return Response({"error": "Name, email, and password (min 6 chars) are required."}, status=400)
+
+    if User.objects.filter(Q(username=email) | Q(email=email)).exists():
+        return Response({"error": "An account with this email already exists."}, status=400)
+
+    user = User.objects.create_user(username=email, email=email, password=password, first_name=parent_name[:30])
+    acc = PortalAccount.objects.create(
+        user=user,
+        role="parent",
+        full_name=parent_name,
+        student_name=student_name,
+        email=email,
+        mobile=mobile,
+        looking_for_class=data.get("lookingForClass") or "Class 5",
+        admission_type=data.get("admissionType") or "Boarding School",
+        preferred_city=data.get("preferredCity") or "",
+        preferred_board=data.get("preferredBoard") or "CBSE",
+        status="approved",
+        profile_completion=90,
+    )
+    access, refresh = _jwt_for_user(user)
+    log_audit(request, "auth", "register", acc.id, f"Parent: {parent_name}")
+    send_portal_email(email, "Welcome to ProEduServ!", f"<p>Welcome {parent_name}! Your parent portal account is active.</p>", "welcome")
+    return Response(
+        {
+            "token": access,
+            "refresh": refresh,
+            "user": {
+                "id": acc.id,
+                "role": "parent",
+                "name": acc.full_name,
+                "studentName": acc.student_name,
+                "email": acc.email,
+                "mobile": acc.mobile,
+                "profileCompletion": acc.profile_completion,
+            },
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_school_register(request):
+    data = request.data
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+    contact_person = (data.get("contactPerson") or "").strip()
+    institution_name = (data.get("institutionName") or "").strip()
+
+    if not email or len(password) < 6 or not contact_person or not institution_name:
+        return Response({"error": "Contact person, institution name, email, and password are required."}, status=400)
+    if User.objects.filter(Q(username=email) | Q(email=email)).exists():
+        return Response({"error": "An account with this email already exists."}, status=400)
+
+    user = User.objects.create_user(username=email, email=email, password=password, first_name=contact_person[:30])
+    selected_id = data.get("selectedSchoolId")
+    acc = PortalAccount.objects.create(
+        user=user,
+        role="school",
+        full_name=contact_person,
+        designation=data.get("designation") or "",
+        institution_name=institution_name,
+        linked_school_id=selected_id,
+        email=email,
+        mobile=(data.get("mobile") or "").strip(),
+        city=(data.get("city") or "").strip(),
+        state=(data.get("state") or "").strip(),
+        claim_proof=data.get("claimProof") or "",
+        status="pending",
+        school_link_status="pending_claim" if selected_id else "pending_new",
+    )
+    PendingChangeRequest.objects.create(
+        owner=acc,
+        institution_id=selected_id,
+        request_type="claim_school" if selected_id else "new_school",
+        title=f"{'Claim' if selected_id else 'New School'} Request: {institution_name}",
+        old_data={},
+        new_data={"institutionName": institution_name, "city": acc.city, "state": acc.state, "claimProof": acc.claim_proof},
+        status="pending",
+    )
+    notify_user("", f"New School Owner Registration: {institution_name}", f"Submitted by {contact_person}", "approval", "/super-admin")
+    notify_user(
+        email,
+        "Registration Pending Admin Approval",
+        f"Your institution registration for {institution_name} has been sent to Super Admin and is currently pending approval.",
+        "approval",
+        "/school",
+    )
+    log_audit(request, "auth", "register", acc.id, f"School Owner: {institution_name}")
+    access, refresh = _jwt_for_user(user)
+    return Response(
+        {
+            "token": access,
+            "refresh": refresh,
+            "user": {
+                "id": acc.id,
+                "role": "school",
+                "name": acc.full_name,
+                "institutionName": acc.institution_name,
+                "email": acc.email,
+                "mobile": acc.mobile,
+                "status": acc.status,
+                "schoolLinkStatus": acc.school_link_status,
+            },
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_login(request):
+    identifier = (request.data.get("identifier") or "").strip()
+    password = request.data.get("password") or ""
+    role = request.data.get("role") or "parent"
+    cap_token = request.data.get("captchaToken") or ""
+    cap_ans = request.data.get("captchaAnswer") or ""
+
+    if cap_token and not verify_captcha_challenge(cap_token, cap_ans):
+        return Response({"error": "Incorrect security CAPTCHA answer."}, status=400)
+
+    acc = PortalAccount.objects.filter(Q(email__iexact=identifier) | Q(mobile=identifier)).first()
+    username = acc.user.username if acc and acc.user else identifier
+    user = authenticate(username=username, password=password)
+    if not user:
+        return Response({"error": "Invalid credentials."}, status=401)
+    if acc and acc.status == "suspended":
+        return Response({"error": "Account suspended by administrator."}, status=403)
+
+    access, refresh = _jwt_for_user(user)
+    resolved_role = acc.role if acc else ("admin" if user.is_superuser else role)
+    log_audit(request, "auth", "login", user.id, user.username)
+    return Response(
+        {
+            "token": access,
+            "refresh": refresh,
+            "user": {
+                "id": acc.id if acc else user.id,
+                "role": resolved_role,
+                "name": acc.full_name if acc else user.username,
+                "institutionName": acc.institution_name if acc else "",
+                "studentName": acc.student_name if acc else "",
+                "email": user.email,
+                "mobile": acc.mobile if acc else "",
+                "status": acc.status if acc else "approved",
+                "schoolLinkStatus": acc.school_link_status if acc else "none",
+            },
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_reset_password(request):
+    email = (request.data.get("email") or "").strip().lower()
+    otp = (request.data.get("otp") or "").strip()
+    new_pw = request.data.get("newPassword") or ""
+    ok, msg = verify_otp_code(email, otp)
+    if not ok:
+        return Response({"error": msg}, status=400)
+    user = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).first()
+    if not user:
+        return Response({"error": "No account found with that email."}, status=404)
+    user.set_password(new_pw)
+    user.save()
+    log_audit(request, "auth", "reset_password", user.id, email)
+    return Response({"ok": True, "message": "Password updated successfully. Please sign in."})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_change_password(request):
+    cur = request.data.get("currentPassword") or ""
+    new_pw = request.data.get("newPassword") or ""
+    if not request.user.check_password(cur):
+        return Response({"error": "Current password is incorrect."}, status=400)
+    if len(new_pw) < 6:
+        return Response({"error": "New password must be at least 6 characters."}, status=400)
+    request.user.set_password(new_pw)
+    request.user.save()
+    log_audit(request, "auth", "change_password", request.user.id, request.user.username)
+    return Response({"ok": True, "message": "Password updated successfully."})
+
+
+# ==============================================================================
+# 2. SUPER ADMIN OVERVIEW, TEAM & RBAC, APPROVALS, DUPLICATES, TICKETS
+# ==============================================================================
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_overview(request):
+    denied = _require_admin_perm(request, "overview", "view")
+    if denied:
+        return denied
+    ensure_defaults()
+    total_revenue = sum(float(inv.total_amount) for inv in PaymentInvoice.objects.filter(status="paid"))
+    zero_searches = SearchLog.objects.filter(results_count=0).count()
+    return Response(
+        {
+            "counts": {
+                "colleges": College.objects.count(),
+                "boarding_schools": BoardingSchool.objects.count(),
+                "leads": CounsellingLead.objects.count(),
+                "tickets_open": EnquiryTicket.objects.exclude(status="closed").count(),
+                "pending_approvals": PendingChangeRequest.objects.filter(status="pending").count(),
+                "subscriptions_active": Subscription.objects.filter(status="active").count(),
+                "revenue_inr": round(total_revenue, 2),
+                "portal_users": PortalAccount.objects.count(),
+                "zero_result_searches": zero_searches,
+                "permission_requests": PermissionRequest.objects.filter(status="pending").count(),
+            },
+            "recent_audits": [
+                {
+                    "id": a.id,
+                    "actor": a.actor_name,
+                    "module": a.module,
+                    "action": a.action,
+                    "label": a.object_label,
+                    "created_at": a.created_at,
+                }
+                for a in AuditLog.objects.all()[:8]
+            ],
+        }
+    )
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_team(request):
+    if request.method == "GET":
+        denied = _require_admin_perm(request, "team", "view")
+        if denied:
+            return denied
+        staff_users = User.objects.filter(is_staff=True).order_by("-date_joined")
+        rows = []
+        for u in staff_users:
+            perms = {
+                p.module: {
+                    "view": p.can_view,
+                    "create": p.can_create,
+                    "edit": p.can_edit,
+                    "delete": p.can_delete,
+                    "approve": p.can_approve,
+                    "export": p.can_export,
+                    "revert": p.can_revert,
+                }
+                for p in StaffPermission.objects.filter(user=u)
+            }
+            rows.append(
+                {
+                    "id": u.id,
+                    "username": u.username,
+                    "email": u.email,
+                    "is_superuser": u.is_superuser,
+                    "is_active": u.is_active,
+                    "last_login": u.last_login,
+                    "permissions": perms,
+                }
+            )
+        return Response({"results": rows})
+
+    denied = _require_admin_perm(request, "team", "create")
+    if denied:
+        return denied
+    username = (request.data.get("username") or "").strip()
+    email = (request.data.get("email") or "").strip().lower()
+    password = request.data.get("password") or "Staff@123"
+    matrix = request.data.get("permissions") or {}
+    if not username or not email:
+        return Response({"error": "Username and email required."}, status=400)
+    if User.objects.filter(username=username).exists():
+        return Response({"error": "Username already exists."}, status=400)
+    u = User.objects.create_user(username=username, email=email, password=password, is_staff=True)
+    for mod, actions in matrix.items():
+        StaffPermission.objects.create(
+            user=u,
+            module=mod,
+            can_view=bool(actions.get("view", True)),
+            can_create=bool(actions.get("create", False)),
+            can_edit=bool(actions.get("edit", False)),
+            can_delete=bool(actions.get("delete", False)),
+            can_approve=bool(actions.get("approve", False)),
+            can_export=bool(actions.get("export", False)),
+            can_revert=bool(actions.get("revert", False)),
+        )
+    log_audit(request, "team", "create", u.id, username, new_value={"email": email, "matrix": matrix})
+    return Response({"ok": True, "id": u.id})
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_team_detail(request, user_id):
+    u = User.objects.filter(id=user_id).first()
+    if not u:
+        return Response({"error": "User not found."}, status=404)
+    if request.method == "DELETE":
+        denied = _require_admin_perm(request, "team", "delete")
+        if denied:
+            return denied
+        if u.is_superuser:
+            return Response({"error": "Cannot delete main Super Admin."}, status=400)
+        u.is_active = False
+        u.save()
+        log_audit(request, "team", "delete", u.id, u.username)
+        return Response({"ok": True})
+
+    denied = _require_admin_perm(request, "team", "edit")
+    if denied:
+        return denied
+    matrix = request.data.get("permissions") or {}
+    for mod, actions in matrix.items():
+        StaffPermission.objects.update_or_create(
+            user=u,
+            module=mod,
+            defaults={
+                "can_view": bool(actions.get("view", True)),
+                "can_create": bool(actions.get("create", False)),
+                "can_edit": bool(actions.get("edit", False)),
+                "can_delete": bool(actions.get("delete", False)),
+                "can_approve": bool(actions.get("approve", False)),
+                "can_export": bool(actions.get("export", False)),
+                "can_revert": bool(actions.get("revert", False)),
+            },
+        )
+    if "is_active" in request.data and not u.is_superuser:
+        u.is_active = bool(request.data["is_active"])
+        u.save()
+    log_audit(request, "team", "edit", u.id, u.username, new_value={"matrix": matrix})
+    return Response({"ok": True})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_permission_requests(request):
+    if request.method == "GET":
+        qs = PermissionRequest.objects.all().order_by("-created_at")
+        return Response(
+            {
+                "results": [
+                    {
+                        "id": pr.id,
+                        "staff_username": pr.staff_user.username,
+                        "module": pr.module,
+                        "requested_actions": pr.requested_actions,
+                        "reason": pr.reason,
+                        "status": pr.status,
+                        "review_reason": pr.review_reason,
+                        "created_at": pr.created_at,
+                    }
+                    for pr in qs
+                ]
+            }
+        )
+    pr = PermissionRequest.objects.create(
+        staff_user=request.user,
+        module=request.data.get("module") or "colleges",
+        requested_actions=request.data.get("requested_actions") or ["edit"],
+        reason=request.data.get("reason") or "",
+    )
+    notify_user("", f"Permission Request from {request.user.username}", f"Module: {pr.module}", "permission", "/super-admin")
+    return Response({"ok": True, "id": pr.id})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_permission_request_decide(request, req_id):
+    if not request.user.is_superuser:
+        return Response({"error": "Only main Super Admin can decide permission requests."}, status=403)
+    pr = PermissionRequest.objects.filter(id=req_id).first()
+    if not pr:
+        return Response({"error": "Not found."}, status=404)
+    decision = request.data.get("decision")  # approve | reject
+    reason = (request.data.get("reason") or "").strip()
+    if not reason:
+        return Response({"error": "Written reason is mandatory."}, status=400)
+    pr.status = "approved" if decision == "approve" else "rejected"
+    pr.reviewed_by = request.user
+    pr.review_reason = reason
+    pr.save()
+    if pr.status == "approved":
+        perm, _ = StaffPermission.objects.get_or_create(user=pr.staff_user, module=pr.module)
+        for act in pr.requested_actions:
+            if hasattr(perm, f"can_{act}"):
+                setattr(perm, f"can_{act}", True)
+        perm.save()
+    notify_user(pr.staff_user.email, f"Permission Request {pr.status.title()}", reason, "permission", "/super-admin")
+    log_audit(request, "team", pr.status, pr.id, f"{pr.staff_user.username}:{pr.module}", reason=reason)
+    return Response({"ok": True, "status": pr.status})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_approvals_list(request):
+    denied = _require_admin_perm(request, "approvals", "view")
+    if denied:
+        return denied
+    status_filter = request.GET.get("status", "")
+    qs = PendingChangeRequest.objects.select_related("owner").all()
+    if status_filter:
+        qs = qs.filter(status=status_filter)
+    return Response(
+        {
+            "results": [
+                {
+                    "id": r.id,
+                    "owner_name": r.owner.full_name,
+                    "owner_email": r.owner.email,
+                    "institution_id": r.institution_id,
+                    "request_type": r.request_type,
+                    "title": r.title,
+                    "old_data": r.old_data,
+                    "new_data": r.new_data,
+                    "status": r.status,
+                    "review_reason": r.review_reason,
+                    "reviewed_by": r.reviewed_by,
+                    "created_at": r.created_at,
+                }
+                for r in qs[:200]
+            ]
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_approval_decide(request, req_id):
+    denied = _require_admin_perm(request, "approvals", "approve")
+    if denied:
+        return denied
+    req_obj = PendingChangeRequest.objects.select_related("owner").filter(id=req_id).first()
+    if not req_obj:
+        return Response({"error": "Change request not found."}, status=404)
+    decision = request.data.get("decision")  # approve | reject
+    reason = (request.data.get("reason") or "").strip()
+    if not reason:
+        return Response({"error": "A written reason is mandatory for approval or rejection."}, status=400)
+
+    before_snap = {"status": req_obj.status, "old_data": req_obj.old_data, "owner_status": req_obj.owner.status}
+    req_obj.status = "approved" if decision == "approve" else "rejected"
+    req_obj.review_reason = reason
+    req_obj.reviewed_by = request.user.username
+    req_obj.reviewed_at = timezone.now()
+    req_obj.save()
+
+    if req_obj.status == "approved":
+        req_obj.owner.status = "approved"
+        req_obj.owner.school_link_status = "approved"
+        req_obj.owner.edit_approval_status = "approved"
+        if not req_obj.institution_id and req_obj.request_type == "new_school":
+            from django.utils.text import slugify
+            inst_name = req_obj.new_data.get("institutionName") or req_obj.owner.institution_name or f"Institution {req_obj.owner.id}"
+            base_slug = slugify(inst_name) or f"inst-{req_obj.owner.id}"
+            slug = base_slug
+            idx = 1
+            while College.objects.filter(slug=slug).exists():
+                idx += 1
+                slug = f"{base_slug}-{idx}"
+            col = College.objects.create(
+                canonical_key=slug,
+                name=inst_name,
+                slug=slug,
+                city=req_obj.new_data.get("city") or req_obj.owner.city or "",
+                state=req_obj.new_data.get("state") or req_obj.owner.state or "",
+                sections=["engineering"],
+                rating=4.5,
+            )
+            req_obj.institution_id = col.id
+            req_obj.owner.linked_school_id = col.id
+            req_obj.save(update_fields=["institution_id"])
+        req_obj.owner.save()
+        if req_obj.institution_id:
+            col = College.objects.filter(id=req_obj.institution_id).first()
+            if col:
+                for field, val in req_obj.new_data.items():
+                    if hasattr(col, field) and val not in (None, ""):
+                        setattr(col, field, val)
+                col.save()
+    else:
+        req_obj.owner.edit_approval_status = "rejected"
+        req_obj.owner.save()
+
+    snap = create_snapshot(
+        "approvals",
+        req_obj.id,
+        req_obj.title,
+        req_obj.status,
+        before_snap,
+        {"status": req_obj.status, "new_data": req_obj.new_data},
+        request.user.username,
+    )
+    log_audit(request, "approvals", req_obj.status, req_obj.id, req_obj.title, before_snap, {"status": req_obj.status}, reason)
+    notify_user(req_obj.owner.email, f"Submission {req_obj.status.title()}: {req_obj.title}", reason, "approval", "/school")
+    send_portal_email(
+        req_obj.owner.email,
+        f"ProEduServ Submission {req_obj.status.title()}: {req_obj.title}",
+        f"<p>Hello {req_obj.owner.full_name},</p><p>Your submission <b>{req_obj.title}</b> was <b>{req_obj.status}</b>.</p><p>Reason: {reason}</p>",
+        "approval" if req_obj.status == "approved" else "rejection",
+    )
+    return Response({"ok": True, "status": req_obj.status, "snapshot_id": snap.id})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_duplicates(request):
+    denied = _require_admin_perm(request, "colleges", "view")
+    if denied:
+        return denied
+    dups = (
+        College.objects.values("name", "city")
+        .annotate(cnt=Count("id"))
+        .filter(cnt__gt=1)
+        .order_by("-cnt")[:50]
+    )
+    groups = []
+    for d in dups:
+        items = list(
+            College.objects.filter(name=d["name"], city=d["city"]).values("id", "name", "city", "state", "phone", "website", "slug")
+        )
+        groups.append({"name": d["name"], "city": d["city"], "count": d["cnt"], "items": items})
+    return Response({"results": groups})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_tickets(request):
+    if request.method == "GET":
+        denied = _require_admin_perm(request, "tickets", "view")
+        if denied:
+            return denied
+        qs = EnquiryTicket.objects.prefetch_related("replies").all()
+        return Response(
+            {
+                "results": [
+                    {
+                        "id": t.id,
+                        "ticket_no": t.ticket_no,
+                        "source": t.source,
+                        "sender_name": t.sender_name,
+                        "sender_email": t.sender_email,
+                        "sender_phone": t.sender_phone,
+                        "subject": t.subject,
+                        "message": t.message,
+                        "status": t.status,
+                        "priority": t.priority,
+                        "assigned_to": t.assigned_to,
+                        "created_at": t.created_at,
+                        "replies": [
+                            {"id": r.id, "author": r.author_name, "role": r.author_role, "message": r.message, "created_at": r.created_at}
+                            for r in t.replies.all()
+                        ],
+                    }
+                    for t in qs[:200]
+                ]
+            }
+        )
+
+    t_no = f"TKT-{int(timezone.now().timestamp())}"
+    t = EnquiryTicket.objects.create(
+        ticket_no=t_no,
+        source=request.data.get("source") or "public",
+        sender_name=request.data.get("sender_name") or request.user.username,
+        sender_email=request.data.get("sender_email") or request.user.email or "user@proeduserv.com",
+        sender_phone=request.data.get("sender_phone") or "",
+        subject=request.data.get("subject") or "Support Request",
+        message=request.data.get("message") or "",
+        priority=request.data.get("priority") or "medium",
+    )
+    notify_user("", f"New Ticket {t_no}: {t.subject}", t.message[:120], "ticket", "/super-admin")
+    return Response({"ok": True, "id": t.id, "ticket_no": t_no})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_ticket_reply(request, ticket_id):
+    denied = _require_admin_perm(request, "tickets", "edit")
+    if denied:
+        return denied
+    t = EnquiryTicket.objects.filter(id=ticket_id).first()
+    if not t:
+        return Response({"error": "Ticket not found."}, status=404)
+    msg = (request.data.get("message") or "").strip()
+    if request.data.get("status"):
+        t.status = request.data["status"]
+    if request.data.get("priority"):
+        t.priority = request.data["priority"]
+    if request.data.get("assigned_to") is not None:
+        t.assigned_to = request.data["assigned_to"]
+    t.save()
+    if msg:
+        TicketReply.objects.create(ticket=t, author_name=request.user.username, author_role="staff", message=msg)
+        notify_user(t.sender_email, f"Reply on {t.ticket_no}", msg[:120], "ticket", "/parent")
+        send_portal_email(t.sender_email, f"Update on Ticket {t.ticket_no}", f"<p>Hello {t.sender_name},</p><p>{msg}</p>", "ticket_reply")
+    log_audit(request, "tickets", "reply", t.id, t.ticket_no, new_value={"status": t.status, "reply": msg})
+    return Response({"ok": True})
+
+
+# ==============================================================================
+# 3. PLANS, COUPONS, SUBSCRIPTIONS, INVOICES
+# ==============================================================================
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_plans(request):
+    ensure_defaults()
+    if request.method == "GET":
+        return Response(
+            {
+                "plans": [
+                    {
+                        "id": p.id,
+                        "name": p.name,
+                        "slug": p.slug,
+                        "plan_type": p.plan_type,
+                        "price": float(p.price),
+                        "gst_percent": float(p.gst_percent),
+                        "validity_days": p.validity_days,
+                        "listing_limit": p.listing_limit,
+                        "team_member_limit": p.team_member_limit,
+                        "leads_included": p.leads_included,
+                        "featured_slots": p.featured_slots,
+                        "description": p.description,
+                        "features": p.features,
+                        "is_popular": p.is_popular,
+                        "is_active": p.is_active,
+                    }
+                    for p in Plan.objects.all()
+                ],
+                "subscriptions": [
+                    {
+                        "id": s.id,
+                        "owner_name": s.owner_name,
+                        "owner_email": s.owner_email,
+                        "institution_name": s.institution_name,
+                        "plan_id": s.plan_id,
+                        "plan_name": s.plan_name,
+                        "status": s.status,
+                        "proration_mode": s.proration_mode,
+                        "leads_allocated": s.leads_allocated,
+                        "leads_used": s.leads_used,
+                        "start_date": s.start_date,
+                        "end_date": s.end_date,
+                    }
+                    for s in Subscription.objects.all()[:100]
+                ],
+                "invoices": [
+                    {
+                        "id": i.id,
+                        "invoice_number": i.invoice_number,
+                        "recipient_name": i.recipient_name,
+                        "plan_description": i.plan_description,
+                        "total_amount": float(i.total_amount),
+                        "status": i.status,
+                        "issued_at": i.issued_at,
+                    }
+                    for i in PaymentInvoice.objects.all()[:100]
+                ],
+                "coupons": [
+                    {"id": c.id, "code": c.code, "discount_percent": c.discount_percent, "is_active": c.is_active}
+                    for c in Coupon.objects.all()
+                ],
+            }
+        )
+
+    denied = _require_admin_perm(request, "plans", "create")
+    if denied:
+        return denied
+    d = request.data
+    p = Plan.objects.create(
+        name=d.get("name") or "New Plan",
+        slug=slugify(d.get("slug") or d.get("name") or f"plan-{int(timezone.now().timestamp())}"),
+        plan_type=d.get("plan_type") or "yearly",
+        price=d.get("price") or 0,
+        gst_percent=d.get("gst_percent") or 18,
+        validity_days=d.get("validity_days") or 365,
+        listing_limit=d.get("listing_limit") or 1,
+        team_member_limit=d.get("team_member_limit") or 3,
+        leads_included=d.get("leads_included") or 100,
+        featured_slots=d.get("featured_slots") or 0,
+        description=d.get("description") or "",
+        features=d.get("features") or [],
+        is_popular=bool(d.get("is_popular", False)),
+        is_active=bool(d.get("is_active", True)),
+    )
+    create_snapshot("plans", p.id, p.name, "create", {}, {"name": p.name, "price": float(p.price)}, request.user.username)
+    log_audit(request, "plans", "create", p.id, p.name, new_value={"price": float(p.price)})
+    return Response({"ok": True, "id": p.id})
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_plan_detail(request, plan_id):
+    p = Plan.objects.filter(id=plan_id).first()
+    if not p:
+        return Response({"error": "Plan not found."}, status=404)
+    before = {"name": p.name, "price": float(p.price), "is_active": p.is_active, "leads_included": p.leads_included}
+    if request.method == "DELETE":
+        denied = _require_admin_perm(request, "plans", "delete")
+        if denied:
+            return denied
+        TrashItem.objects.create(module="plans", object_id=str(p.id), object_label=p.name, payload=before, deleted_by=request.user.username)
+        p.delete()
+        log_audit(request, "plans", "delete", plan_id, before["name"], before, {})
+        return Response({"ok": True})
+
+    denied = _require_admin_perm(request, "plans", "edit")
+    if denied:
+        return denied
+    for fld in ["name", "plan_type", "price", "gst_percent", "validity_days", "listing_limit", "team_member_limit", "leads_included", "featured_slots", "description", "features", "is_popular", "is_active"]:
+        if fld in request.data:
+            setattr(p, fld, request.data[fld])
+    p.save()
+    after = {"name": p.name, "price": float(p.price), "is_active": p.is_active, "leads_included": p.leads_included}
+    create_snapshot("plans", p.id, p.name, "edit", before, after, request.user.username)
+    log_audit(request, "plans", "edit", p.id, p.name, before, after)
+    return Response({"ok": True})
+
+
+@api_view(["POST", "PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_subscription_manage(request, sub_id=None):
+    if request.method == "POST":
+        denied = _require_admin_perm(request, "plans", "create")
+        if denied:
+            return denied
+        plan = Plan.objects.filter(id=request.data.get("plan_id")).first()
+        sub = Subscription.objects.create(
+            owner_name=request.data.get("owner_name") or "Owner",
+            owner_email=request.data.get("owner_email") or "",
+            institution_name=request.data.get("institution_name") or "",
+            plan=plan,
+            plan_name=plan.name if plan else (request.data.get("plan_name") or "Custom Plan"),
+            leads_allocated=plan.leads_included if plan else int(request.data.get("leads_allocated") or 100),
+            end_date=timezone.now().date() + timedelta(days=plan.validity_days if plan else 365),
+        )
+        create_snapshot("subscriptions", sub.id, sub.institution_name, "create", {}, {"plan_name": sub.plan_name}, request.user.username)
+        log_audit(request, "subscriptions", "create", sub.id, sub.institution_name, new_value={"plan": sub.plan_name})
+        return Response({"ok": True, "id": sub.id})
+
+    sub = Subscription.objects.filter(id=sub_id).first()
+    if not sub:
+        return Response({"error": "Subscription not found."}, status=404)
+    before = {"plan_name": sub.plan_name, "status": sub.status, "leads_allocated": sub.leads_allocated}
+    if request.method == "DELETE":
+        denied = _require_admin_perm(request, "plans", "delete")
+        if denied:
+            return denied
+        TrashItem.objects.create(module="subscriptions", object_id=str(sub.id), object_label=sub.institution_name, payload=before, deleted_by=request.user.username)
+        sub.delete()
+        log_audit(request, "subscriptions", "delete", sub_id, before["plan_name"], before, {})
+        return Response({"ok": True})
+
+    denied = _require_admin_perm(request, "plans", "edit")
+    if denied:
+        return denied
+    if "plan_id" in request.data:
+        new_plan = Plan.objects.filter(id=request.data["plan_id"]).first()
+        if new_plan:
+            sub.plan = new_plan
+            sub.plan_name = new_plan.name
+            sub.leads_allocated = new_plan.leads_included
+    if "status" in request.data:
+        sub.status = request.data["status"]
+    if "proration_mode" in request.data:
+        sub.proration_mode = request.data["proration_mode"]
+    sub.save()
+    after = {"plan_name": sub.plan_name, "status": sub.status, "leads_allocated": sub.leads_allocated}
+    create_snapshot("subscriptions", sub.id, sub.institution_name, "edit", before, after, request.user.username)
+    log_audit(request, "subscriptions", "edit", sub.id, sub.institution_name, before, after)
+    return Response({"ok": True})
+
+
+# ==============================================================================
+# 4. CONTENT CRUD, SEO LANDING PAGES, REDIRECTS, SITE CONTROL, MASTER DATA
+# ==============================================================================
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_content(request):
+    if request.method == "GET":
+        ctype = request.GET.get("type", "")
+        qs = ContentItem.objects.all()
+        if ctype:
+            qs = qs.filter(content_type=ctype)
+        return Response(
+            {
+                "results": [
+                    {
+                        "id": c.id,
+                        "content_type": c.content_type,
+                        "title": c.title,
+                        "slug": c.slug,
+                        "excerpt": c.excerpt,
+                        "body": c.body,
+                        "category": c.category,
+                        "tags": c.tags,
+                        "image_url": c.image_url,
+                        "video_url": c.video_url,
+                        "seo_title": c.seo_title,
+                        "seo_description": c.seo_description,
+                        "status": c.status,
+                        "updated_at": c.updated_at,
+                    }
+                    for c in qs[:200]
+                ]
+            }
+        )
+
+    denied = _require_admin_perm(request, "content", "create")
+    if denied:
+        return denied
+    d = request.data
+    c = ContentItem.objects.create(
+        content_type=d.get("content_type") or "blog",
+        title=d.get("title") or "Untitled",
+        slug=slugify(d.get("slug") or d.get("title") or f"item-{int(timezone.now().timestamp())}"),
+        excerpt=d.get("excerpt") or "",
+        body=d.get("body") or "",
+        category=d.get("category") or "",
+        tags=d.get("tags") or [],
+        image_url=d.get("image_url") or "",
+        video_url=d.get("video_url") or "",
+        seo_title=d.get("seo_title") or "",
+        seo_description=d.get("seo_description") or "",
+        status=d.get("status") or "published",
+    )
+    create_snapshot("content", c.id, c.title, "create", {}, {"title": c.title, "status": c.status}, request.user.username)
+    log_audit(request, "content", "create", c.id, c.title)
+    return Response({"ok": True, "id": c.id})
+
+
+@api_view(["PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_content_detail(request, item_id):
+    c = ContentItem.objects.filter(id=item_id).first()
+    if not c:
+        return Response({"error": "Not found."}, status=404)
+    before = {"title": c.title, "status": c.status, "body": c.body[:120]}
+    if request.method == "DELETE":
+        denied = _require_admin_perm(request, "content", "delete")
+        if denied:
+            return denied
+        TrashItem.objects.create(module="content", object_id=str(c.id), object_label=c.title, payload=before, deleted_by=request.user.username)
+        c.delete()
+        log_audit(request, "content", "delete", item_id, before["title"])
+        return Response({"ok": True})
+
+    denied = _require_admin_perm(request, "content", "edit")
+    if denied:
+        return denied
+    for fld in ["title", "slug", "excerpt", "body", "category", "tags", "image_url", "video_url", "seo_title", "seo_description", "status"]:
+        if fld in request.data:
+            setattr(c, fld, request.data[fld])
+    c.save()
+    create_snapshot("content", c.id, c.title, "edit", before, {"title": c.title, "status": c.status}, request.user.username)
+    log_audit(request, "content", "edit", c.id, c.title, before, {"title": c.title})
+    return Response({"ok": True})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_landing_pages(request):
+    if request.method == "GET":
+        qs = LandingPageRecord.objects.all().order_by("-updated_at")
+        return Response(
+            {
+                "results": [
+                    {
+                        "id": lp.id,
+                        "urlPath": lp.url_path,
+                        "status": lp.status,
+                        "city": lp.city,
+                        "state": lp.state,
+                        "type": lp.inst_type,
+                        "board": lp.board,
+                        "gender": lp.gender,
+                        "feeTo": lp.fee_to,
+                        "lowFees": lp.low_fees,
+                        "defaultSort": lp.default_sort,
+                        "metaTitle": lp.meta_title,
+                        "metaDescription": lp.meta_description,
+                        "canonicalUrl": lp.canonical_url,
+                        "noIndex": lp.no_index,
+                        "breadcrumbLabel": lp.breadcrumb_label,
+                        "h1": lp.h1,
+                        "introText": lp.intro_text,
+                        "overviewText": lp.overview_text,
+                        "whyPopularText": lp.why_popular_text,
+                        "admissionProcessText": lp.admission_process_text,
+                        "howToChooseText": lp.how_to_choose_text,
+                        "methodologyText": lp.methodology_text,
+                        "bottomText": lp.bottom_text,
+                        "authorName": lp.author_name,
+                        "authorRole": lp.author_role,
+                        "authorBio": lp.author_bio,
+                        "institutionCount": lp.institution_count,
+                        "feeMin": lp.fee_min,
+                        "feeMax": lp.fee_max,
+                        "avgFee": lp.avg_fee,
+                        "avgRating": lp.avg_rating,
+                        "reviewCount": lp.review_count,
+                        "rankingMode": lp.ranking_mode,
+                        "ratingWeight": lp.rating_weight,
+                        "feeWeight": lp.fee_weight,
+                    }
+                    for lp in qs[:200]
+                ]
+            }
+        )
+
+    denied = _require_admin_perm(request, "seo", "create")
+    if denied:
+        return denied
+    d = request.data
+    lp, created = LandingPageRecord.objects.update_or_create(
+        url_path=d.get("urlPath") or "/engineering-colleges",
+        defaults={
+            "status": d.get("status") or "published",
+            "city": d.get("city") or "",
+            "state": d.get("state") or "",
+            "inst_type": d.get("type") or "",
+            "board": d.get("board") or "",
+            "gender": d.get("gender") or "",
+            "fee_to": d.get("feeTo"),
+            "low_fees": bool(d.get("lowFees", False)),
+            "default_sort": d.get("defaultSort") or "weighted",
+            "meta_title": d.get("metaTitle") or "",
+            "meta_description": d.get("metaDescription") or "",
+            "canonical_url": d.get("canonicalUrl") or "",
+            "no_index": bool(d.get("noIndex", False)),
+            "breadcrumb_label": d.get("breadcrumbLabel") or "",
+            "h1": d.get("h1") or "",
+            "intro_text": d.get("introText") or "",
+            "overview_text": d.get("overviewText") or "",
+            "why_popular_text": d.get("whyPopularText") or "",
+            "admission_process_text": d.get("admissionProcessText") or "",
+            "how_to_choose_text": d.get("howToChooseText") or "",
+            "methodology_text": d.get("methodologyText") or "",
+            "bottom_text": d.get("bottomText") or "",
+            "author_name": d.get("authorName") or "",
+            "author_role": d.get("authorRole") or "",
+            "author_bio": d.get("authorBio") or "",
+            "institution_count": int(d.get("institutionCount") or 0),
+            "fee_min": int(d.get("feeMin") or 0),
+            "fee_max": int(d.get("feeMax") or 0),
+            "avg_fee": int(d.get("avgFee") or 0),
+            "avg_rating": float(d.get("avgRating") or 4.5),
+            "review_count": int(d.get("reviewCount") or 0),
+            "ranking_mode": d.get("rankingMode") or "weighted",
+            "rating_weight": float(d.get("ratingWeight") or 0.7),
+            "fee_weight": float(d.get("feeWeight") or 0.3),
+        },
+    )
+    LandingVersionSnapshot.objects.create(landing_page=lp, snapshot_data=d, created_by=request.user.username, note="Saved from SEO Manager")
+    log_audit(request, "seo", "create" if created else "edit", lp.id, lp.url_path)
+    return Response({"ok": True, "id": lp.id})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_landing_recalculate(request, lp_id):
+    lp = LandingPageRecord.objects.filter(id=lp_id).first()
+    if not lp:
+        return Response({"error": "Landing page not found."}, status=404)
+    qs = College.objects.filter(status="published")
+    if lp.city:
+        qs = qs.filter(city__iexact=lp.city)
+    if lp.state:
+        qs = qs.filter(state__iexact=lp.state)
+    if lp.inst_type:
+        qs = qs.filter(sections__contains=[lp.inst_type.lower()]) if False else qs.filter(institution_type__icontains=lp.inst_type)
+    lp.institution_count = qs.count()
+    lp.save()
+    return Response({"ok": True, "institutionCount": lp.institution_count})
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_redirects(request, rule_id=None):
+    if request.method == "GET":
+        return Response({"results": list(RedirectRule.objects.values("id", "source_path", "target_url", "status_code", "is_active"))})
+    if request.method == "DELETE" and rule_id:
+        RedirectRule.objects.filter(id=rule_id).delete()
+        return Response({"ok": True})
+    r, _ = RedirectRule.objects.update_or_create(
+        source_path=request.data.get("source_path") or "/old-path",
+        defaults={"target_url": request.data.get("target_url") or "/", "status_code": int(request.data.get("status_code") or 301), "is_active": True},
+    )
+    log_audit(request, "seo", "redirect", r.id, r.source_path)
+    return Response({"ok": True, "id": r.id})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_site_config(request):
+    ensure_defaults()
+    if request.method == "GET":
+        return Response({cfg.key: cfg.value for cfg in SiteConfig.objects.all()})
+
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+    key = request.data.get("key")
+    val = request.data.get("value")
+    if not key:
+        return Response({"error": "Config key required."}, status=400)
+    old_obj = SiteConfig.objects.filter(key=key).first()
+    old_val = old_obj.value if old_obj else {}
+    SiteConfig.objects.update_or_create(key=key, defaults={"value": val})
+    create_snapshot("site_config", key, key, "edit", {"value": old_val}, {"value": val}, request.user.username)
+    log_audit(request, "settings", "edit", key, key, old_val, val)
+    return Response({"ok": True})
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_master_data(request, item_id=None):
+    ensure_defaults()
+    if request.method == "GET":
+        kind = request.GET.get("kind", "")
+        qs = MasterDataItem.objects.all()
+        if kind:
+            qs = qs.filter(kind=kind)
+        return Response({"results": list(qs.values("id", "kind", "name", "slug", "parent_name", "aliases", "sort_order", "is_active"))})
+    if request.method == "DELETE" and item_id:
+        MasterDataItem.objects.filter(id=item_id).delete()
+        return Response({"ok": True})
+    d = request.data
+    m = MasterDataItem.objects.create(
+        kind=d.get("kind") or "synonym",
+        name=d.get("name") or "",
+        slug=slugify(d.get("slug") or d.get("name") or ""),
+        parent_name=d.get("parent_name") or "",
+        aliases=d.get("aliases") or [],
+        sort_order=int(d.get("sort_order") or 0),
+    )
+    log_audit(request, "master_data", "create", m.id, f"{m.kind}:{m.name}")
+    return Response({"ok": True, "id": m.id})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_email_settings(request):
+    ensure_defaults()
+    cfg, _ = EmailConfig.objects.get_or_create(id=1)
+    if request.method == "GET":
+        return Response(
+            {
+                "config": {
+                    "host": cfg.host,
+                    "port": cfg.port,
+                    "username": cfg.username,
+                    "password_masked": "••••••••" if cfg.password_encrypted else "",
+                    "use_tls": cfg.use_tls,
+                    "use_ssl": cfg.use_ssl,
+                    "from_name": cfg.from_name,
+                    "from_email": cfg.from_email,
+                },
+                "templates": list(EmailTemplate.objects.values("id", "slug", "name", "subject", "body_html", "variables")),
+            }
+        )
+
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+    d = request.data
+    if "template" in d:
+        t = d["template"]
+        EmailTemplate.objects.update_or_create(
+            slug=t["slug"],
+            defaults={"name": t.get("name", t["slug"]), "subject": t.get("subject", ""), "body_html": t.get("body_html", "")},
+        )
+        return Response({"ok": True})
+
+    cfg.host = d.get("host", cfg.host)
+    cfg.port = int(d.get("port", cfg.port))
+    cfg.username = d.get("username", cfg.username)
+    if d.get("password") and d["password"] != "••••••••":
+        cfg.password_encrypted = encode_secret(d["password"])
+    cfg.use_tls = bool(d.get("use_tls", cfg.use_tls))
+    cfg.use_ssl = bool(d.get("use_ssl", cfg.use_ssl))
+    cfg.from_name = d.get("from_name", cfg.from_name)
+    cfg.from_email = d.get("from_email", cfg.from_email)
+    cfg.save()
+    log_audit(request, "settings", "email_config", cfg.id, cfg.host)
+    return Response({"ok": True})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_send_test_email(request):
+    to_email = (request.data.get("email") or request.user.email or "").strip()
+    if not to_email:
+        return Response({"error": "Recipient email required."}, status=400)
+    ok, info = send_portal_email(to_email, "ProEduServ SMTP Test Email", "<p>This is a live SMTP test email from ProEduServ Super Admin.</p>", "test")
+    return Response({"ok": ok, "info": info})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_rankings(request):
+    if request.method == "GET":
+        return Response({"results": list(InstitutionRank.objects.values("id", "institution_id", "institution_kind", "institution_name", "scope", "scope_value", "rank_position", "is_pinned"))})
+    denied = _require_admin_perm(request, "rankings", "edit")
+    if denied:
+        return denied
+    d = request.data
+    obj, _ = InstitutionRank.objects.update_or_create(
+        institution_id=int(d["institution_id"]),
+        scope=d.get("scope") or "global",
+        scope_value=d.get("scope_value") or "",
+        defaults={
+            "institution_kind": d.get("institution_kind") or "college",
+            "institution_name": d.get("institution_name") or "",
+            "rank_position": int(d.get("rank_position") or 1),
+            "is_pinned": bool(d.get("is_pinned", False)),
+        },
+    )
+    create_snapshot("rankings", obj.id, obj.institution_name, "edit", {}, {"rank": obj.rank_position}, request.user.username)
+    log_audit(request, "rankings", "edit", obj.id, obj.institution_name, new_value={"rank": obj.rank_position})
+    return Response({"ok": True, "id": obj.id})
+
+
+# ==============================================================================
+# 5. LOGS, REVERT SYSTEM, EXPORTS, BROADCASTS, GLOBAL ADMIN SEARCH
+# ==============================================================================
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_logs(request):
+    kind = request.GET.get("kind", "audit")
+    if kind == "snapshots":
+        return Response({"results": list(VersionSnapshot.objects.values("id", "module", "object_id", "object_label", "action", "before_data", "after_data", "actor_name", "is_reverted", "revert_reason", "created_at")[:150])})
+    if kind == "email":
+        return Response({"results": list(EmailLog.objects.values("id", "recipient", "subject", "template_slug", "status", "error_message", "created_at")[:150])})
+    if kind == "search":
+        return Response({"results": list(SearchLog.objects.values("id", "query", "results_count", "language", "created_at")[:150])})
+    if kind == "trash":
+        return Response({"results": list(TrashItem.objects.filter(restored_at__isnull=True).values("id", "module", "object_id", "object_label", "deleted_by", "deleted_at")[:150])})
+    return Response({"results": list(AuditLog.objects.values("id", "actor_name", "module", "action", "object_id", "object_label", "old_value", "new_value", "ip_address", "reason", "created_at")[:150])})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_revert_snapshot(request, snap_id):
+    snap = VersionSnapshot.objects.filter(id=snap_id).first()
+    if not snap:
+        return Response({"error": "Snapshot not found."}, status=404)
+    denied = _require_admin_perm(request, snap.module if snap.module in ("approvals", "plans", "content", "seo", "rankings") else "overview", "revert")
+    if denied:
+        return denied
+    reason = (request.data.get("reason") or "").strip()
+    if not reason:
+        return Response({"error": "Revert reason is mandatory."}, status=400)
+    if snap.is_reverted:
+        return Response({"error": "This snapshot has already been reverted."}, status=400)
+
+    # Apply revert on supported modules
+    if snap.module == "site_config":
+        SiteConfig.objects.update_or_create(key=snap.object_id, defaults={"value": snap.before_data.get("value", {})})
+    elif snap.module == "approvals":
+        req_obj = PendingChangeRequest.objects.filter(id=snap.object_id).first()
+        if req_obj:
+            req_obj.status = "pending"
+            req_obj.save()
+            req_obj.owner.edit_approval_status = "pending"
+            req_obj.owner.save()
+            notify_user(req_obj.owner.email, f"Decision Reverted: {req_obj.title}", reason, "approval", "/school")
+
+    snap.is_reverted = True
+    snap.reverted_by = request.user.username
+    snap.revert_reason = reason
+    snap.reverted_at = timezone.now()
+    snap.save()
+    log_audit(request, snap.module, "revert", snap.object_id, snap.object_label, snap.after_data, snap.before_data, reason)
+    return Response({"ok": True, "message": "Reverted successfully."})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_export(request, kind):
+    fmt = request.GET.get("format", "csv").lower()
+    rows = []
+    if kind == "audit":
+        rows = list(AuditLog.objects.values("id", "actor_name", "module", "action", "object_label", "ip_address", "reason", "created_at")[:500])
+    elif kind == "colleges":
+        rows = list(College.objects.values("id", "name", "city", "state", "institution_type", "rating", "status")[:1000])
+    elif kind == "search":
+        rows = list(SearchLog.objects.values("id", "query", "results_count", "language", "created_at")[:500])
+    elif kind == "email":
+        rows = list(EmailLog.objects.values("id", "recipient", "subject", "status", "error_message", "created_at")[:500])
+
+    if fmt == "json":
+        return Response({"data": rows})
+
+    buf = io.StringIO()
+    if rows:
+        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+        writer.writeheader()
+        for r in rows:
+            writer.writerow({k: str(v) for k, v in r.items()})
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv")
+    resp["Content-Disposition"] = f'attachment; filename="proeduserv_{kind}.csv"'
+    return resp
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_broadcast(request):
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    segment = request.data.get("segment") or "all"
+    title = (request.data.get("title") or "").strip()
+    body = (request.data.get("body") or "").strip()
+    if not title or not body:
+        return Response({"error": "Title and message body required."}, status=400)
+    qs = PortalAccount.objects.all()
+    if segment == "parents":
+        qs = qs.filter(role="parent")
+    elif segment == "owners":
+        qs = qs.filter(role="school")
+    count = 0
+    for acc in qs[:200]:
+        notify_user(acc.email, title, body, "broadcast", "/")
+        send_portal_email(acc.email, title, f"<p>{body}</p>", "broadcast")
+        count += 1
+    log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": count})
+    return Response({"ok": True, "sent": count})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_global_search(request):
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return Response({"colleges": [], "users": [], "tickets": [], "pages": []})
+    return Response(
+        {
+            "colleges": list(College.objects.filter(Q(name__icontains=q) | Q(city__icontains=q)).values("id", "name", "city", "slug")[:10]),
+            "users": list(PortalAccount.objects.filter(Q(full_name__icontains=q) | Q(email__icontains=q)).values("id", "full_name", "email", "role")[:10]),
+            "tickets": list(EnquiryTicket.objects.filter(Q(subject__icontains=q) | Q(ticket_no__icontains=q)).values("id", "ticket_no", "subject", "status")[:10]),
+            "pages": list(LandingPageRecord.objects.filter(Q(url_path__icontains=q) | Q(h1__icontains=q)).values("id", "url_path", "h1")[:10]),
+        }
+    )
+
+
+# ==============================================================================
+# 6. SMART MULTILINGUAL SEARCH, NOTIFICATIONS, POPUP & RECOMMENDATIONS
+# ==============================================================================
+
+TRANSLIT_MAP = {
+    "इंजीनियरिंग": "engineering",
+    "मैनेजमेंट": "management",
+    "बोर्डिंग": "boarding",
+    "स्कूल": "school",
+    "कॉलेज": "college",
+    "पुणे": "pune",
+    "मुंबई": "mumbai",
+    "दिल्ली": "delhi",
+    "बेंगलुरु": "bengaluru",
+    "देहरादून": "dehradun",
+    "ingineering": "engineering",
+    "skool": "school",
+    "kolej": "college",
+    "mba": "management",
+    "btech": "engineering",
+    "b.tech": "engineering",
+}
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def smart_search(request):
+    raw_q = (request.GET.get("q") or "").strip()
+    if not raw_q:
+        return Response({"institutions": [], "pages": [], "cities": [], "message": ""})
+
+    norm_q = raw_q.lower()
+    for src, dst in TRANSLIT_MAP.items():
+        norm_q = norm_q.replace(src, dst)
+
+    # Apply DB synonyms
+    for syn in MasterDataItem.objects.filter(kind="synonym", is_active=True):
+        for al in syn.aliases or []:
+            if al.lower() in norm_q:
+                norm_q = norm_q.replace(al.lower(), syn.name.lower())
+
+    # Intent parsing
+    limit = 10
+    m_top = re.search(r"\btop\s+(\d+)\b", norm_q)
+    if m_top:
+        limit = min(30, max(1, int(m_top.group(1))))
+        norm_q = re.sub(r"\btop\s+\d+\b", "", norm_q)
+    norm_q = re.sub(r"\b(best|top|colleges|college|schools|school|in|under|lakh|lakhs)\b", " ", norm_q).strip()
+    tokens = [t for t in norm_q.split() if len(t) >= 2]
+
+    qs = College.objects.filter(status="published")
+    for tok in tokens[:5]:
+        qs = qs.filter(Q(name__icontains=tok) | Q(city__icontains=tok) | Q(state__icontains=tok) | Q(institution_type__icontains=tok))
+
+    institutions = list(
+        qs.order_by("-rating", "name").values("id", "name", "slug", "city", "state", "institution_type", "rating", "sections")[:limit]
+    )
+    pages_qs = LandingPageRecord.objects.filter(status="published")
+    for tok in tokens[:3]:
+        pages_qs = pages_qs.filter(Q(url_path__icontains=tok) | Q(h1__icontains=tok) | Q(city__icontains=tok))
+    pages = list(pages_qs.values("id", "url_path", "h1", "city", "state")[:5])
+
+    total_found = len(institutions) + len(pages)
+    SearchLog.objects.create(query=raw_q[:255], results_count=total_found, language="hi" if any(ord(c) > 127 for c in raw_q) else "en")
+
+    return Response(
+        {
+            "query": raw_q,
+            "parsed_tokens": tokens,
+            "institutions": institutions,
+            "pages": pages,
+            "message": "No results found" if total_found == 0 else "",
+        }
+    )
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([AllowAny])
+def notifications_api(request, notif_id=None):
+    user_email = request.user.email if request.user and request.user.is_authenticated else (request.GET.get("email") or "")
+    if request.method == "GET":
+        qs = Notification.objects.filter(Q(user_email="") | Q(user_email__iexact=user_email)) if user_email else Notification.objects.filter(user_email="")
+        unread = qs.filter(is_read=False).count()
+        return Response(
+            {
+                "unread_count": unread,
+                "results": [
+                    {
+                        "id": n.id,
+                        "type": n.notif_type,
+                        "title": n.title,
+                        "body": n.body,
+                        "link": n.link,
+                        "is_read": n.is_read,
+                        "created_at": n.created_at,
+                    }
+                    for n in qs[:30]
+                ],
+            }
+        )
+
+    if request.method == "DELETE" and notif_id:
+        Notification.objects.filter(id=notif_id).delete()
+        return Response({"ok": True})
+
+    if request.data.get("mark_all"):
+        Notification.objects.filter(Q(user_email="") | Q(user_email__iexact=user_email)).update(is_read=True)
+        return Response({"ok": True})
+    if notif_id:
+        Notification.objects.filter(id=notif_id).update(is_read=True)
+    return Response({"ok": True})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+def entry_popup_api(request):
+    ensure_defaults()
+    cfg_obj, _ = SiteConfig.objects.get_or_create(key="popup_config", defaults={"value": {"enabled": True}})
+    cfg = cfg_obj.value
+    if request.method == "GET":
+        if request.GET.get("track") == "view":
+            cfg["views"] = int(cfg.get("views", 0)) + 1
+            cfg_obj.value = cfg
+            cfg_obj.save()
+        return Response(cfg)
+
+    if request.data.get("action") == "dismiss":
+        cfg["dismisses"] = int(cfg.get("dismisses", 0)) + 1
+        cfg_obj.value = cfg
+        cfg_obj.save()
+        return Response({"ok": True})
+
+    d = request.data
+    email = (d.get("email") or "").strip().lower()
+    if cfg.get("require_otp", True):
+        ok, msg = verify_otp_code(email, (d.get("otp") or "").strip())
+        if not ok:
+            return Response({"error": msg}, status=400)
+    PopupSubmission.objects.create(
+        name=d.get("name") or "",
+        email=email,
+        phone=d.get("phone") or "",
+        interest=d.get("interest") or "",
+        city=d.get("city") or "",
+    )
+    cfg["submits"] = int(cfg.get("submits", 0)) + 1
+    cfg_obj.value = cfg
+    cfg_obj.save()
+    return Response({"ok": True, "message": "Thank you! Our admission counselor will contact you shortly."})
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+def recommendations_api(request):
+    if request.method == "POST":
+        if request.data.get("clear"):
+            skey = request.data.get("session_key") or ""
+            UserActivity.objects.filter(session_key=skey).delete()
+            return Response({"ok": True})
+        UserActivity.objects.create(
+            session_key=request.data.get("session_key") or "anon",
+            user_email=request.user.email if request.user and request.user.is_authenticated else "",
+            activity_type=request.data.get("activity_type") or "view",
+            institution_id=int(request.data.get("institution_id") or 0),
+            city=request.data.get("city") or "",
+            state=request.data.get("state") or "",
+            category=request.data.get("category") or "",
+        )
+        return Response({"ok": True})
+
+    skey = request.GET.get("session_key") or "anon"
+    recent = UserActivity.objects.filter(session_key=skey).order_by("-created_at")[:5]
+    cities = [r.city for r in recent if r.city]
+    qs = College.objects.filter(status="published")
+    if cities:
+        qs = qs.filter(city__in=cities)
+    recs = list(qs.order_by("-rating")[:6].values("id", "name", "slug", "city", "state", "rating", "institution_type"))
+    if not recs:
+        recs = list(College.objects.filter(status="published").order_by("-rating")[:6].values("id", "name", "slug", "city", "state", "rating", "institution_type"))
+    return Response({"personalized": bool(cities), "results": recs})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_enquiries_create(request):
+    d = request.data
+    inst_name = (d.get("schoolName") or d.get("institutionName") or "").strip()
+    child_name = (d.get("childName") or "").strip()
+    class_name = (d.get("className") or "").strip()
+    parent_name = (d.get("parentName") or "").strip()
+    mobile = (d.get("mobile") or "").strip()
+    if not inst_name or not child_name or not parent_name or not mobile:
+        return Response({"error": "Institution, student name, parent name, and mobile are required."}, status=400)
+
+    enq = InstitutionEnquiry.objects.create(
+        institution_id=d.get("schoolId") or d.get("institutionId"),
+        institution_name=inst_name,
+        institution_city=(d.get("institutionCity") or "").strip(),
+        child_name=child_name,
+        class_name=class_name or "Class 5",
+        session=(d.get("session") or "2027-28").strip(),
+        parent_name=parent_name,
+        relation=(d.get("relation") or "Mother").strip(),
+        mobile=mobile,
+        email=(d.get("email") or "").strip(),
+        user_city=(d.get("city") or "").strip(),
+        note=(d.get("note") or "").strip(),
+    )
+    notify_user("", f"New Institution Enquiry: {inst_name}", f"{parent_name} ({child_name} - {class_name})", "enquiry", "/super-admin")
+    log_audit(request, "enquiries", "create", enq.id, f"{parent_name} -> {inst_name}")
+    return Response({"ok": True, "id": enq.id, "message": "Enquiry submitted successfully!"})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_enquiries_list(request):
+    denied = _require_admin_perm(request, "overview", "view")
+    if denied:
+        return denied
+    enqs = [
+        {
+            "id": e.id,
+            "institution_id": e.institution_id,
+            "institution_name": e.institution_name,
+            "institution_city": e.institution_city,
+            "child_name": e.child_name,
+            "class_name": e.class_name,
+            "session": e.session,
+            "parent_name": e.parent_name,
+            "relation": e.relation,
+            "mobile": e.mobile,
+            "email": e.email,
+            "user_city": e.user_city,
+            "note": e.note,
+            "status": e.status,
+            "created_at": e.created_at,
+        }
+        for e in InstitutionEnquiry.objects.all()[:200]
+    ]
+    counselling = [
+        {
+            "id": c.id,
+            "name": c.name,
+            "phone": c.phone,
+            "email": c.email,
+            "stream_interest": c.stream_interest,
+            "city_preference": c.city_preference,
+            "budget_range": c.budget_range,
+            "message": c.message,
+            "created_at": c.created_at,
+        }
+        for c in CounsellingLead.objects.all()[:200]
+    ]
+    return Response({"institution_enquiries": enqs, "counselling_leads": counselling})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_enquiry_status(request, enq_id):
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    enq = InstitutionEnquiry.objects.filter(id=enq_id).first()
+    if not enq:
+        return Response({"error": "Enquiry not found."}, status=404)
+    new_status = request.data.get("status") or enq.status
+    old_status = enq.status
+    enq.status = new_status
+    enq.save()
+    log_audit(request, "enquiries", "status", enq.id, enq.institution_name, {"status": old_status}, {"status": new_status})
+    return Response({"ok": True, "status": enq.status})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def portal_check_email(request):
+    email = (request.GET.get("email") or "").strip().lower()
+    if not email:
+        return Response({"exists": False})
+    exists = User.objects.filter(Q(username=email) | Q(email__iexact=email)).exists()
+    return Response({"exists": exists})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_users(request):
+    denied = _require_admin_perm(request, "overview", "view")
+    if denied:
+        return denied
+    role_filter = (request.GET.get("role") or "").strip()
+    qs = PortalAccount.objects.select_related("user").order_by("-created_at")
+    if role_filter in ("school", "parent"):
+        qs = qs.filter(role=role_filter)
+
+    rows = []
+    for acc in qs[:300]:
+        reqs = list(
+            PendingChangeRequest.objects.filter(owner=acc)
+            .order_by("-created_at")
+            .values("id", "request_type", "title", "status", "review_reason", "old_data", "new_data", "created_at", "institution_id")
+        )
+        linked_colleges = []
+        if acc.linked_school_id:
+            c = College.objects.filter(id=acc.linked_school_id).values("id", "name", "city", "state", "slug", "sections").first()
+            if c:
+                linked_colleges.append(c)
+        rows.append(
+            {
+                "id": acc.id,
+                "role": acc.role,
+                "full_name": acc.full_name,
+                "student_name": acc.student_name,
+                "designation": acc.designation,
+                "institution_name": acc.institution_name,
+                "linked_school_id": acc.linked_school_id,
+                "linked_colleges": linked_colleges,
+                "email": acc.email,
+                "mobile": acc.mobile,
+                "city": acc.city or acc.preferred_city,
+                "state": acc.state,
+                "admission_type": acc.admission_type,
+                "looking_for_class": acc.looking_for_class,
+                "status": acc.status,
+                "school_link_status": acc.school_link_status,
+                "created_at": acc.created_at,
+                "requests": reqs,
+            }
+        )
+    return Response(rows)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_user_reset_password(request, acc_id):
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    acc = PortalAccount.objects.select_related("user").filter(id=acc_id).first()
+    if not acc or not acc.user:
+        return Response({"error": "Account not found."}, status=404)
+    new_pw = (request.data.get("password") or "").strip()
+    if len(new_pw) < 6:
+        return Response({"error": "Password must be at least 6 characters."}, status=400)
+    acc.user.set_password(new_pw)
+    acc.user.save()
+    log_audit(request, "users", "reset_password", acc.id, acc.email)
+    return Response({"ok": True, "email": acc.email, "password": new_pw})

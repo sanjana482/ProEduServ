@@ -1,0 +1,1318 @@
+'use client';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import Logo from '../Logo';
+import { useRouter } from 'next/navigation';
+import {
+  LayoutDashboard,
+  Home,
+  Building2,
+  PlusCircle,
+  AlertTriangle,
+  SearchCheck,
+  MessageSquare,
+  LogOut,
+  ExternalLink,
+  Trash2,
+  ArrowLeft,
+} from 'lucide-react';
+import { aqApi as api } from '../../lib/aqApi';
+import { InstitutionRepeaterEditor } from './InstitutionRepeaterEditor';
+import { AddInstitutionWizard } from './AddInstitutionWizard';
+import { SuperAdminEnterpriseTabs, type EnterpriseTabId } from './SuperAdminEnterpriseTabs';
+import { NotificationBell } from '../portal/NotificationBell';
+
+type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | EnterpriseTabId;
+type ImportMode = 'form' | 'excel' | 'csv' | 'json';
+
+export const SuperAdminDashboard: React.FC = () => {
+  const router = useRouter();
+  const [tab, setTab] = useState<TabId>('overview');
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [stats, setStats] = useState<any>(null);
+  const [colleges, setColleges] = useState<any[]>([]);
+  const [flaggedColleges, setFlaggedColleges] = useState<any[]>([]);
+  const [schools, setSchools] = useState<any[]>([]);
+  const [featured, setFeatured] = useState<any[]>([]);
+  const [recommended, setRecommended] = useState<any[]>([]);
+  const [rankings, setRankings] = useState<any[]>([]);
+  const [seoPages, setSeoPages] = useState<any[]>([]);
+  const [leads, setLeads] = useState<any[]>([]);
+  const [cms, setCms] = useState<any>(null);
+  const [msg, setMsg] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [brokenReport, setBrokenReport] = useState<any>(null);
+  const [checkingLinks, setCheckingLinks] = useState(false);
+
+  // Full-width Institutions Manager & Dedicated Editor
+  const [instSearch, setInstSearch] = useState('');
+  const [instSectionFilter, setInstSectionFilter] = useState('');
+  const [instStatusFilter, setInstStatusFilter] = useState('');
+  const [instPage, setInstPage] = useState(1);
+  const [instTotal, setInstTotal] = useState(0);
+  const [editingCollege, setEditingCollege] = useState<any>(null);
+  const [editingSchool, setEditingSchool] = useState<any>(null);
+  const [selectedCollegeIds, setSelectedCollegeIds] = useState<number[]>([]);
+  const [selectedSchoolIds, setSelectedSchoolIds] = useState<number[]>([]);
+  const [lastCreatedLink, setLastCreatedLink] = useState<string>('');
+  const [editTab, setEditTab] = useState<'basic' | 'packages' | 'seo' | 'warnings'>('basic');
+
+  // Add New School / College state
+  const [importMode, setImportMode] = useState<ImportMode>('form');
+  const [targetSection, setTargetSection] = useState<'management' | 'engineering' | 'boarding_school'>('management');
+  const [addToFeatured, setAddToFeatured] = useState(true);
+  const [featuredBadge, setFeaturedBadge] = useState('Featured');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [jsonText, setJsonText] = useState('');
+  const initialFormData = {
+    name: '',
+    popular_name: '',
+    country: 'India',
+    city: '',
+    state: '',
+    locality: '',
+    address: '',
+    pincode: '',
+    latitude: '',
+    longitude: '',
+    phone: '',
+    email: '',
+    website: '',
+    streams: '',
+    specialties: '',
+    institution_type: 'college',
+    ownership: 'Private',
+    established_year: '',
+    affiliation: '',
+    accreditation: '',
+    rating: '4.5',
+    boards: 'CBSE',
+    boarding_type: 'Full Boarding',
+    gender_type: 'Co-ed',
+    grades_offered: 'Class IV to XII',
+    medium_of_instruction: 'English',
+    annual_fee_min_inr: '',
+    annual_fee_max_inr: '',
+    degree: '',
+    highest_package_lpa: '',
+    average_package_lpa: '',
+    median_package_lpa: '',
+    placement_percent: '',
+    logo_url: '',
+    cover_image_url: '',
+    description: '',
+    campus_description: '',
+    // Child sections (JSON arrays/objects)
+    courses: '',
+    fees: '',
+    placements: '',
+    recruiters: '',
+    cutoffs: '',
+    rankings: '',
+    scholarships: '',
+    important_dates: '',
+    entrance_exams: '',
+    highlights: '',
+    facilities: '',
+    contacts: '',
+    social_links: '',
+    documents: '',
+    images: '',
+    faqs: '',
+  };
+  const [formData, setFormData] = useState(initialFormData);
+
+  // Showcase (Featured, Top Ranked, Recommended)
+  const [showcaseTarget, setShowcaseTarget] = useState<'featured' | 'rankings' | 'recommended'>('featured');
+  const [showcaseForm, setShowcaseForm] = useState({
+    kind: 'college',
+    institution_id: '',
+    section: 'management',
+    badge: 'Featured',
+    rank_display: '#1',
+    metric_label: 'Overall Score',
+    metric_value: '98.5 / 100',
+    order: 0,
+  });
+
+  // Per-institution SEO editor
+  const [seoInstKind, setSeoInstKind] = useState<'college' | 'boarding_school'>('college');
+  const [seoInstId, setSeoInstId] = useState('');
+  const [seoInstForm, setSeoInstForm] = useState({
+    seo_title: '',
+    seo_description: '',
+    focus_keyword: '',
+    canonical_url: '',
+    meta_robots: 'index, follow',
+    image_alt_text: '',
+  });
+
+  const loadAll = async (pageNum = instPage) => {
+    try {
+      const [sRes, hpRes, cRes, fRes, bRes, lRes, seoRes] = await Promise.all([
+        api.get('/auth/dashboard-stats/'),
+        api.get('/sections/homepage/'),
+        api.get(`/colleges/?page=${pageNum}&page_size=50${instSearch ? `&search=${encodeURIComponent(instSearch)}` : ''}${instSectionFilter && instSectionFilter !== 'boarding_school' ? `&section=${instSectionFilter}` : ''}${instStatusFilter ? `&status=${instStatusFilter}` : ''}`),
+        api.get('/colleges/?has_warnings=true&page_size=50'),
+        api.get(`/boarding-schools/?page=${pageNum}&page_size=50${instSearch ? `&search=${encodeURIComponent(instSearch)}` : ''}`),
+        api.get('/leads/?page_size=100'),
+        api.get('/sections/seo-pages/'),
+      ]);
+      setStats(sRes.data);
+      setCms(hpRes.data?.content || null);
+      setFeatured(hpRes.data?.featured || []);
+      setRecommended(hpRes.data?.recommended || []);
+      setRankings(hpRes.data?.rankings || []);
+      setColleges(cRes.data?.results || cRes.data || []);
+      setInstTotal(cRes.data?.count ?? (cRes.data?.results || cRes.data || []).length);
+      setFlaggedColleges(fRes.data?.results || fRes.data || []);
+      setSchools(bRes.data?.results || bRes.data || []);
+      setLeads(lRes.data?.results || lRes.data || []);
+      setSeoPages(seoRes.data?.results || seoRes.data || []);
+    } catch (err: any) {
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        router.push('/super-admin/login');
+      }
+    } finally {
+      setInitialLoading(false);
+    }
+  };
+
+  const handleResolveWarning = async (id: number, markVerified: boolean) => {
+    await api.patch(`/colleges/${id}/`, {
+      data_warnings: [],
+      ...(markVerified ? { is_verified: true } : {}),
+    });
+    setMsg(markVerified ? 'Warnings cleared & college marked Verified!' : 'Warnings cleared.');
+    loadAll();
+  };
+
+  const handleSaveCollegeEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCollege?.id) return;
+    await api.patch(`/colleges/${editingCollege.id}/`, {
+      sections: editingCollege.sections || [],
+      streams: editingCollege.streams || [],
+      name: editingCollege.name,
+      popular_name: editingCollege.popular_name,
+      slug: editingCollege.slug,
+      canonical_key: editingCollege.canonical_key,
+      country: editingCollege.country || 'India',
+      city: editingCollege.city,
+      state: editingCollege.state,
+      locality: editingCollege.locality,
+      address: editingCollege.address,
+      pincode: editingCollege.pincode,
+      latitude: editingCollege.latitude || null,
+      longitude: editingCollege.longitude || null,
+      website: editingCollege.website,
+      phone: editingCollege.phone,
+      email: editingCollege.email,
+      institution_type: editingCollege.institution_type,
+      ownership: editingCollege.ownership,
+      established_year: editingCollege.established_year || null,
+      affiliation: editingCollege.affiliation,
+      accreditation: editingCollege.accreditation || [],
+      specialties: editingCollege.specialties || [],
+      logo_url: editingCollege.logo_url,
+      cover_image_url: editingCollege.cover_image_url,
+      status: editingCollege.status,
+      is_verified: Boolean(editingCollege.is_verified),
+      highest_package_lpa: editingCollege.highest_package_lpa || null,
+      average_package_lpa: editingCollege.average_package_lpa || null,
+      median_package_lpa: editingCollege.median_package_lpa || null,
+      placement_percent: editingCollege.placement_percent || null,
+      description: editingCollege.description,
+      campus_description: editingCollege.campus_description,
+      seo_title: editingCollege.seo_title,
+      seo_description: editingCollege.seo_description,
+      focus_keyword: editingCollege.focus_keyword,
+      canonical_url: editingCollege.canonical_url,
+      meta_robots: editingCollege.meta_robots,
+      image_alt_text: editingCollege.image_alt_text,
+    });
+    setMsg(`Saved changes for ${editingCollege.name}!`);
+    setEditingCollege(null);
+    loadAll();
+  };
+
+  useEffect(() => {
+    if (!localStorage.getItem('aq_access_token')) return;
+    const t = setTimeout(async () => {
+      const p = new URLSearchParams({ page_size: '50' });
+      if (instSearch.trim()) p.set('search', instSearch.trim());
+      if (instSectionFilter) p.set('section', instSectionFilter);
+      if (instStatusFilter) p.set('status', instStatusFilter);
+      const res = await api.get(`/colleges/?${p.toString()}`);
+      setColleges(res.data?.results || res.data || []);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [instSearch, instSectionFilter, instStatusFilter]);
+
+  useEffect(() => {
+    if (!localStorage.getItem('aq_access_token')) {
+      router.push('/super-admin/login');
+      return;
+    }
+    loadAll();
+  }, []);
+
+  const handleUniversalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg('');
+    try {
+      if (importMode === 'form') {
+        const payload: any = {
+          ...formData,
+          section: targetSection,
+          add_to_featured: addToFeatured,
+          featured_badge: featuredBadge,
+        };
+        const jsonKeys = [
+          'courses', 'fees', 'placements', 'cutoffs', 'rankings', 'scholarships',
+          'important_dates', 'entrance_exams', 'highlights', 'facilities', 'contacts',
+          'social_links', 'documents', 'images', 'faqs',
+        ];
+        for (const k of jsonKeys) {
+          const raw = (formData as any)[k]?.trim();
+          if (!raw) {
+            delete payload[k];
+          } else {
+            try {
+              payload[k] = JSON.parse(raw);
+            } catch {
+              setMsg(`Invalid JSON in "${k}" field. Please enter valid JSON or leave blank.`);
+              return;
+            }
+          }
+        }
+        if (formData.recruiters.trim()) {
+          const r = formData.recruiters.trim();
+          payload.recruiters = r.startsWith('[')
+            ? JSON.parse(r)
+            : r.split(',').map((s) => s.trim()).filter(Boolean);
+        } else {
+          delete payload.recruiters;
+        }
+        const res = await api.post('/auth/universal-import/', payload);
+        setMsg(res.data.message);
+        setFormData(initialFormData);
+      } else if (importMode === 'json' && !uploadFile) {
+        const res = await api.post('/auth/universal-import/', {
+          section: targetSection,
+          add_to_featured: addToFeatured,
+          featured_badge: featuredBadge,
+          data: jsonText,
+        });
+        setMsg(res.data.message);
+      } else {
+        if (!uploadFile) {
+          setMsg('Please choose a file to upload.');
+          return;
+        }
+        const fd = new FormData();
+        fd.append('file', uploadFile);
+        fd.append('section', targetSection);
+        fd.append('add_to_featured', String(addToFeatured));
+        fd.append('featured_badge', featuredBadge);
+        const res = await api.post('/auth/universal-import/', fd, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        setMsg(res.data.message);
+        setUploadFile(null);
+      }
+      await loadAll();
+    } catch (err: any) {
+      setMsg(err.response?.data?.error || 'Import failed.');
+    }
+  };
+
+  const handleAddShowcase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!showcaseForm.institution_id) return;
+    const payload: any = {
+      section: showcaseForm.section,
+      badge: showcaseForm.badge,
+      order: Number(showcaseForm.order) || 0,
+      is_active: true,
+    };
+    if (showcaseForm.kind === 'college') payload.college = Number(showcaseForm.institution_id);
+    else payload.boarding_school = Number(showcaseForm.institution_id);
+
+    if (showcaseTarget === 'rankings') {
+      payload.rank_display = showcaseForm.rank_display;
+      payload.metric_label = showcaseForm.metric_label;
+      payload.metric_value = showcaseForm.metric_value;
+    }
+
+    await api.post(`/sections/${showcaseTarget}/`, payload);
+    setMsg(`Added to ${showcaseTarget} showcase!`);
+    loadAll();
+  };
+
+  const handleSaveListingSEO = async (page: any) => {
+    await api.patch(`/sections/seo-pages/${page.id}/`, {
+      seo_title: page.seo_title,
+      seo_description: page.seo_description,
+      focus_keyword: page.focus_keyword,
+      canonical_url: page.canonical_url,
+      meta_robots: page.meta_robots,
+    });
+    setMsg(`Saved SEO metadata for "${page.page_key}"!`);
+  };
+
+  const handleLoadInstSEO = async (kind: 'college' | 'boarding_school', id: string) => {
+    setSeoInstKind(kind);
+    setSeoInstId(id);
+    if (!id) return;
+    const res = await api.get(kind === 'college' ? `/colleges/${id}/` : `/boarding-schools/${id}/`);
+    setSeoInstForm({
+      seo_title: res.data.seo_title || '',
+      seo_description: res.data.seo_description || '',
+      focus_keyword: res.data.focus_keyword || '',
+      canonical_url: res.data.canonical_url || '',
+      meta_robots: res.data.meta_robots || 'index, follow',
+      image_alt_text: res.data.image_alt_text || '',
+    });
+  };
+
+  const handleSaveInstSEO = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!seoInstId) return;
+    await api.patch(
+      seoInstKind === 'college' ? `/colleges/${seoInstId}/` : `/boarding-schools/${seoInstId}/`,
+      seoInstForm
+    );
+    setMsg('Saved institution SEO & image alt text!');
+    loadAll();
+  };
+
+  const handleCheckBrokenLinks = async () => {
+    setCheckingLinks(true);
+    try {
+      const res = await api.get('/auth/check-broken-links/');
+      setBrokenReport(res.data);
+    } finally {
+      setCheckingLinks(false);
+    }
+  };
+
+  const handleSaveCms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cms?.id) return;
+    await api.patch(`/sections/content/${cms.id}/`, cms);
+    setMsg('Homepage content saved to PostgreSQL!');
+    loadAll();
+  };
+
+  const logout = () => {
+    localStorage.removeItem('aq_access_token');
+    localStorage.removeItem('aq_refresh_token');
+    router.push('/super-admin/login');
+  };
+
+  return (
+    <div className="min-h-screen bg-surface text-slate-900">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-primary-container bg-primary text-white px-6 py-3 shadow-md">
+        <div className="flex items-center gap-3">
+          <NotificationBell darkHeader />
+          <Logo animated={false} isDark={true} className="h-9 w-auto" />
+          <span className="text-xs px-2.5 py-1 rounded-full bg-primary-container border border-primary-fixed/30 text-primary-fixed font-semibold">
+            Super Admin
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <NotificationBell darkHeader />
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary-fixed/30 bg-primary-container/60 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-primary-container"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back
+          </button>
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary-fixed/30 bg-primary-container/60 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-primary-container"
+          >
+            View Next.js Site ↗
+          </a>
+          <button
+            type="button"
+            onClick={logout}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-primary-fixed/30 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
+          >
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <div className="flex min-h-[calc(100vh-57px)] w-full">
+        {/* LEFT COLLAPSIBLE RAIL (240px) — ROYAL BLUE */}
+        <aside
+          className={`shrink-0 sticky top-[61px] h-[calc(100vh-61px)] overflow-y-auto bg-primary text-white flex flex-col justify-between transition-all shadow-lg ${
+            railCollapsed ? 'w-[68px]' : 'w-[240px]'
+          }`}
+        >
+          <div className="p-3 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setRailCollapsed(!railCollapsed)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-primary-fixed hover:bg-primary-container border border-primary-container/60 mb-2"
+            >
+              {!railCollapsed && <span>Workspace Menu</span>}
+              <span>{railCollapsed ? '»' : '«'}</span>
+            </button>
+
+            {[
+              { id: 'overview', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Dashboard' },
+              { id: 'cms', icon: <Home className="w-4 h-4" />, label: 'Homepage Control (CMS)' },
+              {
+                id: 'colleges',
+                icon: <Building2 className="w-4 h-4" />,
+                label: `All Institutions (${(stats?.colleges_count ?? colleges.length) + (stats?.boarding_schools_count ?? schools.length)})`,
+              },
+              { id: 'add-new', icon: <PlusCircle className="w-4 h-4" />, label: 'Add New School / College' },
+              { id: 'review-queue', icon: <AlertTriangle className="w-4 h-4" />, label: `Review Queue (${flaggedColleges.length})` },
+              { id: 'seo', icon: <SearchCheck className="w-4 h-4" />, label: 'SEO & URLs Manager' },
+              { id: 'institution-enquiries', icon: <MessageSquare className="w-4 h-4" />, label: 'Enquiries (Institution)' },
+              { id: 'leads', icon: <MessageSquare className="w-4 h-4" />, label: `Counselling Leads (${leads.length})` },
+              { id: 'approvals', icon: <AlertTriangle className="w-4 h-4" />, label: 'Owners & Approvals' },
+              { id: 'registered-parents', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Registered Parents' },
+              { id: 'duplicates', icon: <Building2 className="w-4 h-4" />, label: 'Duplicates Detector' },
+              { id: 'tickets', icon: <MessageSquare className="w-4 h-4" />, label: 'Tickets Inbox' },
+              { id: 'team', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Team & RBAC' },
+              { id: 'plans', icon: <PlusCircle className="w-4 h-4" />, label: 'Plans & Billing' },
+              { id: 'content', icon: <Home className="w-4 h-4" />, label: 'Blogs & Articles' },
+              { id: 'landing-pages', icon: <SearchCheck className="w-4 h-4" />, label: 'Listing SEO & About' },
+              { id: 'site-control', icon: <Home className="w-4 h-4" />, label: 'Site, SMTP & Popup' },
+              { id: 'master-data', icon: <Building2 className="w-4 h-4" />, label: 'Master Data & Synonyms' },
+              { id: 'rankings', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Rankings Control' },
+              { id: 'logs', icon: <AlertTriangle className="w-4 h-4" />, label: 'Logs & Revert' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id as TabId)}
+                title={t.label}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition text-left ${
+                  tab === t.id
+                    ? 'bg-white text-primary shadow-sm font-semibold'
+                    : 'text-primary-fixed/85 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className="shrink-0">{t.icon}</span>
+                {!railCollapsed && <span className="truncate">{t.label}</span>}
+              </button>
+            ))}
+          </div>
+          {!railCollapsed && (
+            <div className="p-4 border-t border-primary-container text-[11px] text-primary-fixed-dim">
+              Full-Width Super Admin · PostgreSQL
+            </div>
+          )}
+        </aside>
+
+        {/* FULL-WIDTH MAIN CONTENT AREA */}
+        <main key={tab} className="flex-1 min-w-0 p-6 md:p-8 space-y-6 bg-surface animate-fadeIn">
+        {initialLoading && (
+          <div className="space-y-6 animate-pulse" aria-label="Loading Super Admin workspace">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="bg-white border border-primary-container/15 rounded-xl p-5 space-y-3">
+                  <div className="h-3 w-28 bg-surface-container rounded" />
+                  <div className="h-8 w-16 bg-slate-200 rounded" />
+                </div>
+              ))}
+            </div>
+            <div className="bg-white border border-primary-container/15 rounded-2xl p-6 space-y-3">
+              <div className="h-5 w-48 bg-surface-container rounded" />
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-10 w-full bg-slate-100 rounded-lg" />
+              ))}
+            </div>
+          </div>
+        )}
+        {!initialLoading && (
+        <>
+        {msg && (
+          <div className="p-3.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-blue-800 text-sm flex justify-between items-center shadow-sm">
+            <span>{msg}</span>
+            <button type="button" onClick={() => setMsg('')} className="text-xs underline font-semibold">Dismiss</button>
+          </div>
+        )}
+
+        {tab === 'overview' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[
+                ['Total Colleges', stats?.colleges_count ?? '…'],
+                ['Management Colleges', stats?.management_colleges ?? '…'],
+                ['Engineering Colleges', stats?.engineering_colleges ?? '…'],
+                ['Boarding Schools', stats?.boarding_schools_count ?? '…'],
+                ['Featured Showcase', stats?.featured_count ?? '…'],
+                ['Top Ranked Showcase', stats?.rankings_count ?? '…'],
+                ['Recommended Showcase', stats?.recommended_count ?? '…'],
+                ['Counselling Leads', stats?.leads_count ?? '…'],
+              ].map(([label, val]) => (
+                <div key={String(label)} className="bg-white shadow-sm border border-primary-container/15 rounded-xl p-5">
+                  <div className="text-xs text-slate-500 uppercase tracking-wider">{label}</div>
+                  <div className="text-3xl font-bold mt-2 text-slate-900">{val}</div>
+                </div>
+              ))}
+            </div>
+            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-3">
+              <h2 className="text-lg font-bold text-slate-900">Quick Actions</h2>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={() => setTab('add-new')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs py-2.5 px-4 transition cursor-pointer">
+                  + Add New College / School (10-Tab Form · Excel · CSV · JSON)
+                </button>
+                <button type="button" onClick={() => { setInstSectionFilter(''); setTab('colleges'); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
+                  All Institutions ({(stats?.colleges_count ?? colleges.length) + (stats?.boarding_schools_count ?? schools.length)})
+                </button>
+                <button type="button" onClick={() => setTab('cms')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
+                  Homepage Control (CMS)
+                </button>
+                <button type="button" onClick={() => setTab('seo')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
+                  SEO &amp; URLs Manager
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'add-new' && (
+          <div className="space-y-4">
+            {lastCreatedLink && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex justify-between items-center">
+                <span>Saved &amp; live in PostgreSQL!</span>
+                <a href={lastCreatedLink} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs py-1.5 px-3">
+                  View Public Profile ↗
+                </a>
+              </div>
+            )}
+            <AddInstitutionWizard
+              onSaved={async (message, slug, kind) => {
+                setMsg(message);
+                if (slug) {
+                  setLastCreatedLink(`/${kind === 'boarding_school' ? 'boarding-school' : 'college'}/${slug}`);
+                }
+                await loadAll();
+              }}
+            />
+          </div>
+        )}
+
+        {tab === 'cms' && (
+          <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <h2 className="text-xl font-semibold">Homepage Showcase Manager (Featured · Top Ranked · Recommended)</h2>
+              <div className="flex gap-2">
+                {(['featured', 'rankings', 'recommended'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setShowcaseTarget(t)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${
+                      showcaseTarget === t ? 'bg-primary text-white' : 'bg-white border border-slate-300 text-slate-500'
+                    }`}
+                  >
+                    {t === 'rankings' ? 'Top Ranked' : t}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleAddShowcase} className="grid grid-cols-1 md:grid-cols-6 gap-3">
+              <select value={showcaseForm.kind} onChange={(e) => setShowcaseForm({ ...showcaseForm, kind: e.target.value, institution_id: '' })} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <option value="college">College</option>
+                <option value="boarding_school">Boarding School</option>
+              </select>
+              <select value={showcaseForm.institution_id} onChange={(e) => setShowcaseForm({ ...showcaseForm, institution_id: e.target.value })} className="md:col-span-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <option value="">Select Institution...</option>
+                {(showcaseForm.kind === 'college' ? colleges : schools).map((item) => (
+                  <option key={item.id} value={item.id}>{item.name} ({item.city})</option>
+                ))}
+              </select>
+              <select value={showcaseForm.section} onChange={(e) => setShowcaseForm({ ...showcaseForm, section: e.target.value })} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <option value="management">Management</option>
+                <option value="engineering">Engineering</option>
+                <option value="boarding_school">Boarding School</option>
+              </select>
+              {showcaseTarget === 'rankings' ? (
+                <input value={showcaseForm.rank_display} onChange={(e) => setShowcaseForm({ ...showcaseForm, rank_display: e.target.value })} placeholder="Rank (#1)" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              ) : (
+                <input value={showcaseForm.badge} onChange={(e) => setShowcaseForm({ ...showcaseForm, badge: e.target.value })} placeholder="Badge" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              )}
+              <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer justify-center">+ Add to {showcaseTarget}</button>
+            </form>
+
+            <div className="space-y-2">
+              {(showcaseTarget === 'featured' ? featured : showcaseTarget === 'rankings' ? rankings : recommended).map((item) => (
+                <div key={item.id} className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200 text-sm">
+                  <div>
+                    <strong>{item.college_data?.name || item.boarding_school_data?.name}</strong>{' '}
+                    <span className="text-xs text-primary">({item.section} · {item.rank_display || item.badge})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await api.delete(`/sections/${showcaseTarget}/${item.id}/`);
+                      loadAll();
+                    }}
+                    className="text-xs text-red-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'seo' && (
+          <div className="space-y-8">
+            {/* Listing Pages SEO */}
+            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-4">
+              <h2 className="text-xl font-semibold">Listing Page &amp; Homepage SEO Settings</h2>
+              <p className="text-xs text-slate-500">
+                Controls Custom SEO Title, Meta Description, Focus Keyword, Canonical URL, and Meta Robots for each listing page.
+              </p>
+              <div className="space-y-4">
+                {seoPages.map((p, idx) => (
+                  <div key={p.id} className="bg-white p-4 rounded-xl border border-primary-container/15 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-primary uppercase">{p.page_key}</span>
+                      <button type="button" onClick={() => handleSaveListingSEO(p)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs py-1.5 px-3">
+                        Save SEO
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <input
+                        value={p.seo_title || ''}
+                        onChange={(e) => {
+                          const next = [...seoPages];
+                          next[idx] = { ...p, seo_title: e.target.value };
+                          setSeoPages(next);
+                        }}
+                        placeholder="SEO Title"
+                        className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={p.focus_keyword || ''}
+                        onChange={(e) => {
+                          const next = [...seoPages];
+                          next[idx] = { ...p, focus_keyword: e.target.value };
+                          setSeoPages(next);
+                        }}
+                        placeholder="Focus Keyword"
+                        className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                      <select
+                        value={p.meta_robots || 'index, follow'}
+                        onChange={(e) => {
+                          const next = [...seoPages];
+                          next[idx] = { ...p, meta_robots: e.target.value };
+                          setSeoPages(next);
+                        }}
+                        className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      >
+                        <option value="index, follow">index, follow</option>
+                        <option value="noindex, follow">noindex, follow</option>
+                        <option value="index, nofollow">index, nofollow</option>
+                        <option value="noindex, nofollow">noindex, nofollow</option>
+                      </select>
+                      <input
+                        value={p.seo_description || ''}
+                        onChange={(e) => {
+                          const next = [...seoPages];
+                          next[idx] = { ...p, seo_description: e.target.value };
+                          setSeoPages(next);
+                        }}
+                        placeholder="Meta Description"
+                        className="md:col-span-2 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={p.canonical_url || ''}
+                        onChange={(e) => {
+                          const next = [...seoPages];
+                          next[idx] = { ...p, canonical_url: e.target.value };
+                          setSeoPages(next);
+                        }}
+                        placeholder="Custom Canonical URL (optional)"
+                        className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Per-Institution SEO & Image Alt Text */}
+            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-4">
+              <h2 className="text-xl font-semibold">Institution SEO Title, Meta Description &amp; Image Alt Text</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <select value={seoInstKind} onChange={(e) => handleLoadInstSEO(e.target.value as any, '')} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="college">College</option>
+                  <option value="boarding_school">Boarding School</option>
+                </select>
+                <select value={seoInstId} onChange={(e) => handleLoadInstSEO(seoInstKind, e.target.value)} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="">Select Institution to Edit SEO...</option>
+                  {(seoInstKind === 'college' ? colleges : schools).map((i) => (
+                    <option key={i.id} value={i.id}>{i.name}</option>
+                  ))}
+                </select>
+              </div>
+              {seoInstId && (
+                <form onSubmit={handleSaveInstSEO} className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input value={seoInstForm.seo_title} onChange={(e) => setSeoInstForm({ ...seoInstForm, seo_title: e.target.value })} placeholder="Custom SEO Title Override" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  <input value={seoInstForm.focus_keyword} onChange={(e) => setSeoInstForm({ ...seoInstForm, focus_keyword: e.target.value })} placeholder="Focus Keyword" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  <input value={seoInstForm.canonical_url} onChange={(e) => setSeoInstForm({ ...seoInstForm, canonical_url: e.target.value })} placeholder="Canonical URL Override" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  <input value={seoInstForm.image_alt_text} onChange={(e) => setSeoInstForm({ ...seoInstForm, image_alt_text: e.target.value })} placeholder="Image Alt Text" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  <textarea value={seoInstForm.seo_description} onChange={(e) => setSeoInstForm({ ...seoInstForm, seo_description: e.target.value })} placeholder="Custom Meta Description Override" className="md:col-span-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer w-fit">Save Institution SEO</button>
+                </form>
+              )}
+            </div>
+
+            {/* Broken Link Detection */}
+            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold">Broken Link Detection</h2>
+                  <p className="text-xs text-slate-500">Scans external &amp; media URLs across Colleges and Boarding Schools.</p>
+                </div>
+                <button type="button" onClick={handleCheckBrokenLinks} disabled={checkingLinks} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs py-2.5 px-4 transition cursor-pointer">
+                  {checkingLinks ? 'Scanning...' : 'Scan for Broken Links'}
+                </button>
+              </div>
+              {brokenReport && (
+                <div className="text-sm space-y-2">
+                  <p>Checked {brokenReport.checked} link(s) · Broken: <strong className="text-red-600">{brokenReport.broken_count}</strong></p>
+                  {brokenReport.results.map((r: any, i: number) => (
+                    <div key={i} className="flex justify-between bg-white p-2.5 rounded-lg border border-slate-200 text-xs">
+                      <span>{r.owner} ({r.kind}): {r.url}</span>
+                      <span className={r.broken ? 'text-red-600 font-semibold' : 'text-primary'}>
+                        {r.broken ? `BROKEN (${r.status})` : `OK (${r.status})`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'cms' && cms && (
+          <form onSubmit={handleSaveCms} className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-6">
+            <h2 className="text-xl font-semibold">Edit Homepage Content</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <input value={cms.hero_tag || ''} onChange={(e) => setCms({ ...cms, hero_tag: e.target.value })} placeholder="Hero Tag" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={cms.hero_title || ''} onChange={(e) => setCms({ ...cms, hero_title: e.target.value })} placeholder="Hero Title" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <textarea value={cms.hero_subtitle || ''} onChange={(e) => setCms({ ...cms, hero_subtitle: e.target.value })} placeholder="Hero Subtitle" className="md:col-span-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+            </div>
+
+            {/* Popular Cities Custom Image URLs */}
+            <div className="border-t border-slate-200 pt-5 space-y-3">
+              <h3 className="text-base font-semibold text-slate-900">Popular Cities — Card Images</h3>
+              <p className="text-xs text-slate-500">Set custom image URLs (or /cities/name.jpg) for any city card on the homepage.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {Array.from(new Set([
+                  'Bengaluru', 'Hyderabad', 'Indore', 'Bhopal', 'Lucknow',
+                  'Greater Noida', 'Ghaziabad', 'Meerut', 'Mumbai', 'Delhi',
+                  ...Object.keys(cms.city_images || {}),
+                ])).map((city) => (
+                  <div key={city} className="flex items-center gap-2">
+                    <span className="w-32 text-xs font-medium text-slate-700 shrink-0">{city}</span>
+                    <input
+                      value={(cms.city_images || {})[city] || ''}
+                      onChange={(e) =>
+                        setCms({
+                          ...cms,
+                          city_images: { ...(cms.city_images || {}), [city]: e.target.value },
+                        })
+                      }
+                      placeholder="Image URL (optional override)"
+                      className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Popular Courses Custom Image URLs */}
+            <div className="border-t border-slate-200 pt-5 space-y-3">
+              <h3 className="text-base font-semibold text-slate-900">Popular Courses — Card Images</h3>
+              <p className="text-xs text-slate-500">Add optional thumbnail/banner image URLs for Popular Course cards on the homepage.</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {Array.from(new Set([
+                  'B.Tech', 'BBA', 'M.Tech', 'PGDM', 'MBA', 'B.E.', 'BCA', 'MCA', 'B.Com',
+                  ...Object.keys(cms.course_images || {}),
+                ])).map((course) => (
+                  <div key={course} className="flex items-center gap-2">
+                    <span className="w-32 text-xs font-medium text-slate-700 shrink-0">{course}</span>
+                    <input
+                      value={(cms.course_images || {})[course] || ''}
+                      onChange={(e) =>
+                        setCms({
+                          ...cms,
+                          course_images: { ...(cms.course_images || {}), [course]: e.target.value },
+                        })
+                      }
+                      placeholder="Image URL (optional)"
+                      className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs py-2.5 px-4 transition cursor-pointer">Save Homepage Content</button>
+          </form>
+        )}
+
+        {tab === 'edit-institution' && (editingCollege || editingSchool) && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCollege(null);
+                  setEditingSchool(null);
+                  setTab('colleges');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Back to All Institutions
+              </button>
+            </div>
+            {editingCollege && (
+              <InstitutionRepeaterEditor
+                kind="college"
+                item={editingCollege}
+                onChange={setEditingCollege}
+                onRefresh={async () => {
+                  const res = await api.get(`/colleges/${editingCollege.id}/`);
+                  setEditingCollege(res.data);
+                  await loadAll();
+                }}
+                onSaveBasic={handleSaveCollegeEdit}
+                onClose={() => {
+                  setEditingCollege(null);
+                  setTab('colleges');
+                }}
+              />
+            )}
+            {editingSchool && (
+              <InstitutionRepeaterEditor
+                kind="boarding_school"
+                item={editingSchool}
+                onChange={setEditingSchool}
+                onRefresh={async () => {
+                  const res = await api.get(`/boarding-schools/${editingSchool.id}/`);
+                  setEditingSchool(res.data);
+                  await loadAll();
+                }}
+                onSaveBasic={async (e) => {
+                  e.preventDefault();
+                  await api.patch(`/boarding-schools/${editingSchool.id}/`, {
+                    name: editingSchool.name,
+                    popular_name: editingSchool.popular_name,
+                    city: editingSchool.city,
+                    state: editingSchool.state,
+                    locality: editingSchool.locality,
+                    address: editingSchool.address,
+                    pincode: editingSchool.pincode,
+                    website: editingSchool.website,
+                    phone: editingSchool.phone,
+                    email: editingSchool.email,
+                    boarding_type: editingSchool.boarding_type,
+                    gender_type: editingSchool.gender_type,
+                    grades_offered: editingSchool.grades_offered,
+                    annual_fee_min_inr: editingSchool.annual_fee_min_inr || null,
+                    annual_fee_max_inr: editingSchool.annual_fee_max_inr || null,
+                    description: editingSchool.description,
+                    status: editingSchool.status,
+                    is_verified: Boolean(editingSchool.is_verified),
+                    seo_title: editingSchool.seo_title,
+                    seo_description: editingSchool.seo_description,
+                    canonical_url: editingSchool.canonical_url,
+                  });
+                  setMsg(`Saved changes for ${editingSchool.name}!`);
+                  await loadAll();
+                }}
+                onClose={() => {
+                  setEditingSchool(null);
+                  setTab('colleges');
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {tab === 'colleges' && (
+          <div className="space-y-6">
+            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    All Institutions ({instSectionFilter === 'boarding_school' ? schools.length : instTotal})
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Unified Engineering, Management &amp; Boarding Schools manager.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(selectedCollegeIds.length > 0 || selectedSchoolIds.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const totalSel = selectedCollegeIds.length + selectedSchoolIds.length;
+                        if (!window.confirm(`Delete ${totalSel} selected institution(s)?`)) return;
+                        if (selectedCollegeIds.length > 0) {
+                          await api.post('/colleges/bulk-delete/', { ids: selectedCollegeIds });
+                        }
+                        if (selectedSchoolIds.length > 0) {
+                          await api.post('/boarding-schools/bulk-delete/', { ids: selectedSchoolIds });
+                        }
+                        setSelectedCollegeIds([]);
+                        setSelectedSchoolIds([]);
+                        setMsg(`Deleted ${totalSel} selected institution(s).`);
+                        await loadAll(1);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete Selected ({selectedCollegeIds.length + selectedSchoolIds.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const scopeLabel = instSectionFilter ? instSectionFilter.replace('_', ' ') : 'ALL';
+                      if (!window.confirm(`WARNING: Permanently delete ALL ${scopeLabel} institutions? This cannot be undone.`)) return;
+                      let deleted = 0;
+                      if (instSectionFilter === 'boarding_school') {
+                        const r = await api.post('/boarding-schools/bulk-delete/', { delete_all: true });
+                        deleted += r.data?.deleted || 0;
+                      } else if (instSectionFilter === 'engineering' || instSectionFilter === 'management') {
+                        const r = await api.post('/colleges/bulk-delete/', { delete_all: true, section: instSectionFilter });
+                        deleted += r.data?.deleted || 0;
+                      } else {
+                        const [r1, r2] = await Promise.all([
+                          api.post('/colleges/bulk-delete/', { delete_all: true }),
+                          api.post('/boarding-schools/bulk-delete/', { delete_all: true }),
+                        ]);
+                        deleted += (r1.data?.deleted || 0) + (r2.data?.deleted || 0);
+                      }
+                      setSelectedCollegeIds([]);
+                      setSelectedSchoolIds([]);
+                      setMsg(`Bulk deleted ${deleted} institution(s).`);
+                      setInstPage(1);
+                      await loadAll(1);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 border border-red-200 text-red-700 hover:bg-red-100"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete All {instSectionFilter ? `(${instSectionFilter.replace('_', ' ')})` : ''}
+                  </button>
+                  <button type="button" onClick={() => setTab('add-new')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs">
+                    <PlusCircle className="w-3.5 h-3.5" /> Add New School / College
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <input
+                  value={instSearch}
+                  onChange={(e) => setInstSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setInstPage(1);
+                      loadAll(1);
+                    }
+                  }}
+                  placeholder="Search name, city, state (Enter)..."
+                  className="md:col-span-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                />
+                <select
+                  value={instSectionFilter}
+                  onChange={(e) => {
+                    setInstSectionFilter(e.target.value);
+                    setInstPage(1);
+                  }}
+                  className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                >
+                  <option value="">All Categories (Eng / Mgmt / Boarding)</option>
+                  <option value="engineering">Engineering</option>
+                  <option value="management">Management</option>
+                  <option value="boarding_school">Boarding School</option>
+                </select>
+                <div className="flex gap-2">
+                  <select
+                    value={instStatusFilter}
+                    onChange={(e) => setInstStatusFilter(e.target.value)}
+                    className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="published">Published</option>
+                    <option value="draft">Draft</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInstPage(1);
+                      loadAll(1);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs px-3"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </div>
+
+              {instSectionFilter !== 'boarding_school' ? (
+                <div className="space-y-3">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left">
+                      <thead className="text-xs text-slate-500 border-b border-primary-container/15">
+                        <tr>
+                          <th className="py-2 pr-2 w-8">
+                            <input
+                              type="checkbox"
+                              checked={colleges.length > 0 && selectedCollegeIds.length === colleges.length}
+                              onChange={(e) => setSelectedCollegeIds(e.target.checked ? colleges.map((c) => c.id) : [])}
+                            />
+                          </th>
+                          <th className="py-2 pr-4">Institution</th>
+                          <th className="py-2 pr-4">Location</th>
+                          <th className="py-2 pr-4">Category</th>
+                          <th className="py-2 pr-4">Status</th>
+                          <th className="py-2 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {colleges.map((c) => (
+                          <tr key={c.id} className="hover:bg-slate-50">
+                            <td className="py-2.5 pr-2">
+                              <input
+                                type="checkbox"
+                                checked={selectedCollegeIds.includes(c.id)}
+                                onChange={(e) =>
+                                  setSelectedCollegeIds(
+                                    e.target.checked ? [...selectedCollegeIds, c.id] : selectedCollegeIds.filter((x) => x !== c.id)
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="py-2.5 pr-4 font-medium text-slate-900">{c.name}</td>
+                            <td className="py-2.5 pr-4 text-slate-600">{c.city}, {c.state}</td>
+                            <td className="py-2.5 pr-4 text-xs text-primary capitalize">{(c.sections || []).join(', ') || 'college'}</td>
+                            <td className="py-2.5 pr-4 text-xs uppercase text-slate-500">{c.status || 'published'}</td>
+                            <td className="py-2.5 text-right space-x-3 whitespace-nowrap">
+                              <a
+                                href={`/college/${c.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-slate-500 hover:text-primary"
+                              >
+                                Preview ↗
+                              </a>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await api.get(`/colleges/${c.id}/`);
+                                  setEditingSchool(null);
+                                  setEditingCollege(res.data);
+                                  setTab('edit-institution');
+                                }}
+                                className="text-xs text-primary hover:underline font-medium"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete "${c.name}"?`)) return;
+                                  await api.delete(`/colleges/${c.id}/`);
+                                  setMsg(`Deleted ${c.name}.`);
+                                  loadAll(instPage);
+                                }}
+                                className="text-xs text-red-600 hover:underline"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100 text-xs text-slate-600">
+                    <span>
+                      Page {instPage} · Showing {colleges.length} of {instTotal} institutions
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={instPage <= 1}
+                        onClick={() => {
+                          const next = Math.max(1, instPage - 1);
+                          setInstPage(next);
+                          loadAll(next);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs py-1 px-3 disabled:opacity-40"
+                      >
+                        ← Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={instPage * 50 >= instTotal}
+                        onClick={() => {
+                          const next = instPage + 1;
+                          setInstPage(next);
+                          loadAll(next);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs py-1 px-3 disabled:opacity-40"
+                      >
+                        Next →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {schools.length === 0 ? (
+                    <p className="text-sm text-slate-500 py-4">No boarding schools added yet.</p>
+                  ) : (
+                    schools.map((b) => (
+                      <div key={`b-${b.id}`} className="flex justify-between items-center bg-white p-3.5 rounded-xl border border-slate-200 text-sm">
+                        <div className="flex items-center gap-3">
+          <NotificationBell darkHeader />
+                          <input
+                            type="checkbox"
+                            checked={selectedSchoolIds.includes(b.id)}
+                            onChange={(e) =>
+                              setSelectedSchoolIds(
+                                e.target.checked ? [...selectedSchoolIds, b.id] : selectedSchoolIds.filter((x) => x !== b.id)
+                              )
+                            }
+                          />
+                          <div>
+                            <strong>{b.name}</strong>{' '}
+                            <span className="text-slate-500">({b.city}, {b.state} · {(b.boards || []).join(', ')})</span>
+                          </div>
+                        </div>
+                        <div className="space-x-3">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await api.get(`/boarding-schools/${b.id}/`);
+                              setEditingCollege(null);
+                              setEditingSchool(res.data);
+                              setTab('edit-institution');
+                            }}
+                            className="text-xs text-primary hover:underline font-medium"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete "${b.name}"?`)) return;
+                              await api.delete(`/boarding-schools/${b.id}/`);
+                              loadAll(instPage);
+                            }}
+                            className="text-xs text-red-600 hover:underline"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'review-queue' && (
+          <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-4">
+            <div>
+              <h2 className="text-xl font-semibold">Data Review Queue ({flaggedColleges.length} Flagged)</h2>
+              <p className="text-xs text-slate-500">Colleges with `data_warnings` flagged during ingestion. Accept/clear warnings or edit &amp; mark verified.</p>
+            </div>
+            {flaggedColleges.length === 0 ? (
+              <p className="text-sm text-primary">No flagged institutions in the review queue.</p>
+            ) : (
+              <div className="space-y-3">
+                {flaggedColleges.map((c) => (
+                  <div key={c.id} className="bg-white border border-amber-500/30 rounded-xl p-4 flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="font-semibold text-slate-900">{c.name} <span className="text-xs text-slate-500">({c.city}, {c.state})</span></div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(c.data_warnings || []).map((w: any, idx: number) => (
+                          <span key={idx} className="text-xs px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800">
+                            {typeof w === 'string' ? w : JSON.stringify(w)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => handleResolveWarning(c.id, true)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs py-1.5 px-3">
+                        Accept &amp; Mark Verified
+                      </button>
+                      <button type="button" onClick={() => handleResolveWarning(c.id, false)} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs py-1.5 px-3">
+                        Keep &amp; Clear Warning
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await api.get(`/colleges/${c.id}/`);
+                          setEditingCollege(res.data);
+                          setEditTab('warnings');
+                          setTab('colleges');
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs bg-white shadow-sm border border-slate-300 text-slate-500"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'leads' && (
+          <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-2">
+            <h2 className="text-xl font-semibold mb-3">Counselling Leads ({leads.length})</h2>
+            {leads.map((l) => (
+              <div key={l.id} className="bg-white p-3 rounded-xl border border-slate-200 text-sm flex justify-between">
+                <span><strong>{l.name}</strong> · {l.phone} · {l.email} ({l.stream_interest})</span>
+                <span className="text-xs text-slate-500">{new Date(l.created_at).toLocaleDateString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        </>
+        )}
+        {!initialLoading &&
+          (['institution-enquiries', 'approvals', 'registered-parents', 'duplicates', 'tickets', 'team', 'plans', 'content', 'landing-pages', 'site-control', 'master-data', 'rankings', 'logs'] as string[]).includes(tab) && (
+            <SuperAdminEnterpriseTabs
+              tab={tab as EnterpriseTabId}
+              onNotify={(m) => setMsg(m)}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+};
+

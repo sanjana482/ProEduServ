@@ -1,9 +1,16 @@
 export interface CourseInfo {
+  name?: string;
   degree: string; // e.g. "B.Tech", "M.Tech", "MBA", "PGDM", "Class 5-12"
   branchOrSpecialization: string; // e.g. "Computer Science & Engg", "Finance", "ICSE Curriculum"
+  level?: string;
+  stream?: string;
   duration: string; // e.g. "4 Years", "2 Years", "Annual"
+  feesText?: string;
+  feePeriod?: string;
+  feePeriodUnreliable?: boolean;
   annualFee: number; // in INR
   totalFee?: number; // in INR
+  eligibility?: string;
   examsAccepted: string[]; // e.g. ["JEE Main", "MHT-CET"] or ["CAT", "XAT"]
   avgPackage?: number; // in INR LPA
   highestPackage?: number; // in INR LPA
@@ -15,20 +22,31 @@ export interface Institution {
   slug: string;
   name: string;
   category: "engineering" | "management" | "boarding";
+  streams?: string[];
   shortDescription: string;
   state: string;
   city: string;
   area: string;
+  address?: string;
+  pincode?: string;
+  website?: string;
+  phone?: string;
+  phones?: string[];
+  email?: string;
+  emails?: string[];
   establishedYear: number;
   rating: number;
   reviewsCount: number;
   featured: boolean;
   image: string;
+  logoUrl?: string;
+  imageUrls?: string[];
 
   // Ownership vs Institute Type separation (Core Principle)
   ownership: "Government (Central)" | "Government (State)" | "Government-Aided" | "Private" | "Public-Private";
   instituteType: string; // e.g. "IIT", "NIT", "State Unitary University", "Deemed University", "IIM", "Private Autonomous B-School", "Independent Residential School"
   isAutonomous: boolean; // Autonomous status tag
+  affiliation?: string[];
 
   // Accreditations & NIRF
   accreditations: string[]; // e.g. ["NAAC A++", "NBA", "AACSB", "AMBA", "NIRF Rank #17"]
@@ -37,8 +55,34 @@ export interface Institution {
   // Facilities
   facilities: string[];
 
-  // Course-level data
+  // Rich optional details JSON (placements, recruiters, scholarships, faqs, etc.)
+  details?: Record<string, any>;
+  profileHighlights?: {
+    placements_about?: string;
+    campus_about?: string;
+    scholarships_about?: string;
+    hostel_fees_text?: string;
+    faculty_list?: string[];
+    exam_eligibility_rows?: Array<{ degree: string; eligibility: string; exams: string }>;
+  };
+
+  // Normalized CollegeDekho-aligned tables
   courses: CourseInfo[];
+  placementRecords?: Array<Record<string, any>>;
+  recruiters?: string[];
+  reviewSummary?: {
+    overall: number;
+    infrastructure?: number | null;
+    placement?: number | null;
+    hostel?: number | null;
+    faculty?: number | null;
+    count: number;
+  } | null;
+  cutoffRecords?: Array<Record<string, any>>;
+  scholarshipRecords?: Array<Record<string, any>>;
+  rankingRecords?: Array<Record<string, any>>;
+  admissionDates?: Array<Record<string, any>>;
+  faqRecords?: Array<{ question: string; answer: string; display_order?: number }>;
 
   // Category-specific details
   boardingDetails?: {
