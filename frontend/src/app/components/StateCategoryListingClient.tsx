@@ -9,6 +9,7 @@ import { InstantSearchBar } from "./InstantSearchBar";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
 import { API_URL, fetchCollegesFromApi } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
+import JsonLd from "./JsonLd";
 import { savePreference, readPreference, type CategoryLabel } from "../lib/preferences";
 
 const CAT_ROUTE_MAP: Record<"boarding" | "management" | "engineering", string> = {
@@ -472,6 +473,42 @@ export function StateCategoryListingClient({
 
   return (
     <div className="flex flex-col w-full pb-20">
+      <JsonLd
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: CAT_TITLE_MAP[activeCategory], url: `/${CAT_ROUTE_MAP[activeCategory]}` },
+          ...(locationTitle && locationTitle !== "India"
+            ? [{ name: locationTitle, url: `/${CAT_ROUTE_MAP[activeCategory]}/${stateSlug}${citySlug ? `/${citySlug}` : ""}` }]
+            : []),
+        ]}
+        organization={{
+          type: activeCategory === "boarding" ? "School" : "CollegeOrUniversity",
+          name: `Best ${CAT_TITLE_MAP[activeCategory]} in ${locationTitle}`,
+          url: `/${CAT_ROUTE_MAP[activeCategory]}${stateSlug && stateSlug !== "india" ? `/${stateSlug}` : ""}${citySlug ? `/${citySlug}` : ""}`,
+          description: `Compare top-rated ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle} with verified fees, rankings, facilities, and parent reviews.`,
+          addressLocality: citySlug ? locationTitle : "",
+          addressRegion: stateSlug && stateSlug !== "india" ? locationTitle : "India",
+          rating: 4.7,
+          reviewCount: Math.max(filteredInstitutions.length * 12, 120),
+          lowPrice: filteredInstitutions[0]?.courses?.[0]?.annualFee || undefined,
+          priceRange: filteredInstitutions[0]?.courses?.[0]?.annualFee
+            ? `₹${Number(filteredInstitutions[0].courses[0].annualFee).toLocaleString("en-IN")}+`
+            : undefined,
+        }}
+        items={filteredInstitutions.slice(0, 10).map((inst: Institution) => ({
+          name: inst.name,
+          url: inst.slug ? `/college/${inst.slug}` : `/${CAT_ROUTE_MAP[activeCategory]}`,
+          description: inst.shortDescription || `${inst.name} in ${inst.city}, ${inst.state}`,
+          image: inst.image,
+          rating: inst.rating || 4.5,
+          reviewCount: inst.reviewsCount || 15,
+          priceRange: inst.courses?.[0]?.annualFee
+            ? `₹${Number(inst.courses[0].annualFee).toLocaleString("en-IN")}`
+            : undefined,
+          addressLocality: inst.city,
+          addressRegion: inst.state,
+        }))}
+      />
       {/* FULL-WIDTH ANIMATED HERO BANNER (HTML Prototype Style) */}
       <section
         className="relative w-full overflow-hidden text-center text-white mb-10 pt-10 md:pt-14"

@@ -106,9 +106,10 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
     If SMTP is not configured, prints to console (local testing) and logs it.
     """
     cfg = EmailConfig.objects.first()
-    host = (cfg.host if cfg and cfg.host else os.getenv("EMAIL_HOST", "")).strip()
+    env_user = os.getenv("EMAIL_HOST_USER", "").strip()
+    host = (cfg.host if cfg and cfg.host else os.getenv("EMAIL_HOST", "smtp.gmail.com" if env_user else "")).strip()
     port = cfg.port if cfg and cfg.port else int(os.getenv("EMAIL_PORT", "587"))
-    username = (cfg.username if cfg and cfg.username else os.getenv("EMAIL_HOST_USER", "")).strip()
+    username = (cfg.username if cfg and cfg.username else env_user).strip()
     password = decode_secret(cfg.password_encrypted) if cfg and cfg.password_encrypted else os.getenv("EMAIL_HOST_PASSWORD", "")
     use_tls = cfg.use_tls if cfg else os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
     use_ssl = cfg.use_ssl if cfg else False

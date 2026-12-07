@@ -7,6 +7,7 @@ import Footer from "./Footer";
 import { EntryCounsellingPopup } from "./portal/EntryCounsellingPopup";
 import { EnquireModal } from "./portal/EnquireModal";
 import { CounsellorModal } from "./portal/CounsellorModal";
+import { CookieConsentBanner } from "./CookieConsentBanner";
 
 export default function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -34,6 +35,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
       <EntryCounsellingPopup />
       <EnquireModal />
       <CounsellorModal />
+      <CookieConsentBanner />
     </div>
   );
 }

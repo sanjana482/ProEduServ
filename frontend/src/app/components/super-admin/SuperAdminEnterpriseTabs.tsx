@@ -24,6 +24,7 @@ export type EnterpriseTabId =
   | 'institution-enquiries'
   | 'approvals'
   | 'registered-parents'
+  | 'reviews-activity'
   | 'duplicates'
   | 'tickets'
   | 'team'
@@ -115,6 +116,13 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [logKind, setLogKind] = useState<'audit' | 'snapshots' | 'email' | 'search' | 'trash'>('audit');
   const [logs, setLogs] = useState<any[]>([]);
   const [revertReason, setRevertReason] = useState('');
+  const [reviewsActivity, setReviewsActivity] = useState<{ counts: any; reviews: any[]; shortlists: any[] }>({
+    counts: {},
+    reviews: [],
+    shortlists: [],
+  });
+  const [activitySubTab, setActivitySubTab] = useState<'reviews' | 'shortlists'>('reviews');
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   const loadTab = useCallback(async () => {
     setLoading(true);
@@ -132,6 +140,9 @@ export const SuperAdminEnterpriseTabs: React.FC<{
       } else if (tab === 'registered-parents') {
         const pRes = await api.get('/superadmin/portal-users/?role=parent');
         setPortalParents(pRes.data || []);
+      } else if (tab === 'reviews-activity') {
+        const rRes = await api.get('/superadmin/reviews-activity/');
+        setReviewsActivity(rRes.data || { counts: {}, reviews: [], shortlists: [] });
       } else if (tab === 'duplicates') {
         const res = await api.get('/superadmin/duplicates/');
         setDuplicates(res.data.results || []);
@@ -1146,11 +1157,56 @@ export const SuperAdminEnterpriseTabs: React.FC<{
               <input value={emailState.config?.from_name || 'ProEduServ'} onChange={(e) => setEmailState({ ...emailState, config: { ...emailState.config, from_name: e.target.value } })} placeholder="From Name" className="rounded-lg border px-3 py-2" />
               <input value={emailState.config?.from_email || ''} onChange={(e) => setEmailState({ ...emailState, config: { ...emailState.config, from_email: e.target.value } })} placeholder="From Email" className="rounded-lg border px-3 py-2" />
             </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={emailState.config?.use_tls ?? true}
+                  onChange={(e) => setEmailState({ ...emailState, config: { ...emailState.config, use_tls: e.target.checked, ...(e.target.checked ? { use_ssl: false } : {}) } })}
+                />
+                Use STARTTLS (Port 587)
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(emailState.config?.use_ssl)}
+                  onChange={(e) => setEmailState({ ...emailState, config: { ...emailState.config, use_ssl: e.target.checked, ...(e.target.checked ? { use_tls: false } : {}) } })}
+                />
+                Use SSL (Port 465)
+              </label>
+            </div>
             <div className="flex flex-wrap gap-3">
-              <button onClick={async () => { await api.post('/superadmin/email-settings/', emailState.config); onNotify('SMTP settings saved.'); }} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">Save SMTP Settings</button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.post('/superadmin/email-settings/', emailState.config);
+                    onNotify('SMTP settings saved.');
+                    loadTab();
+                  } catch (err: any) {
+                    onNotify(err?.response?.data?.error || 'Failed to save SMTP settings.');
+                  }
+                }}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                Save SMTP Settings
+              </button>
               <div className="flex gap-2">
                 <input value={testEmailAddr} onChange={(e) => setTestEmailAddr(e.target.value)} placeholder="test@example.com" className="rounded-lg border px-3 py-1.5 text-xs" />
-                <button onClick={async () => { const res = await api.post('/superadmin/send-test-email/', { email: testEmailAddr }); onNotify(`Test Email: ${res.data.info}`); }} className="rounded-lg border border-primary px-3 py-1.5 text-xs font-bold text-primary">Send Test Email</button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await api.post('/superadmin/send-test-email/', { email: testEmailAddr });
+                      onNotify(`Test Email: ${res.data.info}`);
+                    } catch (err: any) {
+                      onNotify(`Test Email Failed: ${err?.response?.data?.error || err?.response?.data?.info || 'Check SMTP settings'}`);
+                    }
+                  }}
+                  className="rounded-lg border border-primary px-3 py-1.5 text-xs font-bold text-primary cursor-pointer"
+                >
+                  Send Test Email
+                </button>
               </div>
             </div>
           </div>
@@ -1389,6 +1445,210 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* REVIEWS, SCHOOL REPLIES & PARENT SHORTLISTS */}
+      {tab === 'reviews-activity' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl border border-primary-container/15 p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Pending Reviews</div>
+              <div className="text-2xl font-extrabold text-amber-600 mt-1">{reviewsActivity.counts?.pendingReviews ?? 0}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-primary-container/15 p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Approved Reviews</div>
+              <div className="text-2xl font-extrabold text-emerald-600 mt-1">{reviewsActivity.counts?.approvedReviews ?? 0}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-primary-container/15 p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Pending School Replies</div>
+              <div className="text-2xl font-extrabold text-purple-700 mt-1">{reviewsActivity.counts?.pendingReplies ?? 0}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-primary-container/15 p-4">
+              <div className="text-[11px] font-bold uppercase text-slate-400">Parent Shortlists</div>
+              <div className="text-2xl font-extrabold text-primary mt-1">{reviewsActivity.counts?.totalShortlists ?? 0}</div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActivitySubTab('reviews')}
+                  className={`rounded-lg px-4 py-2 text-xs font-bold cursor-pointer ${
+                    activitySubTab === 'reviews' ? 'bg-primary text-white' : 'bg-surface-container text-primary'
+                  }`}
+                >
+                  Parent Reviews &amp; School Replies ({reviewsActivity.reviews.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivitySubTab('shortlists')}
+                  className={`rounded-lg px-4 py-2 text-xs font-bold cursor-pointer ${
+                    activitySubTab === 'shortlists' ? 'bg-primary text-white' : 'bg-surface-container text-primary'
+                  }`}
+                >
+                  Parent Shortlists ({reviewsActivity.shortlists.length})
+                </button>
+              </div>
+              {activitySubTab === 'reviews' && (
+                <div className="flex gap-1.5 text-xs">
+                  {(['all', 'pending', 'approved', 'rejected'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setReviewFilter(st)}
+                      className={`rounded-full px-3 py-1 font-bold capitalize cursor-pointer ${
+                        reviewFilter === st ? 'bg-[#fc6a1f] text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {activitySubTab === 'reviews' ? (
+              <div className="space-y-4">
+                {reviewsActivity.reviews
+                  .filter((r) => reviewFilter === 'all' || r.status === reviewFilter)
+                  .map((r) => (
+                    <div key={r.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-primary text-sm">{r.parentName}</span>
+                            <span className="text-xs text-slate-500">({r.parentEmail})</span>
+                            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
+                              {r.rating} ★
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                                r.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : r.status === 'rejected'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </div>
+                          <p className="text-xs font-semibold text-purple-800 mt-1">
+                            Institution: {r.institutionName} {r.institutionSlug ? `(${r.institutionSlug})` : ''} &bull; {r.createdAt}
+                          </p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.post(`/superadmin/reviews/${r.id}/decide/`, { target: 'review', decision: 'approve' });
+                              onNotify(`Review #${r.id} approved and published!`);
+                              loadTab();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve Review
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await api.post(`/superadmin/reviews/${r.id}/decide/`, { target: 'review', decision: 'reject' });
+                              onNotify(`Review #${r.id} rejected.`);
+                              loadTab();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            <XCircle className="w-3.5 h-3.5" /> Reject
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed bg-slate-50 rounded-lg p-3">{r.text}</p>
+
+                      {r.schoolReply && (
+                        <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-bold text-primary">
+                              School Official Reply ({r.schoolReplyBy || r.institutionName}) &mdash;{' '}
+                              <span
+                                className={`uppercase ${
+                                  r.schoolReplyStatus === 'approved'
+                                    ? 'text-emerald-700'
+                                    : r.schoolReplyStatus === 'rejected'
+                                    ? 'text-rose-700'
+                                    : 'text-amber-700'
+                                }`}
+                              >
+                                {r.schoolReplyStatus || 'pending'}
+                              </span>
+                            </div>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.post(`/superadmin/reviews/${r.id}/decide/`, { target: 'reply', decision: 'approve' });
+                                  onNotify(`Official reply for review #${r.id} approved & live!`);
+                                  loadTab();
+                                }}
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                              >
+                                Approve Reply
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.post(`/superadmin/reviews/${r.id}/decide/`, { target: 'reply', decision: 'reject' });
+                                  onNotify(`Official reply for review #${r.id} rejected.`);
+                                  loadTab();
+                                }}
+                                className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                              >
+                                Reject Reply
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-xs text-slate-700">{r.schoolReply}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                {reviewsActivity.reviews.filter((r) => reviewFilter === 'all' || r.status === reviewFilter).length === 0 && (
+                  <p className="text-xs text-slate-500 py-6 text-center">No reviews matching this filter.</p>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-[11px] uppercase text-slate-400">
+                      <th className="py-2 pr-3">Parent</th>
+                      <th className="py-2 pr-3">Institution Shortlisted</th>
+                      <th className="py-2 pr-3">Location</th>
+                      <th className="py-2">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {reviewsActivity.shortlists.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-2.5 pr-3">
+                          <div className="font-bold text-primary">{s.parentName}</div>
+                          <div className="text-[11px] text-slate-500">{s.parentEmail}</div>
+                        </td>
+                        <td className="py-2.5 pr-3 font-semibold text-purple-800">{s.institutionName}</td>
+                        <td className="py-2.5 pr-3 text-slate-600">{[s.city, s.state].filter(Boolean).join(', ') || 'India'}</td>
+                        <td className="py-2.5 text-slate-500">{s.createdAt}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {reviewsActivity.shortlists.length === 0 && (
+                  <p className="text-xs text-slate-500 py-6 text-center">No parent shortlists recorded yet.</p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

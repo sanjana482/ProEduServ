@@ -530,11 +530,18 @@ class ParentShortlist(models.Model):
 class ParentReview(models.Model):
     parent = models.ForeignKey(PortalAccount, on_delete=models.CASCADE, related_name="reviews")
     institution_id = models.IntegerField(null=True, blank=True)
+    institution_kind = models.CharField(max_length=40, blank=True, default="")
+    institution_slug = models.CharField(max_length=255, blank=True, default="")
     institution_name = models.CharField(max_length=255)
     rating = models.PositiveIntegerField(default=5)
+    title = models.CharField(max_length=180, blank=True, default="")
     text = models.TextField()
+    status = models.CharField(max_length=20, default="pending")
     is_approved = models.BooleanField(default=False)
     school_reply = models.TextField(blank=True, default="")
+    school_reply_status = models.CharField(max_length=20, blank=True, default="")
+    school_reply_by = models.CharField(max_length=180, blank=True, default="")
+    school_reply_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

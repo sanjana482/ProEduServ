@@ -1794,6 +1794,25 @@ export default function SchoolDashboardPage() {
                       </table>
                     </div>
                   )}
+
+                  <div className="mt-8 pt-6 border-t border-outline-variant/40">
+                    <h3 className="font-serif text-xl font-semibold text-primary">Parents Who Shortlisted Your Campus</h3>
+                    {!school?.shortlistedBy?.length ? (
+                      <p className="mt-2 text-xs text-on-surface-variant">No parents have shortlisted this campus yet.</p>
+                    ) : (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {school.shortlistedBy.map((sb: any) => (
+                          <div key={sb.id} className="rounded-2xl border border-outline-variant/40 bg-surface-container-low/40 p-3.5 text-xs flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-primary">{sb.parentName}</p>
+                              <p className="text-[11px] text-on-surface-variant">{sb.parentEmail}{sb.city ? ` • ${sb.city}` : ""}</p>
+                            </div>
+                            <span className="text-[10px] font-semibold text-outline">{sb.createdAt}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1826,10 +1845,40 @@ export default function SchoolDashboardPage() {
                             </div>
                           </div>
                           <p className="mt-3 text-xs leading-relaxed text-on-surface">{rv.text}</p>
-                          {rv.schoolReply ? (
-                            <div className="mt-3 rounded-xl border border-primary/20 bg-surface-container p-3.5 text-xs">
-                              <span className="font-extrabold text-primary">Official School Reply: </span>
-                              <span>{rv.schoolReply}</span>
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                rv.status === "approved"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : rv.status === "rejected"
+                                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                  : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
+                            >
+                              {rv.status === "approved"
+                                ? "Published on Website"
+                                : rv.status === "rejected"
+                                ? "Rejected by Super Admin"
+                                : "Pending Super Admin Approval"}
+                            </span>
+                          </div>
+                          {rv.schoolReply && rv.schoolReplyStatus !== "rejected" ? (
+                            <div className="mt-3 rounded-xl border border-primary/20 bg-surface-container p-3.5 text-xs space-y-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-extrabold text-primary">Official School Reply</span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    rv.schoolReplyStatus === "approved"
+                                      ? "bg-emerald-100 text-emerald-700"
+                                      : "bg-amber-100 text-amber-700"
+                                  }`}
+                                >
+                                  {rv.schoolReplyStatus === "approved"
+                                    ? "Approved & Live"
+                                    : "Awaiting Super Admin Approval"}
+                                </span>
+                              </div>
+                              <p className="text-on-surface-variant">{rv.schoolReply}</p>
                             </div>
                           ) : (
                             <form
@@ -1841,7 +1890,7 @@ export default function SchoolDashboardPage() {
                                   method: "POST",
                                   body: JSON.stringify({ reply }),
                                 });
-                                showToast("Official reply submitted successfully.");
+                                showToast("Reply sent to Super Admin for approval before publishing.");
                                 loadDashboard();
                               }}
                               className="mt-3 flex flex-col sm:flex-row gap-2"
@@ -1850,12 +1899,12 @@ export default function SchoolDashboardPage() {
                                 name="reply"
                                 type="text"
                                 required
-                                placeholder="Write school's official response to this review..."
+                                placeholder="Write school's official response (goes to Super Admin for approval)..."
                                 className="h-10 flex-1 rounded-xl border border-outline-variant bg-surface-container-lowest px-3.5 text-xs"
                               />
                               <button
                                 type="submit"
-                                className="h-10 rounded-xl bg-primary px-5 text-xs font-bold text-white"
+                                className="h-10 rounded-xl bg-primary px-5 text-xs font-bold text-white cursor-pointer"
                               >
                                 Submit Reply
                               </button>
@@ -1865,6 +1914,25 @@ export default function SchoolDashboardPage() {
                       ))}
                     </div>
                   )}
+
+                  <div className="mt-8 pt-6 border-t border-outline-variant/40">
+                    <h3 className="font-serif text-xl font-semibold text-primary">Parents Who Shortlisted Your Campus</h3>
+                    {!school?.shortlistedBy?.length ? (
+                      <p className="mt-2 text-xs text-on-surface-variant">No parents have shortlisted this campus yet.</p>
+                    ) : (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {school.shortlistedBy.map((sb: any) => (
+                          <div key={sb.id} className="rounded-2xl border border-outline-variant/40 bg-surface-container-low/40 p-3.5 text-xs flex items-center justify-between gap-2">
+                            <div>
+                              <p className="font-bold text-primary">{sb.parentName}</p>
+                              <p className="text-[11px] text-on-surface-variant">{sb.parentEmail}{sb.city ? ` • ${sb.city}` : ""}</p>
+                            </div>
+                            <span className="text-[10px] font-semibold text-outline">{sb.createdAt}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

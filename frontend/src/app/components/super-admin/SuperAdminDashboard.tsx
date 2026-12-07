@@ -503,6 +503,7 @@ export const SuperAdminDashboard: React.FC = () => {
                 items: [
                   { id: 'approvals', icon: <AlertTriangle className="w-4 h-4" />, label: 'Owners & Approvals' },
                   { id: 'registered-parents', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Registered Parents' },
+                  { id: 'reviews-activity', icon: <MessageSquare className="w-4 h-4" />, label: 'Reviews & Shortlists' },
                   { id: 'institution-enquiries', icon: <MessageSquare className="w-4 h-4" />, label: 'Enquiries (Institution)' },
                   { id: 'leads', icon: <MessageSquare className="w-4 h-4" />, label: `Counselling Leads (${leads.length})` },
                   { id: 'tickets', icon: <MessageSquare className="w-4 h-4" />, label: 'Tickets Inbox' },
@@ -1429,7 +1430,7 @@ export const SuperAdminDashboard: React.FC = () => {
         </>
         )}
         {!initialLoading &&
-          (['institution-enquiries', 'approvals', 'registered-parents', 'duplicates', 'tickets', 'team', 'plans', 'content', 'landing-pages', 'site-control', 'master-data', 'rankings', 'logs'] as string[]).includes(tab) && (
+          (['institution-enquiries', 'approvals', 'registered-parents', 'reviews-activity', 'duplicates', 'tickets', 'team', 'plans', 'content', 'landing-pages', 'site-control', 'master-data', 'rankings', 'logs'] as string[]).includes(tab) && (
             <SuperAdminEnterpriseTabs
               tab={tab as EnterpriseTabId}
               onNotify={(m) => setMsg(m)}

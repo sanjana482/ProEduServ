@@ -40,7 +40,33 @@ def _mask_email(e: str) -> str:
 
 
 def _get_account(user):
-    return PortalAccount.objects.filter(Q(user=user) | Q(email__iexact=user.email)).first()
+    acc = PortalAccount.objects.filter(Q(user=user) | Q(email__iexact=user.email)).first()
+    if not acc and user and user.is_authenticated and user.email:
+        acc = PortalAccount.objects.create(
+            user=user,
+            email=user.email,
+            full_name=(user.get_full_name() or user.username or user.email.split("@")[0]),
+            role="parent",
+            status="active",
+        )
+    return acc
+
+
+def _notify_school_owners(institution_id, institution_name, title, body="", notif_type="info", link="/school"):
+    q = Q()
+    if institution_id:
+        q |= Q(linked_school_id=institution_id)
+    if institution_name:
+        q |= Q(institution_name__iexact=institution_name.strip())
+    if not q:
+        return
+    owners = PortalAccount.objects.filter(role="school").filter(q)
+    seen = set()
+    for owner in owners:
+        em = (owner.email or "").strip().lower()
+        if em and em not in seen:
+            seen.add(em)
+            notify_user(em, title, body, notif_type, link)
 
 
 @api_view(["GET"])
@@ -167,9 +193,12 @@ def portal_parent_dashboard(request):
                     "id": r.id,
                     "schoolName": r.institution_name,
                     "rating": r.rating,
+                    "title": r.title,
                     "text": r.text,
+                    "status": r.status or ("approved" if r.is_approved else "pending"),
                     "isApproved": r.is_approved,
-                    "schoolReply": r.school_reply,
+                    "schoolReply": r.school_reply if r.school_reply_status == "approved" else "",
+                    "schoolReplyStatus": r.school_reply_status,
                     "createdAt": r.created_at.strftime("%d %b %Y"),
                 }
                 for r in reviews
@@ -183,23 +212,47 @@ def portal_parent_dashboard(request):
 def portal_parent_shortlist_toggle(request):
     acc = _get_account(request.user)
     sid = int(request.data.get("schoolId") or 0)
+    slug = (request.data.get("slug") or "").strip()
+    col = College.objects.filter(id=sid).first() if sid else (College.objects.filter(slug=slug).first() if slug else None)
+    bs = (
+        BoardingSchool.objects.filter(id=sid).first()
+        if (sid and not col)
+        else (BoardingSchool.objects.filter(slug=slug).first() if (slug and not col) else None)
+    )
+    obj = col or bs
+    if not sid and obj:
+        sid = obj.id
     if not acc or not sid:
         return Response({"error": "Invalid schoolId."}, status=400)
     existing = ParentShortlist.objects.filter(parent=acc, institution_id=sid).first()
     if existing:
         existing.delete()
         return Response({"ok": True, "shortlisted": False, "message": "Removed from Shortlisted Schools."})
-    col = College.objects.filter(id=sid).first()
-    bs = BoardingSchool.objects.filter(id=sid).first() if not col else None
-    obj = col or bs
+    inst_name = obj.name if obj else (request.data.get("schoolName") or f"Institution #{sid}")
     ParentShortlist.objects.create(
         parent=acc,
         institution_id=sid,
-        institution_name=obj.name if obj else f"Institution #{sid}",
+        institution_name=inst_name,
         city=obj.city if obj else "",
         state=obj.state if obj else "",
         board_or_stream=(col.institution_type if col else ", ".join(bs.boards or [])) if obj else "",
-        slug=obj.slug if obj else "",
+        slug=obj.slug if obj else slug,
+    )
+    actor = acc.full_name or acc.email
+    notify_user(
+        "",
+        "Parent Shortlisted Institution",
+        f"{actor} ({acc.email}) shortlisted {inst_name}.",
+        "shortlist",
+        "/super-admin?tab=reviews-activity",
+    )
+    _notify_school_owners(
+        sid,
+        inst_name,
+        "New Parent Shortlist",
+        f"{actor} shortlisted {inst_name}.",
+        "shortlist",
+        "/school?tab=dashboard",
     )
     return Response({"ok": True, "shortlisted": True, "message": "Added to Shortlisted Schools."})
 
@@ -256,6 +309,46 @@ def portal_school_dashboard(request):
 
     plans = Plan.objects.filter(is_active=True)
     invoices = PaymentInvoice.objects.filter(recipient_email__iexact=acc.email).order_by("-issued_at")[:50]
+
+    inst_q = Q()
+    if acc.linked_school_id:
+        inst_q |= Q(institution_id=acc.linked_school_id)
+    if linked_obj and linked_obj.name:
+        inst_q |= Q(institution_name__iexact=linked_obj.name)
+    elif acc.institution_name:
+        inst_q |= Q(institution_name__iexact=acc.institution_name)
+
+    school_reviews_qs = ParentReview.objects.filter(inst_q).select_related("parent").order_by("-created_at") if inst_q else ParentReview.objects.none()
+    school_shortlists_qs = ParentShortlist.objects.filter(inst_q).select_related("parent").order_by("-created_at") if inst_q else ParentShortlist.objects.none()
+
+    school_reviews = [
+        {
+            "id": r.id,
+            "name": r.parent.full_name or r.parent.email,
+            "parentEmail": r.parent.email,
+            "role": "Parent",
+            "rating": r.rating,
+            "title": r.title,
+            "text": r.text,
+            "status": r.status or ("approved" if r.is_approved else "pending"),
+            "isApproved": r.is_approved,
+            "schoolReply": r.school_reply,
+            "schoolReplyStatus": r.school_reply_status,
+            "createdAt": r.created_at.strftime("%d %b %Y"),
+        }
+        for r in school_reviews_qs[:100]
+    ]
+    shortlisted_by = [
+        {
+            "id": s.id,
+            "parentName": s.parent.full_name or s.parent.email,
+            "parentEmail": s.parent.email,
+            "city": s.parent.city or s.city,
+            "createdAt": s.created_at.strftime("%d %b %Y"),
+        }
+        for s in school_shortlists_qs[:100]
+    ]
+
     return Response(
         {
             "account": {
@@ -284,7 +377,8 @@ def portal_school_dashboard(request):
                 "state": linked_obj.state if linked_obj else acc.state,
                 "board": (linked_col.institution_type if linked_col else ", ".join(linked_bs.boards or [])) if linked_obj else "CBSE",
                 "rating": linked_obj.rating if linked_obj else 4.5,
-                "reviews": [],
+                "reviews": school_reviews,
+                "shortlistedBy": shortlisted_by,
             },
             "credits": {
                 "hasActivePlan": bool(sub),
@@ -301,8 +395,8 @@ def portal_school_dashboard(request):
                 "pendingLeads": sum(1 for x in lead_rows if not x["isUnlocked"] and x["status"] != "rejected"),
                 "rejectedLeads": sum(1 for x in lead_rows if x["status"] == "rejected"),
                 "reviewRequestedLeads": 0,
-                "shortlists": ParentShortlist.objects.filter(institution_id=acc.linked_school_id or 0).count(),
-                "reviews": 0,
+                "shortlists": len(shortlisted_by),
+                "reviews": len(school_reviews),
             },
             "recentLeads": lead_rows,
             "memberships": [],
@@ -600,5 +694,141 @@ def public_featured_showcase(request):
             "section": sec,
             "featured": [x for x in (_ser(i) for i in feat_qs) if x],
             "recommended": [x for x in (_ser(i) for i in rec_qs) if x],
+        }
+    )
+
+
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
+def public_institution_reviews(request):
+    if request.method == "GET":
+        slug = (request.GET.get("slug") or "").strip()
+        sid = request.GET.get("institution_id") or request.GET.get("schoolId")
+        qs = ParentReview.objects.filter(is_approved=True, status="approved").select_related("parent")
+        if slug:
+            qs = qs.filter(institution_slug=slug)
+        elif sid:
+            qs = qs.filter(institution_id=int(sid))
+        else:
+            return Response({"results": [], "count": 0, "averageRating": None})
+        items = list(qs[:100])
+        avg = round(sum(r.rating for r in items) / len(items), 1) if items else None
+        return Response(
+            {
+                "count": len(items),
+                "averageRating": avg,
+                "results": [
+                    {
+                        "id": r.id,
+                        "author": r.parent.full_name or "Verified Parent",
+                        "rating": r.rating,
+                        "title": r.title,
+                        "comment": r.text,
+                        "schoolReply": r.school_reply if r.school_reply_status == "approved" else "",
+                        "schoolReplyBy": r.school_reply_by if r.school_reply_status == "approved" else "",
+                        "date": r.created_at.strftime("%d %b %Y"),
+                        "isoDate": r.created_at.strftime("%Y-%m-%d"),
+                    }
+                    for r in items
+                ],
+            }
+        )
+
+    if not request.user or not request.user.is_authenticated:
+        return Response({"error": "Please login to submit a review."}, status=401)
+    acc = _get_account(request.user)
+    d = request.data or {}
+    text = str(d.get("text") or d.get("comment") or "").strip()
+    if not text:
+        return Response({"error": "Review text is required."}, status=400)
+    try:
+        rating = max(1, min(5, int(d.get("rating") or 5)))
+    except (TypeError, ValueError):
+        rating = 5
+    slug = str(d.get("slug") or "").strip()
+    sid = int(d.get("schoolId") or d.get("institution_id") or 0) or None
+    col = College.objects.filter(id=sid).first() if sid else (College.objects.filter(slug=slug).first() if slug else None)
+    bs = (
+        BoardingSchool.objects.filter(id=sid).first()
+        if (sid and not col)
+        else (BoardingSchool.objects.filter(slug=slug).first() if (slug and not col) else None)
+    )
+    obj = col or bs
+    inst_id = obj.id if obj else sid
+    inst_name = obj.name if obj else str(d.get("institutionName") or slug or "Institution").strip()
+    inst_kind = "boarding_school" if bs and not col else ("college" if col else str(d.get("institutionKind") or "college"))
+    inst_slug = obj.slug if obj else slug
+
+    rev = ParentReview.objects.create(
+        parent=acc,
+        institution_id=inst_id,
+        institution_kind=inst_kind,
+        institution_slug=inst_slug,
+        institution_name=inst_name,
+        rating=rating,
+        title=str(d.get("title") or "").strip()[:180],
+        text=text,
+        status="pending",
+        is_approved=False,
+    )
+    actor = acc.full_name or acc.email
+    notify_user(
+        "",
+        "New Review Pending Approval",
+        f"{actor} submitted a {rating}★ review for {inst_name}.",
+        "review",
+        "/super-admin?tab=reviews-activity",
+    )
+    _notify_school_owners(
+        inst_id,
+        inst_name,
+        "New Parent Review Received",
+        f"{actor} submitted a {rating}★ review for {inst_name} (awaiting Super Admin approval).",
+        "review",
+        "/school?tab=reviews",
+    )
+    return Response(
+        {
+            "ok": True,
+            "id": rev.id,
+            "status": "pending",
+            "message": "Thank you! Your review has been sent to Super Admin for approval and will appear on the website once approved.",
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_review_reply(request, review_id):
+    acc = _get_account(request.user)
+    rev = ParentReview.objects.filter(id=review_id).select_related("parent").first()
+    if not rev:
+        return Response({"error": "Review not found."}, status=404)
+    if acc and acc.role == "school":
+        owns = (acc.linked_school_id and rev.institution_id == acc.linked_school_id) or (
+            acc.institution_name and rev.institution_name.strip().lower() == acc.institution_name.strip().lower()
+        )
+        if not owns:
+            return Response({"error": "Not authorized for this institution's review."}, status=403)
+    reply_text = str(request.data.get("reply") or "").strip()
+    if not reply_text:
+        return Response({"error": "Reply text is required."}, status=400)
+    rev.school_reply = reply_text
+    rev.school_reply_status = "pending"
+    rev.school_reply_by = (acc.institution_name or acc.full_name or "Official School") if acc else "Official School"
+    rev.school_reply_at = timezone.now()
+    rev.save(update_fields=["school_reply", "school_reply_status", "school_reply_by", "school_reply_at"])
+    notify_user(
+        "",
+        "School Review Reply Pending Approval",
+        f"{rev.institution_name} replied to {rev.parent.full_name or rev.parent.email}'s review. Approve to publish on website.",
+        "review_reply",
+        "/super-admin?tab=reviews-activity",
+    )
+    return Response(
+        {
+            "ok": True,
+            "replyStatus": "pending",
+            "message": "Official reply submitted to Super Admin for approval. It will appear on the website once approved.",
         }
     )

@@ -153,7 +153,24 @@ export function AqCollegeProfileClient({
   const [userReviews, setUserReviews] = useState<any[]>([]);
   const [reviewForm, setReviewForm] = useState({ author: "", rating: 5, comment: "" });
   const [reviewStatus, setReviewStatus] = useState("");
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
+
+  const getAuthToken = () => {
+    if (typeof window === "undefined") return "";
+    return (
+      localStorage.getItem("vv_portal_token") ||
+      localStorage.getItem("proeduserv_token") ||
+      localStorage.getItem("portal_token") ||
+      ""
+    );
+  };
+
+  const redirectToLogin = () => {
+    if (typeof window === "undefined") return;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = `/login?next=${next}`;
+  };
 
   useEffect(() => {
     if (initialData) return;
@@ -214,13 +231,42 @@ export function AqCollegeProfileClient({
   }, [data, slug]);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("aq_shortlisted_slugs") || "[]");
-      if (Array.isArray(saved) && saved.includes(slug)) setShortlisted(true);
-      const savedReviews = JSON.parse(localStorage.getItem(`aq_reviews_${slug}`) || "[]");
-      if (Array.isArray(savedReviews)) setUserReviews(savedReviews);
-    } catch {}
-  }, [slug]);
+    const token = getAuthToken();
+    setIsLoggedIn(Boolean(token));
+    aqApi
+      .get(`/portal/reviews/?slug=${encodeURIComponent(slug)}`)
+      .then((res) => {
+        if (Array.isArray(res.data?.results)) {
+          setUserReviews(res.data.results);
+        }
+      })
+      .catch(() => {});
+
+    if (token) {
+      try {
+        const rawUser =
+          localStorage.getItem("vv_portal_user") ||
+          localStorage.getItem("proeduserv_portal_user") ||
+          localStorage.getItem("portal_user");
+        if (rawUser) {
+          const parsed = JSON.parse(rawUser);
+          if (parsed?.name || parsed?.full_name) {
+            setReviewForm((prev) => ({ ...prev, author: prev.author || parsed.name || parsed.full_name }));
+          }
+        }
+      } catch {}
+      aqApi
+        .get("/portal/parent/dashboard", { headers: { Authorization: `Bearer ${token}` } })
+        .then((res) => {
+          const list = res.data?.shortlisted || [];
+          const found = list.some(
+            (s: any) => s.slug === slug || (data?.id && Number(s.schoolId) === Number(data.id))
+          );
+          setShortlisted(found);
+        })
+        .catch(() => {});
+    }
+  }, [slug, data?.id]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -386,18 +432,24 @@ export function AqCollegeProfileClient({
     [data?.facilities]
   );
 
-  const toggleShortlist = () => {
-    setShortlisted((prev) => {
-      const next = !prev;
-      try {
-        const saved = JSON.parse(localStorage.getItem("aq_shortlisted_slugs") || "[]");
-        const set = new Set<string>(Array.isArray(saved) ? saved : []);
-        if (next) set.add(slug);
-        else set.delete(slug);
-        localStorage.setItem("aq_shortlisted_slugs", JSON.stringify(Array.from(set)));
-      } catch {}
-      return next;
-    });
+  const toggleShortlist = async () => {
+    const token = getAuthToken();
+    if (!token) {
+      redirectToLogin();
+      return;
+    }
+    try {
+      const res = await aqApi.post(
+        "/portal/parent/shortlist/toggle",
+        { schoolId: data?.id || 0, slug, schoolName: data?.name || "" },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setShortlisted(Boolean(res.data?.shortlisted));
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        redirectToLogin();
+      }
+    }
   };
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
@@ -444,26 +496,41 @@ export function AqCollegeProfileClient({
     setClaimForm({ name: "", designation: "", email: "", phone: "" });
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewForm.author.trim() || !reviewForm.comment.trim()) {
-      setReviewStatus("Please enter your name and review.");
+    const token = getAuthToken();
+    if (!token) {
+      redirectToLogin();
       return;
     }
-    const newRev = {
-      id: `rev-${Date.now()}`,
-      author: reviewForm.author.trim(),
-      rating: reviewForm.rating,
-      comment: reviewForm.comment.trim(),
-      date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-    };
-    const next = [newRev, ...userReviews];
-    setUserReviews(next);
+    if (!reviewForm.comment.trim()) {
+      setReviewStatus("Please enter your review.");
+      return;
+    }
     try {
-      localStorage.setItem(`aq_reviews_${slug}`, JSON.stringify(next));
-    } catch {}
-    setReviewForm({ author: "", rating: 5, comment: "" });
-    setReviewStatus("Thank you! Your review has been published.");
+      const res = await aqApi.post(
+        "/portal/reviews/",
+        {
+          schoolId: data?.id || null,
+          slug,
+          institutionName: data?.name || slug,
+          rating: reviewForm.rating,
+          text: reviewForm.comment.trim(),
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setReviewForm((prev) => ({ ...prev, comment: "", rating: 5 }));
+      setReviewStatus(
+        res.data?.message ||
+          "Thank you! Your review has been sent to Super Admin for approval and will appear on the website once approved."
+      );
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      setReviewStatus(err?.response?.data?.error || "Could not submit review right now.");
+    }
   };
 
   if (loading) {
@@ -2233,6 +2300,12 @@ export function AqCollegeProfileClient({
                     </span>
                   </div>
                   <p className="text-sm text-on-surface-variant leading-relaxed">{rev.comment}</p>
+                  {rev.schoolReply && (
+                    <div className="mt-2 rounded-xl border border-primary/15 bg-white p-3 text-xs text-primary">
+                      <span className="font-bold">Official Reply ({rev.schoolReplyBy || displayName}): </span>
+                      <span className="text-on-surface-variant">{rev.schoolReply}</span>
+                    </div>
+                  )}
                   {rev.date && <div className="text-xs text-outline">{rev.date}</div>}
                 </div>
               ))}
@@ -2247,7 +2320,18 @@ export function AqCollegeProfileClient({
           )}
 
           <form onSubmit={handleReviewSubmit} className="rounded-2xl bg-surface-container-low/50 border border-primary-container/15 p-5 space-y-4">
-            <div className="text-xs font-bold text-primary uppercase tracking-wider">Write a Review</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-primary uppercase tracking-wider">Write a Review</div>
+              {!isLoggedIn && (
+                <button
+                  type="button"
+                  onClick={redirectToLogin}
+                  className="text-xs font-bold text-[#fc6a1f] underline cursor-pointer"
+                >
+                  Login required to submit review &rarr;
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <input
                 value={reviewForm.author}

@@ -30,6 +30,8 @@ from .models import (
     LandingVersionSnapshot,
     MasterDataItem,
     Notification,
+    ParentReview,
+    ParentShortlist,
     PaymentInvoice,
     PendingChangeRequest,
     PermissionRequest,
@@ -1235,15 +1237,19 @@ def superadmin_email_settings(request):
         )
         return Response({"ok": True})
 
-    cfg.host = d.get("host", cfg.host)
-    cfg.port = int(d.get("port", cfg.port))
-    cfg.username = d.get("username", cfg.username)
-    if d.get("password") and d["password"] != "••••••••":
-        cfg.password_encrypted = encode_secret(d["password"])
+    cfg.host = str(d.get("host", cfg.host) or "").strip()
+    try:
+        cfg.port = int(d.get("port") or cfg.port or 587)
+    except (TypeError, ValueError):
+        cfg.port = 587
+    cfg.username = str(d.get("username", cfg.username) or "").strip()
+    raw_password = d.get("password")
+    if raw_password and raw_password != "••••••••":
+        cfg.password_encrypted = encode_secret(str(raw_password).strip())
     cfg.use_tls = bool(d.get("use_tls", cfg.use_tls))
     cfg.use_ssl = bool(d.get("use_ssl", cfg.use_ssl))
-    cfg.from_name = d.get("from_name", cfg.from_name)
-    cfg.from_email = d.get("from_email", cfg.from_email)
+    cfg.from_name = str(d.get("from_name", cfg.from_name) or "ProEduServ").strip()
+    cfg.from_email = str(d.get("from_email", cfg.from_email) or "").strip()
     cfg.save()
     log_audit(request, "settings", "email_config", cfg.id, cfg.host)
     return Response({"ok": True})
@@ -1256,7 +1262,9 @@ def superadmin_send_test_email(request):
     if not to_email:
         return Response({"error": "Recipient email required."}, status=400)
     ok, info = send_portal_email(to_email, "ProEduServ SMTP Test Email", "<p>This is a live SMTP test email from ProEduServ Super Admin.</p>", "test")
-    return Response({"ok": ok, "info": info})
+    if not ok:
+        return Response({"ok": False, "error": info, "info": info}, status=400)
+    return Response({"ok": True, "info": info})
 
 
 @api_view(["GET", "POST"])
@@ -1759,3 +1767,142 @@ def superadmin_portal_user_reset_password(request, acc_id):
     acc.user.save()
     log_audit(request, "users", "reset_password", acc.id, acc.email)
     return Response({"ok": True, "email": acc.email, "password": new_pw})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_reviews_activity(request):
+    denied = _require_admin_perm(request, "overview", "view")
+    if denied:
+        return denied
+    reviews_qs = ParentReview.objects.select_related("parent").order_by("-created_at")[:250]
+    shortlists_qs = ParentShortlist.objects.select_related("parent").order_by("-created_at")[:250]
+    reviews = [
+        {
+            "id": r.id,
+            "parentName": r.parent.full_name or r.parent.email,
+            "parentEmail": r.parent.email,
+            "institutionId": r.institution_id,
+            "institutionName": r.institution_name,
+            "institutionKind": r.institution_kind,
+            "institutionSlug": r.institution_slug,
+            "rating": r.rating,
+            "title": r.title,
+            "text": r.text,
+            "status": r.status or ("approved" if r.is_approved else "pending"),
+            "isApproved": r.is_approved,
+            "schoolReply": r.school_reply,
+            "schoolReplyStatus": r.school_reply_status,
+            "schoolReplyBy": r.school_reply_by,
+            "createdAt": r.created_at.strftime("%d %b %Y, %I:%M %p"),
+        }
+        for r in reviews_qs
+    ]
+    shortlists = [
+        {
+            "id": s.id,
+            "parentName": s.parent.full_name or s.parent.email,
+            "parentEmail": s.parent.email,
+            "institutionId": s.institution_id,
+            "institutionName": s.institution_name,
+            "city": s.city,
+            "state": s.state,
+            "boardOrStream": s.board_or_stream,
+            "slug": s.slug,
+            "createdAt": s.created_at.strftime("%d %b %Y, %I:%M %p"),
+        }
+        for s in shortlists_qs
+    ]
+    return Response(
+        {
+            "counts": {
+                "pendingReviews": sum(1 for x in reviews if x["status"] == "pending"),
+                "approvedReviews": sum(1 for x in reviews if x["status"] == "approved"),
+                "pendingReplies": sum(1 for x in reviews if x["schoolReplyStatus"] == "pending"),
+                "totalShortlists": len(shortlists),
+            },
+            "reviews": reviews,
+            "shortlists": shortlists,
+        }
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_review_decide(request, review_id):
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    rev = ParentReview.objects.select_related("parent").filter(id=review_id).first()
+    if not rev:
+        return Response({"error": "Review not found."}, status=404)
+    target = (request.data.get("target") or "review").strip().lower()
+    decision = (request.data.get("decision") or "").strip().lower()
+    if decision not in ("approve", "reject"):
+        return Response({"error": "Decision must be approve or reject."}, status=400)
+
+    def _notify_owners(title, body):
+        q = Q()
+        if rev.institution_id:
+            q |= Q(linked_school_id=rev.institution_id)
+        if rev.institution_name:
+            q |= Q(institution_name__iexact=rev.institution_name.strip())
+        if not q:
+            return
+        for owner in PortalAccount.objects.filter(role="school").filter(q):
+            if owner.email:
+                notify_user(owner.email, title, body, "review", "/school?tab=reviews")
+
+    if target == "reply":
+        if not rev.school_reply:
+            return Response({"error": "No school reply to moderate."}, status=400)
+        rev.school_reply_status = "approved" if decision == "approve" else "rejected"
+        rev.save(update_fields=["school_reply_status"])
+        log_audit(request, "reviews", f"reply_{decision}", rev.id, rev.institution_name)
+        if decision == "approve":
+            _notify_owners(
+                "Official Reply Approved",
+                f"Your official reply on {rev.institution_name} is now live on the website.",
+            )
+            if rev.parent.email:
+                notify_user(
+                    rev.parent.email,
+                    f"{rev.institution_name} Replied to Your Review",
+                    rev.school_reply[:160],
+                    "review_reply",
+                    "/parent?tab=reviews",
+                )
+        else:
+            _notify_owners(
+                "Official Reply Not Approved",
+                f"Your reply on {rev.institution_name} was rejected by Super Admin.",
+            )
+        return Response({"ok": True, "schoolReplyStatus": rev.school_reply_status})
+
+    rev.status = "approved" if decision == "approve" else "rejected"
+    rev.is_approved = decision == "approve"
+    rev.save(update_fields=["status", "is_approved"])
+    log_audit(request, "reviews", f"review_{decision}", rev.id, rev.institution_name)
+    if decision == "approve":
+        if rev.parent.email:
+            notify_user(
+                rev.parent.email,
+                "Your Review Is Live!",
+                f"Your {rev.rating}★ review for {rev.institution_name} was approved by Super Admin.",
+                "review",
+                "/parent?tab=reviews",
+            )
+        _notify_owners(
+            "Parent Review Approved & Published",
+            f"A {rev.rating}★ parent review for {rev.institution_name} is now live. You can reply from your dashboard.",
+        )
+    else:
+        if rev.parent.email:
+            notify_user(
+                rev.parent.email,
+                "Review Update",
+                f"Your review for {rev.institution_name} was not approved.",
+                "review",
+                "/parent?tab=reviews",
+            )
+    return Response({"ok": True, "status": rev.status, "isApproved": rev.is_approved})

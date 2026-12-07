@@ -65,7 +65,9 @@ urlpatterns = [
     path("portal/coupons/check", pv.portal_coupons_check),
     path("portal/parent/dashboard", pv.portal_parent_dashboard),
     path("portal/parent/shortlist/toggle", pv.portal_parent_shortlist_toggle),
+    path("portal/reviews/", pv.public_institution_reviews),
     path("portal/school/dashboard", pv.portal_school_dashboard),
+    path("portal/school/reviews/<int:review_id>/reply", pv.portal_school_review_reply),
     path("portal/school/leads/<int:lead_id>/unlock", pv.portal_school_unlock_lead),
     path("portal/school/leads/<int:lead_id>/update", pv.portal_school_update_lead),
     path("portal/school/profile", pv.portal_school_save_profile),
@@ -81,4 +83,6 @@ urlpatterns = [
     path("superadmin/enquiries/<int:enq_id>/status/", views.superadmin_enquiry_status),
     path("superadmin/portal-users/", views.superadmin_portal_users),
     path("superadmin/portal-users/<int:acc_id>/reset-password/", views.superadmin_portal_user_reset_password),
+    path("superadmin/reviews-activity/", views.superadmin_reviews_activity),
+    path("superadmin/reviews/<int:review_id>/decide/", views.superadmin_review_decide),
 ]
