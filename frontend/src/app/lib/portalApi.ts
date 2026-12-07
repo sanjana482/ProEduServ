@@ -140,49 +140,62 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  try {
-    const res = await fetch(`${API_URL}${path}`, {
-      ...options,
-      headers,
-      cache: "no-store",
-    });
-    if (res.status === 404) {
+  const isProdSite =
+    typeof window !== "undefined" &&
+    !["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const pointsToLocalhost =
+    API_URL.includes("127.0.0.1") || API_URL.includes("localhost");
+
+  const maxAttempts = isProdSite && !pointsToLocalhost ? 3 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        ...options,
+        headers,
+        cache: "no-store",
+      });
+      if (res.status === 404) {
+        return (await handleMockPortalRequest(path, options)) as T;
+      }
+      if ([502, 503, 504].includes(res.status) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+      const text = await res.text();
+      let data: any = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { error: text || "Server error" };
+      }
+      if (!res.ok) {
+        const err: any = new Error(data.error || data.detail || `Request failed (${res.status})`);
+        err.status = res.status;
+        err.code = data.code;
+        err.data = data;
+        throw err;
+      }
+      return data as T;
+    } catch (err: any) {
+      if (err?.status && err.status !== 404) {
+        throw err;
+      }
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+      if (isProdSite) {
+        throw new Error(
+          pointsToLocalhost
+            ? "Backend API URL (NEXT_PUBLIC_API_URL) is not configured in Vercel Environment Variables."
+            : "Unable to reach the ProEduServ server. Please wait 20 seconds (server waking up) and try again."
+        );
+      }
       return (await handleMockPortalRequest(path, options)) as T;
     }
-    const text = await res.text();
-    let data: any = {};
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = { error: text || "Server error" };
-    }
-    if (!res.ok) {
-      const err: any = new Error(data.error || data.detail || `Request failed (${res.status})`);
-      err.status = res.status;
-      err.code = data.code;
-      err.data = data;
-      throw err;
-    }
-    return data as T;
-  } catch (err: any) {
-    // Network / CORS / backend-not-wired fallback to clean mock data (local dev only)
-    if (err?.status && err.status !== 404) {
-      throw err;
-    }
-    const isProdSite =
-      typeof window !== "undefined" &&
-      !["localhost", "127.0.0.1"].includes(window.location.hostname);
-    const pointsToLocalhost =
-      API_URL.includes("127.0.0.1") || API_URL.includes("localhost");
-    if (isProdSite) {
-      throw new Error(
-        pointsToLocalhost
-          ? "Backend API URL (NEXT_PUBLIC_API_URL) is not configured in Vercel Environment Variables."
-          : "Unable to reach the ProEduServ server. Please wait 20 seconds (server waking up) and try again."
-      );
-    }
-    return (await handleMockPortalRequest(path, options)) as T;
   }
+  throw new Error("Unable to reach the ProEduServ server.");
 }
 
 export async function fetchCaptcha(): Promise<CaptchaChallenge> {
