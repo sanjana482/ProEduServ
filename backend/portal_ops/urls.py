@@ -85,4 +85,5 @@ urlpatterns = [
     path("superadmin/portal-users/<int:acc_id>/reset-password/", views.superadmin_portal_user_reset_password),
     path("superadmin/reviews-activity/", views.superadmin_reviews_activity),
     path("superadmin/reviews/<int:review_id>/decide/", views.superadmin_review_decide),
+    path("superadmin/institutions-picker/", views.superadmin_institutions_picker),
 ]

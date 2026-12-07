@@ -11,6 +11,8 @@ import { API_URL, fetchCollegesFromApi } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
 import JsonLd from "./JsonLd";
 import { savePreference, readPreference, type CategoryLabel } from "../lib/preferences";
+import { useHomepageCms } from "../lib/useHomepageCms";
+import { styleToCss } from "../lib/homepageCms";
 
 const CAT_ROUTE_MAP: Record<"boarding" | "management" | "engineering", string> = {
   boarding: "boarding-schools",
@@ -38,6 +40,8 @@ export function StateCategoryListingClient({
   initialInstitutions,
 }: StateCategoryListingProps) {
   const router = useRouter();
+  const { cms } = useHomepageCms();
+  const listingCta = cms.listingCta;
   const stateSlug = rawStateSlug || "maharashtra";
   const isAllIndia = stateSlug === "india" || stateSlug === "all-india";
   const stateMeta = useMemo(() => getStateMetadata(isAllIndia ? "maharashtra" : stateSlug), [isAllIndia, stateSlug]);
@@ -1795,16 +1799,20 @@ export function StateCategoryListingClient({
         </section>
 
         {/* 6. FREE COUNSELLING BANNER */}
-        <section className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        {listingCta?.style?.visible !== false && (
+        <section
+          className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={styleToCss(listingCta?.style)}
+        >
           <div className="lg:col-span-7 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#ff9a55] block">
-              FREE ADMISSIONS COUNSELLING
+            <span className="text-xs font-bold uppercase tracking-widest text-[#ff9a55] block" style={listingCta?.style?.badgeColor ? { color: listingCta.style.badgeColor } : undefined}>
+              {listingCta?.badge || "FREE ADMISSIONS COUNSELLING"}
             </span>
             <h2 className="font-serif text-2xl sm:text-4xl font-bold leading-tight">
-              Need help choosing the right {CAT_TITLE_MAP[activeCategory].toLowerCase()} in {locationTitle}?
+              {listingCta?.heading || `Need help choosing the right ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`}
             </h2>
-            <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl">
-              Ask our admissions team about fees, cutoffs, scholarships, hostel facilities, and application deadlines — 100% free, unbiased guidance.
+            <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl" style={listingCta?.style?.subtextColor ? { color: listingCta.style.subtextColor } : undefined}>
+              {listingCta?.description || "Ask our admissions team about fees, cutoffs, scholarships, hostel facilities, and application deadlines — 100% free, unbiased guidance."}
             </p>
           </div>
           <form
@@ -1836,14 +1844,14 @@ export function StateCategoryListingClient({
             <input
               value={counsellingForm.name}
               onChange={(e) => setCounsellingForm({ ...counsellingForm, name: e.target.value })}
-              placeholder="Student / Parent Full Name *"
+              placeholder={listingCta?.namePlaceholder || "Student / Parent Full Name *"}
               className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
                 value={counsellingForm.phone}
                 onChange={(e) => setCounsellingForm({ ...counsellingForm, phone: e.target.value })}
-                placeholder="Mobile Number *"
+                placeholder={listingCta?.phonePlaceholder || "Mobile Number *"}
                 inputMode="tel"
                 className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
               />
@@ -1851,20 +1859,22 @@ export function StateCategoryListingClient({
                 type="email"
                 value={counsellingForm.email}
                 onChange={(e) => setCounsellingForm({ ...counsellingForm, email: e.target.value })}
-                placeholder="Email (optional)"
+                placeholder={listingCta?.emailPlaceholder || "Email (optional)"}
                 className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
               />
             </div>
             <button
               type="submit"
               disabled={counsellingSaving}
+              style={listingCta?.style?.buttonColor ? { backgroundColor: listingCta.style.buttonColor, color: listingCta.style.buttonTextColor || "#ffffff" } : undefined}
               className="w-full h-11 rounded-xl bg-[#fc6a1f] hover:bg-[#e55a12] text-white text-sm font-bold shadow-sm transition cursor-pointer"
             >
-              {counsellingSaving ? "Submitting..." : "Ask a Counsellor →"}
+              {counsellingSaving ? "Submitting..." : (listingCta?.buttonText || "Ask a Counsellor →")}
             </button>
             {counsellingStatus && <p className="text-xs font-semibold text-primary">{counsellingStatus}</p>}
           </form>
         </section>
+        )}
       </div>
     </div>
   );

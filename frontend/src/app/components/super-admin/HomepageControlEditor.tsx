@@ -1,0 +1,1134 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { aqApi as api } from "../../lib/aqApi";
+import { API_URL } from "../../lib/api";
+import {
+  DEFAULT_HOMEPAGE_CMS,
+  DEFAULT_STYLE,
+  deepMergeCms,
+  type HomepageCmsData,
+  type PickedInstitutionCard,
+  type SectionStyle,
+} from "../../lib/homepageCms";
+import { invalidateHomepageCmsCache } from "../../lib/useHomepageCms";
+
+const MATERIAL_ICONS = [
+  "school",
+  "memory",
+  "business_center",
+  "verified",
+  "workspace_premium",
+  "bolt",
+  "home",
+  "compare_arrows",
+  "person",
+  "login",
+  "add_business",
+  "domain_verification",
+  "tune",
+  "bookmark_added",
+  "support_agent",
+  "trending_up",
+  "groups",
+  "science",
+  "rocket_launch",
+  "payments",
+  "sports_cricket",
+  "location_city",
+  "apartment",
+  "landscape",
+  "account_balance",
+  "castle",
+  "menu_book",
+  "hub",
+  "verified_user",
+  "security",
+];
+
+const FONT_OPTIONS = [
+  "",
+  "'Plus Jakarta Sans', sans-serif",
+  "'EB Garamond', serif",
+  "Georgia, serif",
+  "Inter, sans-serif",
+  "system-ui, sans-serif",
+];
+
+function reorderList<T>(list: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length || from === to) return list;
+  const copy = [...list];
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
+}
+
+const StyleBlock: React.FC<{
+  style?: SectionStyle;
+  onChange: (next: SectionStyle) => void;
+}> = ({ style = {}, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const s = { ...DEFAULT_STYLE, ...style };
+  return (
+    <div className="rounded-xl border border-purple-200/70 bg-purple-50/40 p-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 text-xs font-bold text-primary cursor-pointer"
+      >
+        <Palette className="w-3.5 h-3.5 text-[#fc6a1f]" />
+        <span>Section Style (Colors, Fonts, Size &amp; Weight)</span>
+        {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+      </button>
+      {open && (
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 text-[11px]">
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Heading Color</span>
+            <input type="color" value={s.headingColor || "#35115c"} onChange={(e) => onChange({ ...s, headingColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Subtext Color</span>
+            <input type="color" value={s.subtextColor || "#4b5563"} onChange={(e) => onChange({ ...s, subtextColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Background</span>
+            <input type="color" value={s.bgColor || "#ffffff"} onChange={(e) => onChange({ ...s, bgColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Button Color</span>
+            <input type="color" value={s.buttonColor || "#35115c"} onChange={(e) => onChange({ ...s, buttonColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Button Text</span>
+            <input type="color" value={s.buttonTextColor || "#ffffff"} onChange={(e) => onChange({ ...s, buttonTextColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Badge Color</span>
+            <input type="color" value={s.badgeColor || "#fc6a1f"} onChange={(e) => onChange({ ...s, badgeColor: e.target.value })} className="h-8 w-full rounded border cursor-pointer" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Heading Font</span>
+            <select value={s.headingFont || ""} onChange={(e) => onChange({ ...s, headingFont: e.target.value })} className="h-8 w-full rounded border bg-white px-2">
+              {FONT_OPTIONS.map((f) => (
+                <option key={f || "default"} value={f}>{f ? f.split(",")[0].replace(/'/g, "") : "Default Theme"}</option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Body Font</span>
+            <select value={s.bodyFont || ""} onChange={(e) => onChange({ ...s, bodyFont: e.target.value })} className="h-8 w-full rounded border bg-white px-2">
+              {FONT_OPTIONS.map((f) => (
+                <option key={f || "default"} value={f}>{f ? f.split(",")[0].replace(/'/g, "") : "Default Theme"}</option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Font Size</span>
+            <input value={s.fontSize || ""} onChange={(e) => onChange({ ...s, fontSize: e.target.value })} placeholder="e.g. 16px" className="h-8 w-full rounded border bg-white px-2" />
+          </label>
+          <label className="space-y-1">
+            <span className="font-semibold text-slate-600 block">Font Weight</span>
+            <select value={s.fontWeight || ""} onChange={(e) => onChange({ ...s, fontWeight: e.target.value })} className="h-8 w-full rounded border bg-white px-2">
+              <option value="">Default</option>
+              <option value="400">Normal (400)</option>
+              <option value="600">SemiBold (600)</option>
+              <option value="700">Bold (700)</option>
+              <option value="800">ExtraBold (800)</option>
+            </select>
+          </label>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const IconOrImageField: React.FC<{
+  label: string;
+  value: string;
+  onChange: (val: string) => void;
+}> = ({ label, value, onChange }) => {
+  const [uploading, setUploading] = useState(false);
+
+  const handleUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("vv_portal_token") || localStorage.getItem("proeduserv_token") || ""
+          : "";
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${API_URL}/portal/school/upload`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.url) {
+          onChange(data.url);
+          return;
+        }
+      }
+      const reader = new FileReader();
+      reader.onload = () => onChange(String(reader.result || ""));
+      reader.readAsDataURL(file);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-1">
+      <span className="text-[11px] font-semibold text-slate-600 block">{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          value={value || ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Material icon (e.g. school) or image URL"
+          className="flex-1 min-w-[140px] rounded-lg border px-2.5 py-1.5 text-xs bg-white"
+        />
+        <select
+          value={MATERIAL_ICONS.includes(value) ? value : ""}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+          className="rounded-lg border px-2 py-1.5 text-xs bg-white"
+        >
+          <option value="">Pick Icon</option>
+          {MATERIAL_ICONS.map((ic) => (
+            <option key={ic} value={ic}>{ic}</option>
+          ))}
+        </select>
+        <label className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1.5 text-[11px] font-bold text-primary cursor-pointer hover:bg-purple-100">
+          <Upload className="w-3 h-3" />
+          <span>{uploading ? "..." : "Upload"}</span>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleUpload(f);
+            }}
+          />
+        </label>
+      </div>
+    </div>
+  );
+};
+
+const InstitutionPickerBlock: React.FC<{
+  items: PickedInstitutionCard[];
+  onChange: (next: PickedInstitutionCard[]) => void;
+}> = ({ items, onChange }) => {
+  const [cat, setCat] = useState<"boarding" | "management" | "engineering">("boarding");
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<PickedInstitutionCard[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await api.get(`/superadmin/institutions-picker/?category=${cat}&q=${encodeURIComponent(q)}`);
+        if (active) {
+          const list = res.data?.results || [];
+          setResults(list);
+          if (list.length > 0) setSelectedId(list[0].id);
+        }
+      } catch {
+        if (active) setResults([]);
+      } finally {
+        if (active) setSearching(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [cat, q]);
+
+  const handleAdd = () => {
+    const found = results.find((r) => r.id === selectedId);
+    if (!found) return;
+    if (items.some((x) => x.id === found.id)) return;
+    onChange([...items, { ...found, buttonText: "View Profile" }]);
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+      <div className="text-xs font-bold text-primary">
+        Pick Institutions (Boarding School / Management / Engineering) &rarr; Search &rarr; + Add
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+        <select
+          value={cat}
+          onChange={(e) => setCat(e.target.value as any)}
+          className="rounded-lg border bg-white px-3 py-2 text-xs font-semibold"
+        >
+          <option value="boarding">Boarding School</option>
+          <option value="management">Management (MBA)</option>
+          <option value="engineering">Engineering (B.Tech)</option>
+        </select>
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Type school or college name..."
+            className="w-full rounded-lg border bg-white pl-8 pr-3 py-2 text-xs"
+          />
+        </div>
+        <select
+          value={selectedId}
+          onChange={(e) => setSelectedId(e.target.value)}
+          className="rounded-lg border bg-white px-3 py-2 text-xs"
+        >
+          {searching ? (
+            <option>Searching...</option>
+          ) : results.length === 0 ? (
+            <option value="">No matching {cat} found</option>
+          ) : (
+            results.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} ({r.city || r.state})
+              </option>
+            ))
+          )}
+        </select>
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={!selectedId}
+          className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#fc6a1f] px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+        >
+          <Plus className="w-3.5 h-3.5" /> Add
+        </button>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="text-xs text-slate-500">No institutions manually added yet. Switch mode to Manual to show picked cards, or leave Auto.</p>
+      ) : (
+        <div className="space-y-2">
+          {items.map((item, idx) => (
+            <div
+              key={item.id}
+              draggable
+              onDragStart={() => setDragIdx(idx)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => {
+                if (dragIdx !== null && dragIdx !== idx) {
+                  onChange(reorderList(items, dragIdx, idx));
+                }
+                setDragIdx(null);
+              }}
+              className="rounded-xl border bg-white p-3 space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <GripVertical className="w-4 h-4 text-slate-400 cursor-grab" />
+                  <span className="font-bold text-primary">{item.name}</span>
+                  <span className="text-slate-500">{[item.city, item.state].filter(Boolean).join(", ")}</span>
+                  <span className="rounded-full bg-purple-100 text-primary px-2 py-0.5 text-[10px] font-bold">
+                    {item.category}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => onChange(reorderList(items, idx, idx - 1))} className="p-1 rounded border hover:bg-slate-50 cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => onChange(reorderList(items, idx, idx + 1))} className="p-1 rounded border hover:bg-slate-50 cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => setExpandedIdx(expandedIdx === idx ? null : idx)} className="rounded border px-2 py-1 text-[11px] font-semibold text-primary cursor-pointer">
+                    {expandedIdx === idx ? "Hide Fields" : "Edit Card Fields"}
+                  </button>
+                  <button type="button" onClick={() => onChange(items.filter((_, i) => i !== idx))} className="p-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {expandedIdx === idx && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t text-xs">
+                  <input value={item.name} onChange={(e) => { const next = [...items]; next[idx] = { ...item, name: e.target.value }; onChange(next); }} placeholder="Name" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.category} onChange={(e) => { const next = [...items]; next[idx] = { ...item, category: e.target.value }; onChange(next); }} placeholder="Category Tag" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.badge || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, badge: e.target.value }; onChange(next); }} placeholder="Badge (Estd / NIRF)" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.rating} type="number" step="0.1" onChange={(e) => { const next = [...items]; next[idx] = { ...item, rating: Number(e.target.value) }; onChange(next); }} placeholder="Rating" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.reviews || 0} type="number" onChange={(e) => { const next = [...items]; next[idx] = { ...item, reviews: Number(e.target.value) }; onChange(next); }} placeholder="Reviews Count" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.image || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, image: e.target.value }; onChange(next); }} placeholder="Image URL" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.metric1Label || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, metric1Label: e.target.value }; onChange(next); }} placeholder="Metric 1 Label (e.g. Annual Fee)" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.metric1Value || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, metric1Value: e.target.value }; onChange(next); }} placeholder="Metric 1 Value" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.metric2Label || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, metric2Label: e.target.value }; onChange(next); }} placeholder="Metric 2 Label (e.g. Pastoral Ratio)" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.metric2Value || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, metric2Value: e.target.value }; onChange(next); }} placeholder="Metric 2 Value" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.buttonText || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, buttonText: e.target.value }; onChange(next); }} placeholder="Button Text" className="rounded border px-2.5 py-1.5" />
+                  <input value={item.link || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, link: e.target.value }; onChange(next); }} placeholder="Link (/college/slug)" className="rounded border px-2.5 py-1.5" />
+                  <textarea value={item.description || ""} onChange={(e) => { const next = [...items]; next[idx] = { ...item, description: e.target.value }; onChange(next); }} placeholder="Short Description" rows={2} className="sm:col-span-3 rounded border px-2.5 py-1.5" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }> = ({ onNotify }) => {
+  const [data, setData] = useState<HomepageCmsData>(DEFAULT_HOMEPAGE_CMS);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [openKey, setOpenKey] = useState<string>("hero");
+  const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>("about");
+  const [blogPosts, setBlogPosts] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get("/superadmin/site-config/"),
+      api.get("/portal/blogs/").catch(() => ({ data: { results: [] } })),
+    ])
+      .then(([scRes, blogRes]) => {
+        if (!active) return;
+        const saved = scRes.data?.homepage_cms || {};
+        setData(deepMergeCms(DEFAULT_HOMEPAGE_CMS, saved));
+        setBlogPosts(blogRes.data?.results || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveAll = async (nextData: HomepageCmsData = data, label = "Homepage CMS") => {
+    setSaving(true);
+    try {
+      await api.post("/superadmin/site-config/", { key: "homepage_cms", value: nextData });
+      // Keep home_seo & contact_settings in sync as well
+      await Promise.all([
+        api.post("/superadmin/site-config/", {
+          key: "home_seo",
+          value: { seo_title: nextData.seo.title, seo_description: nextData.seo.description },
+        }),
+        api.post("/superadmin/site-config/", {
+          key: "contact_settings",
+          value: { support_phone: nextData.footer.helpline, support_email: nextData.footer.email },
+        }),
+      ]);
+      invalidateHomepageCmsCache();
+      onNotify(`${label} saved and published!`);
+    } catch (err: any) {
+      onNotify(err?.response?.data?.error || "Failed to save Homepage CMS.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resetSection = <K extends keyof HomepageCmsData>(key: K, label: string) => {
+    const next = { ...data, [key]: structuredClone(DEFAULT_HOMEPAGE_CMS[key]) };
+    setData(next);
+    saveAll(next, `${label} reset to default`);
+  };
+
+  const toggleVisible = <K extends keyof HomepageCmsData>(key: K) => {
+    const cur: any = data[key];
+    const curStyle = cur?.style || {};
+    const nextVisible = curStyle.visible === false;
+    const next = {
+      ...data,
+      [key]: { ...cur, style: { ...curStyle, visible: nextVisible } },
+    };
+    setData(next);
+  };
+
+  const renderCard = (
+    key: keyof HomepageCmsData,
+    title: string,
+    subtitle: string,
+    body: React.ReactNode
+  ) => {
+    const isOpen = openKey === String(key);
+    const cur: any = data[key];
+    const isVisible = cur?.style?.visible !== false;
+
+    return (
+      <div key={String(key)} className="bg-white rounded-2xl border border-primary-container/15 shadow-sm overflow-hidden">
+        <div
+          onClick={() => setOpenKey(isOpen ? "" : String(key))}
+          className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 cursor-pointer hover:bg-purple-50/40 transition"
+        >
+          <div className="flex items-center gap-2.5">
+            {isOpen ? <ChevronDown className="w-4 h-4 text-primary" /> : <ChevronRight className="w-4 h-4 text-primary" />}
+            <div>
+              <h3 className="text-sm font-bold text-primary">{title}</h3>
+              <p className="text-[11px] text-slate-500">{subtitle}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => toggleVisible(key)}
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
+                isVisible ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-500 border border-slate-200"
+              }`}
+            >
+              {isVisible ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+              {isVisible ? "Shown" : "Hidden"}
+            </button>
+            <button
+              type="button"
+              onClick={() => resetSection(key, title)}
+              className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> Reset
+            </button>
+            <button
+              type="button"
+              onClick={() => saveAll(data, title)}
+              disabled={saving}
+              className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-[11px] font-bold text-white cursor-pointer disabled:opacity-60"
+            >
+              <Save className="w-3 h-3" /> Save
+            </button>
+          </div>
+        </div>
+
+        {isOpen && (
+          <div className="border-t border-slate-100 p-5 space-y-4">
+            {body}
+            {cur?.style && (
+              <StyleBlock
+                style={cur.style}
+                onChange={(st) => setData({ ...data, [key]: { ...cur, style: st } })}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (loading) {
+    return <div className="bg-white rounded-2xl p-8 text-center text-sm text-primary font-semibold">Loading Homepage Control...</div>;
+  }
+
+  const infoSlugs = Object.keys(data.infoPages || {});
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl border border-primary-container/15 p-5 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div>
+          <h2 className="text-xl font-bold text-primary">Edit Homepage, Navbar, Footer, Listing &amp; Login Content</h2>
+          <p className="text-xs text-slate-500">
+            All sections come pre-filled with your current live defaults. Show/Hide, Reorder, Style, or Reset any section anytime.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-xl border border-primary px-4 py-2 text-xs font-bold text-primary hover:bg-purple-50"
+          >
+            Live Preview &nearr;
+          </a>
+          <button
+            type="button"
+            onClick={() => saveAll(data, "All Homepage Sections")}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#fc6a1f] px-5 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-60"
+          >
+            <Save className="w-4 h-4" /> {saving ? "Saving..." : "Save & Publish All"}
+          </button>
+        </div>
+      </div>
+
+      {/* 1. NAVBAR & MOBILE NAV */}
+      {renderCard(
+        "navbar",
+        "1. Navbar & Mobile Bottom Nav",
+        "Logo text, menu items, dropdown items, counselor button, and 4 mobile nav links",
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input value={data.navbar.logo} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, logo: e.target.value } })} placeholder="Logo Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.navbar.ctaText} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, ctaText: e.target.value } })} placeholder="Counselor Button Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.navbar.ctaLink} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, ctaLink: e.target.value } })} placeholder="Counselor Button Link" className="rounded-lg border px-3 py-2" />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-primary">Desktop Menu Items</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setData({
+                    ...data,
+                    navbar: { ...data.navbar, items: [...data.navbar.items, { label: "New Link", link: "/", visible: true }] },
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded bg-purple-100 px-2.5 py-1 font-bold text-primary cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> Add Menu Item
+              </button>
+            </div>
+            {data.navbar.items.map((item, idx) => (
+              <div key={idx} className="rounded-xl border p-3 space-y-2 bg-slate-50/50">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input value={item.label} onChange={(e) => { const next = [...data.navbar.items]; next[idx] = { ...item, label: e.target.value }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Label" className="rounded border bg-white px-2.5 py-1.5 flex-1" />
+                  <input value={item.link} onChange={(e) => { const next = [...data.navbar.items]; next[idx] = { ...item, link: e.target.value }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Link" className="rounded border bg-white px-2.5 py-1.5 flex-1" />
+                  <label className="flex items-center gap-1 font-semibold">
+                    <input type="checkbox" checked={item.visible !== false} onChange={(e) => { const next = [...data.navbar.items]; next[idx] = { ...item, visible: e.target.checked }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} />
+                    Show
+                  </label>
+                  <button type="button" onClick={() => setData({ ...data, navbar: { ...data.navbar, items: reorderList(data.navbar.items, idx, idx - 1) } })} className="p-1 rounded border bg-white cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => setData({ ...data, navbar: { ...data.navbar, items: reorderList(data.navbar.items, idx, idx + 1) } })} className="p-1 rounded border bg-white cursor-pointer"><ArrowDown className="w-3 h-3" /></button>
+                  <button type="button" onClick={() => setData({ ...data, navbar: { ...data.navbar, items: data.navbar.items.filter((_, i) => i !== idx) } })} className="p-1 rounded border border-rose-200 text-rose-600 bg-white cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+                {Array.isArray(item.children) && item.children.length > 0 && (
+                  <div className="pl-4 border-l-2 border-purple-200 space-y-2">
+                    {item.children.map((ch, cIdx) => (
+                      <div key={cIdx} className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                        <input value={ch.icon} onChange={(e) => { const next = [...data.navbar.items]; const chs = [...(item.children || [])]; chs[cIdx] = { ...ch, icon: e.target.value }; next[idx] = { ...item, children: chs }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Icon" className="rounded border bg-white px-2 py-1" />
+                        <input value={ch.title} onChange={(e) => { const next = [...data.navbar.items]; const chs = [...(item.children || [])]; chs[cIdx] = { ...ch, title: e.target.value }; next[idx] = { ...item, children: chs }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Title" className="rounded border bg-white px-2 py-1" />
+                        <input value={ch.subtitle} onChange={(e) => { const next = [...data.navbar.items]; const chs = [...(item.children || [])]; chs[cIdx] = { ...ch, subtitle: e.target.value }; next[idx] = { ...item, children: chs }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Subtitle" className="rounded border bg-white px-2 py-1" />
+                        <input value={ch.link} onChange={(e) => { const next = [...data.navbar.items]; const chs = [...(item.children || [])]; chs[cIdx] = { ...ch, link: e.target.value }; next[idx] = { ...item, children: chs }; setData({ ...data, navbar: { ...data.navbar, items: next } }); }} placeholder="Link" className="rounded border bg-white px-2 py-1" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-3 border-t space-y-2">
+            <span className="font-bold text-primary block">Mobile Bottom Nav (4 items)</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {data.mobileNav.items.map((m, idx) => (
+                <div key={idx} className="grid grid-cols-3 gap-1.5 rounded border p-2 bg-slate-50">
+                  <input value={m.label} onChange={(e) => { const next = [...data.mobileNav.items]; next[idx] = { ...m, label: e.target.value }; setData({ ...data, mobileNav: { ...data.mobileNav, items: next } }); }} placeholder="Label" className="rounded border bg-white px-2 py-1" />
+                  <input value={m.icon} onChange={(e) => { const next = [...data.mobileNav.items]; next[idx] = { ...m, icon: e.target.value }; setData({ ...data, mobileNav: { ...data.mobileNav, items: next } }); }} placeholder="Icon" className="rounded border bg-white px-2 py-1" />
+                  <input value={m.link} onChange={(e) => { const next = [...data.mobileNav.items]; next[idx] = { ...m, link: e.target.value }; setData({ ...data, mobileNav: { ...data.mobileNav, items: next } }); }} placeholder="Link" className="rounded border bg-white px-2 py-1" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. HERO SECTION (Text, Search, Stats, Image + Floating Badges) */}
+      {renderCard(
+        "hero",
+        "2. Hero Section (Text, Search Bar, Stats, Image & Floating Cards)",
+        "Hero badge, H1, subtitle, search placeholder, 4 hero stats (Auto DB / Manual), image upload & 3 floating badges",
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input value={data.hero.badge} onChange={(e) => setData({ ...data, hero: { ...data.hero, badge: e.target.value } })} placeholder="Hero Badge" className="rounded-lg border px-3 py-2" />
+            <input value={data.hero.title} onChange={(e) => setData({ ...data, hero: { ...data.hero, title: e.target.value } })} placeholder="Hero H1 Title" className="rounded-lg border px-3 py-2" />
+            <textarea value={data.hero.subtitle} onChange={(e) => setData({ ...data, hero: { ...data.hero, subtitle: e.target.value } })} placeholder="Hero Subtitle" rows={2} className="md:col-span-2 rounded-lg border px-3 py-2" />
+            <input value={data.hero.searchPlaceholder} onChange={(e) => setData({ ...data, hero: { ...data.hero, searchPlaceholder: e.target.value } })} placeholder="Search Placeholder" className="rounded-lg border px-3 py-2" />
+            <input value={data.hero.locationLabel} onChange={(e) => setData({ ...data, hero: { ...data.hero, locationLabel: e.target.value } })} placeholder="Location Button Label" className="rounded-lg border px-3 py-2" />
+            <IconOrImageField label="Hero Campus Image" value={data.hero.image} onChange={(v) => setData({ ...data, hero: { ...data.hero, image: v } })} />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={data.hero.tourCard.title} onChange={(e) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, title: e.target.value } } })} placeholder="Tour Card Title" className="rounded-lg border px-3 py-2" />
+              <input value={data.hero.tourCard.subtitle} onChange={(e) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, subtitle: e.target.value } } })} placeholder="Tour Card Subtitle" className="rounded-lg border px-3 py-2" />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t space-y-2">
+            <span className="font-bold text-primary block">Floating Badges (3 Cards)</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              {data.hero.floatingBadges.map((b, idx) => (
+                <div key={idx} className="rounded-xl border p-2.5 bg-slate-50 space-y-1.5">
+                  <IconOrImageField label={`Badge ${idx + 1} Icon`} value={b.icon} onChange={(v) => { const next = [...data.hero.floatingBadges]; next[idx] = { ...b, icon: v }; setData({ ...data, hero: { ...data.hero, floatingBadges: next } }); }} />
+                  <input value={b.title} onChange={(e) => { const next = [...data.hero.floatingBadges]; next[idx] = { ...b, title: e.target.value }; setData({ ...data, hero: { ...data.hero, floatingBadges: next } }); }} placeholder="Title" className="w-full rounded border bg-white px-2 py-1" />
+                  <input value={b.subtitle} onChange={(e) => { const next = [...data.hero.floatingBadges]; next[idx] = { ...b, subtitle: e.target.value }; setData({ ...data, hero: { ...data.hero, floatingBadges: next } }); }} placeholder="Subtitle" className="w-full rounded border bg-white px-2 py-1" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t space-y-2">
+            <span className="font-bold text-primary block">Hero Stats (4 Counters — Auto DB Count or Manual)</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {data.heroStats.items.map((st, idx) => (
+                <div key={idx} className="rounded-xl border p-2.5 bg-slate-50 flex flex-wrap items-center gap-2">
+                  <input value={st.value} onChange={(e) => { const next = [...data.heroStats.items]; next[idx] = { ...st, value: e.target.value }; setData({ ...data, heroStats: { ...data.heroStats, items: next } }); }} placeholder="Value" className="w-24 rounded border bg-white px-2 py-1" />
+                  <input value={st.label} onChange={(e) => { const next = [...data.heroStats.items]; next[idx] = { ...st, label: e.target.value }; setData({ ...data, heroStats: { ...data.heroStats, items: next } }); }} placeholder="Label" className="flex-1 rounded border bg-white px-2 py-1" />
+                  <label className="flex items-center gap-1 font-semibold">
+                    <input type="checkbox" checked={Boolean(st.auto)} onChange={(e) => { const next = [...data.heroStats.items]; next[idx] = { ...st, auto: e.target.checked }; setData({ ...data, heroStats: { ...data.heroStats, items: next } }); }} />
+                    Auto DB
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. INSTITUTIONAL SECTORS */}
+      {renderCard(
+        "sectors",
+        "3. Institutional Sectors",
+        "3 Sector cards (Boarding Schools, Management MBA, Engineering B.Tech) with tags, 3 chips & links",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.sectors.label} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, label: e.target.value } })} placeholder="Section Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.sectors.heading} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.sectors.subtext} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+          </div>
+          {data.sectors.cards.map((c, idx) => (
+            <div key={idx} className="rounded-xl border p-3 bg-slate-50 space-y-2">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+                <input value={c.number} onChange={(e) => { const next = [...data.sectors.cards]; next[idx] = { ...c, number: e.target.value }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="01" className="rounded border bg-white px-2.5 py-1.5" />
+                <input value={c.title} onChange={(e) => { const next = [...data.sectors.cards]; next[idx] = { ...c, title: e.target.value }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="Title" className="rounded border bg-white px-2.5 py-1.5" />
+                <input value={c.buttonText} onChange={(e) => { const next = [...data.sectors.cards]; next[idx] = { ...c, buttonText: e.target.value }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="Button Text" className="rounded border bg-white px-2.5 py-1.5" />
+                <input value={c.link} onChange={(e) => { const next = [...data.sectors.cards]; next[idx] = { ...c, link: e.target.value }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="Link" className="rounded border bg-white px-2.5 py-1.5" />
+              </div>
+              <textarea value={c.description} onChange={(e) => { const next = [...data.sectors.cards]; next[idx] = { ...c, description: e.target.value }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} rows={2} placeholder="Description" className="w-full rounded border bg-white px-2.5 py-1.5" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                {c.chips.map((ch, cIdx) => (
+                  <div key={cIdx} className="flex gap-1">
+                    <input value={ch.icon} onChange={(e) => { const next = [...data.sectors.cards]; const chs = [...c.chips]; chs[cIdx] = { ...ch, icon: e.target.value }; next[idx] = { ...c, chips: chs }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="Icon" className="w-24 rounded border bg-white px-2 py-1" />
+                    <input value={ch.text} onChange={(e) => { const next = [...data.sectors.cards]; const chs = [...c.chips]; chs[cIdx] = { ...ch, text: e.target.value }; next[idx] = { ...c, chips: chs }; setData({ ...data, sectors: { ...data.sectors, cards: next } }); }} placeholder="Chip Text" className="flex-1 rounded border bg-white px-2 py-1" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 4. BROWSE BY STATE */}
+      {renderCard(
+        "states",
+        "4. Browse Institutes by State",
+        "State cards repeater (Auto DB counts or manual override), cities, slug, icon/image & directory button",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.states.label} onChange={(e) => setData({ ...data, states: { ...data.states, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.states.heading} onChange={(e) => setData({ ...data, states: { ...data.states, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.states.subtext} onChange={(e) => setData({ ...data, states: { ...data.states, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <input value={data.states.buttonText} onChange={(e) => setData({ ...data, states: { ...data.states, buttonText: e.target.value } })} placeholder="Directory Button Text" className="md:col-span-2 rounded-lg border px-3 py-2" />
+            <input value={data.states.buttonLink} onChange={(e) => setData({ ...data, states: { ...data.states, buttonLink: e.target.value } })} placeholder="Directory Button Link" className="rounded-lg border px-3 py-2" />
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setData({ ...data, states: { ...data.states, items: [...data.states.items, { name: "New State", count: "100+", auto: true, cities: "", slug: "new-state", image: "location_city" }] } })}
+              className="inline-flex items-center gap-1 rounded bg-purple-100 px-3 py-1 font-bold text-primary cursor-pointer"
+            >
+              <Plus className="w-3 h-3" /> Add State Card
+            </button>
+          </div>
+          {data.states.items.map((st, idx) => (
+            <div key={idx} className="grid grid-cols-2 md:grid-cols-7 gap-2 rounded-xl border p-2.5 bg-slate-50 items-center">
+              <input value={st.name} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, name: e.target.value }; setData({ ...data, states: { ...data.states, items: next } }); }} placeholder="State Name" className="rounded border bg-white px-2 py-1" />
+              <input value={st.slug} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, slug: e.target.value }; setData({ ...data, states: { ...data.states, items: next } }); }} placeholder="Slug" className="rounded border bg-white px-2 py-1" />
+              <input value={st.cities} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, cities: e.target.value }; setData({ ...data, states: { ...data.states, items: next } }); }} placeholder="Cities" className="rounded border bg-white px-2 py-1" />
+              <input value={st.count} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, count: e.target.value }; setData({ ...data, states: { ...data.states, items: next } }); }} placeholder="Manual Count" className="rounded border bg-white px-2 py-1" />
+              <input value={st.image} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, image: e.target.value }; setData({ ...data, states: { ...data.states, items: next } }); }} placeholder="Icon/Image" className="rounded border bg-white px-2 py-1" />
+              <label className="flex items-center gap-1 font-semibold">
+                <input type="checkbox" checked={Boolean(st.auto)} onChange={(e) => { const next = [...data.states.items]; next[idx] = { ...st, auto: e.target.checked }; setData({ ...data, states: { ...data.states, items: next } }); }} />
+                Auto DB
+              </label>
+              <div className="flex gap-1 justify-end">
+                <button type="button" onClick={() => setData({ ...data, states: { ...data.states, items: reorderList(data.states.items, idx, idx - 1) } })} className="p-1 rounded border bg-white cursor-pointer"><ArrowUp className="w-3 h-3" /></button>
+                <button type="button" onClick={() => setData({ ...data, states: { ...data.states, items: data.states.items.filter((_, i) => i !== idx) } })} className="p-1 rounded border border-rose-200 text-rose-600 bg-white cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 5. FEATURED COLLEGES / SCHOOLS */}
+      {renderCard(
+        "featured",
+        "5. Featured Institutions (Boarding / Management / Engineering)",
+        "Feature any Boarding School, MBA, or Engineering college using the Category + Search + Add picker",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <input value={data.featured.label} onChange={(e) => setData({ ...data, featured: { ...data.featured, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.featured.heading} onChange={(e) => setData({ ...data, featured: { ...data.featured, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.featured.badge} onChange={(e) => setData({ ...data, featured: { ...data.featured, badge: e.target.value } })} placeholder="Badge" className="rounded-lg border px-3 py-2" />
+            <select value={data.featured.mode} onChange={(e) => setData({ ...data, featured: { ...data.featured, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+              <option value="auto">Auto (Database Featured)</option>
+              <option value="manual">Manual (Use Picked List Below)</option>
+            </select>
+          </div>
+          <InstitutionPickerBlock items={data.featured.items} onChange={(items) => setData({ ...data, featured: { ...data.featured, items } })} />
+        </div>
+      )}
+
+      {/* 6. FOR INSTITUTIONS CTA */}
+      {renderCard(
+        "institutionCta",
+        "6. For Institutions CTA",
+        "Tag, heading, description, Button 1 + Button 2",
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <IconOrImageField label="CTA Icon" value={data.institutionCta.icon} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, icon: v } })} />
+          <input value={data.institutionCta.tag} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, tag: e.target.value } })} placeholder="Tag" className="rounded-lg border px-3 py-2" />
+          <input value={data.institutionCta.heading} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, heading: e.target.value } })} placeholder="Heading" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <textarea value={data.institutionCta.description} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, description: e.target.value } })} rows={2} placeholder="Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <input value={data.institutionCta.button1.text} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, text: e.target.value } } })} placeholder="Button 1 Text" className="rounded-lg border px-3 py-2" />
+          <input value={data.institutionCta.button1.link} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, link: e.target.value } } })} placeholder="Button 1 Link" className="rounded-lg border px-3 py-2" />
+          <input value={data.institutionCta.button2.text} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, text: e.target.value } } })} placeholder="Button 2 Text" className="rounded-lg border px-3 py-2" />
+          <input value={data.institutionCta.button2.link} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, link: e.target.value } } })} placeholder="Button 2 Link" className="rounded-lg border px-3 py-2" />
+        </div>
+      )}
+
+      {/* 7. HOW PROEDUSERV WORKS */}
+      {renderCard(
+        "howItWorks",
+        "7. How ProEduServ Works",
+        "4-step repeater (step label, icon, title, description, chip)",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.howItWorks.label} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.howItWorks.heading} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.howItWorks.subtext} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+          </div>
+          {data.howItWorks.steps.map((st, idx) => (
+            <div key={idx} className="rounded-xl border p-3 bg-slate-50 grid grid-cols-1 md:grid-cols-4 gap-2">
+              <input value={st.stepLabel} onChange={(e) => { const next = [...data.howItWorks.steps]; next[idx] = { ...st, stepLabel: e.target.value }; setData({ ...data, howItWorks: { ...data.howItWorks, steps: next } }); }} placeholder="Step Label" className="rounded border bg-white px-2 py-1.5" />
+              <input value={st.icon} onChange={(e) => { const next = [...data.howItWorks.steps]; next[idx] = { ...st, icon: e.target.value }; setData({ ...data, howItWorks: { ...data.howItWorks, steps: next } }); }} placeholder="Icon" className="rounded border bg-white px-2 py-1.5" />
+              <input value={st.title} onChange={(e) => { const next = [...data.howItWorks.steps]; next[idx] = { ...st, title: e.target.value }; setData({ ...data, howItWorks: { ...data.howItWorks, steps: next } }); }} placeholder="Title" className="rounded border bg-white px-2 py-1.5" />
+              <input value={st.chip} onChange={(e) => { const next = [...data.howItWorks.steps]; next[idx] = { ...st, chip: e.target.value }; setData({ ...data, howItWorks: { ...data.howItWorks, steps: next } }); }} placeholder="Chip" className="rounded border bg-white px-2 py-1.5" />
+              <textarea value={st.description} onChange={(e) => { const next = [...data.howItWorks.steps]; next[idx] = { ...st, description: e.target.value }; setData({ ...data, howItWorks: { ...data.howItWorks, steps: next } }); }} rows={2} placeholder="Description" className="md:col-span-4 rounded border bg-white px-2 py-1.5" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 8. RECOMMENDED SCHOOLS & COLLEGES */}
+      {renderCard(
+        "recommended",
+        "8. Recommended Schools & Colleges",
+        "Text, button, and Boarding/Management/Engineering picker with direct profile links",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.recommended.label} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.recommended.heading} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.recommended.subtext} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <input value={data.recommended.buttonText} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, buttonText: e.target.value } })} placeholder="Button Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.recommended.buttonLink} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, buttonLink: e.target.value } })} placeholder="Button Link" className="rounded-lg border px-3 py-2" />
+            <select value={data.recommended.mode} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+              <option value="auto">Auto (Database Recommended)</option>
+              <option value="manual">Manual (Picked List)</option>
+            </select>
+          </div>
+          <InstitutionPickerBlock items={data.recommended.items} onChange={(items) => setData({ ...data, recommended: { ...data.recommended, items } })} />
+        </div>
+      )}
+
+      {/* 9. BLOG / GUIDES */}
+      {renderCard(
+        "blog",
+        "9. Blog / Guides",
+        "Pulls real published blogs from DB (linking to /blog/slug) or pick specific posts",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.blog.label} onChange={(e) => setData({ ...data, blog: { ...data.blog, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.blog.heading} onChange={(e) => setData({ ...data, blog: { ...data.blog, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.blog.linkText} onChange={(e) => setData({ ...data, blog: { ...data.blog, linkText: e.target.value } })} placeholder="Link Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.blog.link} onChange={(e) => setData({ ...data, blog: { ...data.blog, link: e.target.value } })} placeholder="Link URL (/blog)" className="rounded-lg border px-3 py-2" />
+            <select value={data.blog.mode} onChange={(e) => setData({ ...data, blog: { ...data.blog, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+              <option value="auto">Auto (Latest Published Blogs)</option>
+              <option value="manual">Manual (Select Posts Below)</option>
+            </select>
+          </div>
+          {blogPosts.length > 0 && (
+            <div className="rounded-xl border p-3 bg-slate-50 space-y-1.5">
+              <span className="font-bold text-primary block">Published Blogs in Database ({blogPosts.length})</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+                {blogPosts.map((bp: any) => {
+                  const checked = data.blog.postSlugs.includes(bp.slug);
+                  return (
+                    <label key={bp.slug} className="flex items-center gap-2 rounded border bg-white px-2.5 py-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...data.blog.postSlugs, bp.slug]
+                            : data.blog.postSlugs.filter((s) => s !== bp.slug);
+                          setData({ ...data, blog: { ...data.blog, postSlugs: next } });
+                        }}
+                      />
+                      <span className="truncate font-medium">{bp.title}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 10. ENGINEERING BRANCH EXPLORER */}
+      {renderCard(
+        "branchExplorer",
+        "10. Engineering Branch Explorer",
+        "Tabs + 12+ branch cards (name, tab, trending toggle, count, Avg CTC, link)",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.branchExplorer.label} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.branchExplorer.heading} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.branchExplorer.subtext} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <input value={data.branchExplorer.tabs.join(", ")} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, tabs: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} placeholder="Tabs (comma separated)" className="md:col-span-2 rounded-lg border px-3 py-2" />
+            <input value={data.branchExplorer.buttonText} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, buttonText: e.target.value } })} placeholder="Button Text" className="rounded-lg border px-3 py-2" />
+          </div>
+          {data.branchExplorer.branches.map((br, idx) => (
+            <div key={idx} className="grid grid-cols-2 md:grid-cols-6 gap-2 rounded-xl border p-2 bg-slate-50 items-center">
+              <input value={br.name} onChange={(e) => { const next = [...data.branchExplorer.branches]; next[idx] = { ...br, name: e.target.value }; setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: next } }); }} placeholder="Branch Name" className="rounded border bg-white px-2 py-1" />
+              <input value={br.tab} onChange={(e) => { const next = [...data.branchExplorer.branches]; next[idx] = { ...br, tab: e.target.value }; setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: next } }); }} placeholder="Tab" className="rounded border bg-white px-2 py-1" />
+              <input value={br.count} onChange={(e) => { const next = [...data.branchExplorer.branches]; next[idx] = { ...br, count: e.target.value }; setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: next } }); }} placeholder="Colleges Count" className="rounded border bg-white px-2 py-1" />
+              <input value={br.avgCtc} onChange={(e) => { const next = [...data.branchExplorer.branches]; next[idx] = { ...br, avgCtc: e.target.value }; setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: next } }); }} placeholder="Avg CTC" className="rounded border bg-white px-2 py-1" />
+              <label className="flex items-center gap-1 font-semibold">
+                <input type="checkbox" checked={br.trending} onChange={(e) => { const next = [...data.branchExplorer.branches]; next[idx] = { ...br, trending: e.target.checked }; setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: next } }); }} />
+                Trending
+              </label>
+              <button type="button" onClick={() => setData({ ...data, branchExplorer: { ...data.branchExplorer, branches: data.branchExplorer.branches.filter((_, i) => i !== idx) } })} className="p-1 rounded border border-rose-200 text-rose-600 bg-white justify-self-end cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 11. FEES PLANNER */}
+      {renderCard(
+        "feesPlanner",
+        "11. Fees Planner",
+        "Slider min/max/default, toggle labels, fee bands repeater & disclaimer",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.feesPlanner.label} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.feesPlanner.heading} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.feesPlanner.subtext} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <input value={data.feesPlanner.totalToggleLabel} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, totalToggleLabel: e.target.value } })} placeholder="Total Toggle" className="rounded-lg border px-3 py-2" />
+            <input value={data.feesPlanner.perYearToggleLabel} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, perYearToggleLabel: e.target.value } })} placeholder="Per Year Toggle" className="rounded-lg border px-3 py-2" />
+            <input value={data.feesPlanner.helperText} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, helperText: e.target.value } })} placeholder="Helper Text" className="rounded-lg border px-3 py-2" />
+          </div>
+          {data.feesPlanner.bands.map((b, idx) => (
+            <div key={idx} className="grid grid-cols-2 md:grid-cols-5 gap-2 rounded-xl border p-2 bg-slate-50 items-center">
+              <input value={b.label} onChange={(e) => { const next = [...data.feesPlanner.bands]; next[idx] = { ...b, label: e.target.value }; setData({ ...data, feesPlanner: { ...data.feesPlanner, bands: next } }); }} placeholder="Range Label" className="rounded border bg-white px-2 py-1" />
+              <input value={b.count} onChange={(e) => { const next = [...data.feesPlanner.bands]; next[idx] = { ...b, count: e.target.value }; setData({ ...data, feesPlanner: { ...data.feesPlanner, bands: next } }); }} placeholder="Count / Tag" className="rounded border bg-white px-2 py-1" />
+              <input value={b.note} onChange={(e) => { const next = [...data.feesPlanner.bands]; next[idx] = { ...b, note: e.target.value }; setData({ ...data, feesPlanner: { ...data.feesPlanner, bands: next } }); }} placeholder="Note" className="rounded border bg-white px-2 py-1" />
+              <input value={b.link} onChange={(e) => { const next = [...data.feesPlanner.bands]; next[idx] = { ...b, link: e.target.value }; setData({ ...data, feesPlanner: { ...data.feesPlanner, bands: next } }); }} placeholder="Link" className="rounded border bg-white px-2 py-1" />
+              <label className="flex items-center gap-1 font-semibold">
+                <input type="checkbox" checked={b.popular} onChange={(e) => { const next = [...data.feesPlanner.bands]; next[idx] = { ...b, popular: e.target.checked }; setData({ ...data, feesPlanner: { ...data.feesPlanner, bands: next } }); }} />
+                Popular
+              </label>
+            </div>
+          ))}
+          <textarea value={data.feesPlanner.disclaimer} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, disclaimer: e.target.value } })} rows={2} placeholder="Disclaimer" className="w-full rounded-lg border px-3 py-2" />
+        </div>
+      )}
+
+      {/* 12. ENTRANCE EXAM EXPLORER */}
+      {renderCard(
+        "exams",
+        "12. Entrance Exam Explorer",
+        "Exam tabs and cards (code, full name, level, conducting body, accepted by, subjects, eligibility & links)",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.exams.label} onChange={(e) => setData({ ...data, exams: { ...data.exams, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.exams.heading} onChange={(e) => setData({ ...data, exams: { ...data.exams, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.exams.subtext} onChange={(e) => setData({ ...data, exams: { ...data.exams, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+          </div>
+          {data.exams.items.map((ex, idx) => (
+            <div key={idx} className="rounded-xl border p-3 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input value={ex.code} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, code: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Code" className="rounded border bg-white px-2 py-1" />
+              <input value={ex.name} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, name: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Full Name" className="rounded border bg-white px-2 py-1" />
+              <input value={ex.level} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, level: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Level" className="rounded border bg-white px-2 py-1" />
+              <input value={ex.conductedBy} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, conductedBy: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Conducting Body" className="rounded border bg-white px-2 py-1" />
+              <input value={ex.acceptedBy} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, acceptedBy: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Accepted By" className="rounded border bg-white px-2 py-1" />
+              <input value={ex.count} onChange={(e) => { const next = [...data.exams.items]; next[idx] = { ...ex, count: e.target.value }; setData({ ...data, exams: { ...data.exams, items: next } }); }} placeholder="Count" className="rounded border bg-white px-2 py-1" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 13. HIGHEST RATED */}
+      {renderCard(
+        "highestRated",
+        "13. Highest Rated Schools & Colleges",
+        "Auto top-rated from DB or Manual Pick with direct profile links",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
+            <input value={data.highestRated.label} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.highestRated.heading} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.highestRated.ratingBadge} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, ratingBadge: e.target.value } })} placeholder="Rating Badge" className="rounded-lg border px-3 py-2" />
+            <select value={data.highestRated.mode} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+              <option value="auto">Auto (Top Rated DB)</option>
+              <option value="manual">Manual (Picked List)</option>
+            </select>
+          </div>
+          <InstitutionPickerBlock items={data.highestRated.items} onChange={(items) => setData({ ...data, highestRated: { ...data.highestRated, items } })} />
+        </div>
+      )}
+
+      {/* 14. COUNSELLING CTA (Homepage + Listing Page) */}
+      {renderCard(
+        "counsellingCta",
+        "14. Counselling CTA (Homepage + Listing Pages)",
+        "Editable heading, description, buttons & form placeholders for both Homepage and Listing pages",
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input value={data.counsellingCta.label} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, label: e.target.value } })} placeholder="Homepage CTA Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.counsellingCta.heading} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, heading: e.target.value } })} placeholder="Homepage CTA Heading" className="rounded-lg border px-3 py-2" />
+            <textarea value={data.counsellingCta.description} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, description: e.target.value } })} rows={2} placeholder="Homepage CTA Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
+            <input value={data.counsellingCta.button1.text} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, text: e.target.value } } })} placeholder="Button 1 Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.counsellingCta.button1.link} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, link: e.target.value } } })} placeholder="Button 1 Link" className="rounded-lg border px-3 py-2" />
+            <input value={data.counsellingCta.button2.text} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, text: e.target.value } } })} placeholder="Button 2 Text" className="rounded-lg border px-3 py-2" />
+            <input value={data.counsellingCta.button2.link} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, link: e.target.value } } })} placeholder="Button 2 Link" className="rounded-lg border px-3 py-2" />
+          </div>
+
+          <div className="pt-3 border-t space-y-2">
+            <span className="font-bold text-primary block">Listing Page Counselling CTA &amp; Form</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input value={data.listingCta.badge} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, badge: e.target.value } })} placeholder="Badge" className="rounded border px-2.5 py-1.5" />
+              <input value={data.listingCta.heading} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, heading: e.target.value } })} placeholder="Heading" className="rounded border px-2.5 py-1.5" />
+              <input value={data.listingCta.buttonText} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, buttonText: e.target.value } })} placeholder="Submit Button Text" className="rounded border px-2.5 py-1.5" />
+              <input value={data.listingCta.namePlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, namePlaceholder: e.target.value } })} placeholder="Name Placeholder" className="rounded border px-2.5 py-1.5" />
+              <input value={data.listingCta.phonePlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, phonePlaceholder: e.target.value } })} placeholder="Phone Placeholder" className="rounded border px-2.5 py-1.5" />
+              <input value={data.listingCta.emailPlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, emailPlaceholder: e.target.value } })} placeholder="Email Placeholder" className="rounded border px-2.5 py-1.5" />
+              <textarea value={data.listingCta.description} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, description: e.target.value } })} rows={2} placeholder="Listing CTA Description" className="md:col-span-3 rounded border px-2.5 py-1.5" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 15. FAQ */}
+      {renderCard(
+        "faq",
+        "15. FAQ Section",
+        "Label, heading, subtext & question/answer repeater",
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.faq.label} onChange={(e) => setData({ ...data, faq: { ...data.faq, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
+            <input value={data.faq.heading} onChange={(e) => setData({ ...data, faq: { ...data.faq, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
+            <input value={data.faq.subtext} onChange={(e) => setData({ ...data, faq: { ...data.faq, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+          </div>
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setData({ ...data, faq: { ...data.faq, items: [...data.faq.items, { question: "", answer: "" }] } })} className="inline-flex items-center gap-1 rounded bg-purple-100 px-3 py-1 font-bold text-primary cursor-pointer">
+              <Plus className="w-3 h-3" /> Add FAQ
+            </button>
+          </div>
+          {data.faq.items.map((f, idx) => (
+            <div key={idx} className="rounded-xl border p-3 bg-slate-50 space-y-2">
+              <div className="flex gap-2">
+                <input value={f.question} onChange={(e) => { const next = [...data.faq.items]; next[idx] = { ...f, question: e.target.value }; setData({ ...data, faq: { ...data.faq, items: next } }); }} placeholder="Question" className="flex-1 rounded border bg-white px-2.5 py-1.5" />
+                <button type="button" onClick={() => setData({ ...data, faq: { ...data.faq, items: data.faq.items.filter((_, i) => i !== idx) } })} className="p-1.5 rounded border border-rose-200 text-rose-600 bg-white cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+              </div>
+              <textarea value={f.answer} onChange={(e) => { const next = [...data.faq.items]; next[idx] = { ...f, answer: e.target.value }; setData({ ...data, faq: { ...data.faq, items: next } }); }} rows={2} placeholder="Answer" className="w-full rounded border bg-white px-2.5 py-1.5" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 16. FOOTER & DYNAMIC INFO PAGES */}
+      {renderCard(
+        "footer",
+        "16. Footer & Dynamic Info Pages (About, Privacy, Terms, Careers, Grievance...)",
+        "Logo, helpline, email, 5 columns repeater, auto-year copyright + edit content of each dedicated footer page",
+        <div className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input value={data.footer.logo} onChange={(e) => setData({ ...data, footer: { ...data.footer, logo: e.target.value } })} placeholder="Logo" className="rounded-lg border px-3 py-2" />
+            <input value={data.footer.helpline} onChange={(e) => setData({ ...data, footer: { ...data.footer, helpline: e.target.value } })} placeholder="Helpline" className="rounded-lg border px-3 py-2" />
+            <input value={data.footer.email} onChange={(e) => setData({ ...data, footer: { ...data.footer, email: e.target.value } })} placeholder="Support Email" className="rounded-lg border px-3 py-2" />
+            <textarea value={data.footer.description} onChange={(e) => setData({ ...data, footer: { ...data.footer, description: e.target.value } })} rows={2} placeholder="Footer Description" className="md:col-span-3 rounded-lg border px-3 py-2" />
+            <input value={data.footer.copyright} onChange={(e) => setData({ ...data, footer: { ...data.footer, copyright: e.target.value } })} placeholder="Copyright" className="md:col-span-3 rounded-lg border px-3 py-2" />
+            <textarea value={data.footer.disclaimer} onChange={(e) => setData({ ...data, footer: { ...data.footer, disclaimer: e.target.value } })} rows={2} placeholder="Disclaimer" className="md:col-span-3 rounded-lg border px-3 py-2" />
+          </div>
+
+          <div className="space-y-2 pt-2 border-t">
+            <span className="font-bold text-primary block">Footer Columns ({data.footer.columns.length})</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {data.footer.columns.map((col, cIdx) => (
+                <div key={cIdx} className="rounded-xl border p-3 bg-slate-50 space-y-2">
+                  <input value={col.title} onChange={(e) => { const next = [...data.footer.columns]; next[cIdx] = { ...col, title: e.target.value }; setData({ ...data, footer: { ...data.footer, columns: next } }); }} placeholder="Column Title" className="w-full rounded border bg-white px-2.5 py-1.5 font-bold" />
+                  {col.links.map((lk, lIdx) => (
+                    <div key={lIdx} className="flex gap-1.5">
+                      <input value={lk.label} onChange={(e) => { const next = [...data.footer.columns]; const lks = [...col.links]; lks[lIdx] = { ...lk, label: e.target.value }; next[cIdx] = { ...col, links: lks }; setData({ ...data, footer: { ...data.footer, columns: next } }); }} placeholder="Label" className="flex-1 rounded border bg-white px-2 py-1" />
+                      <input value={lk.url} onChange={(e) => { const next = [...data.footer.columns]; const lks = [...col.links]; lks[lIdx] = { ...lk, url: e.target.value }; next[cIdx] = { ...col, links: lks }; setData({ ...data, footer: { ...data.footer, columns: next } }); }} placeholder="/url" className="flex-1 rounded border bg-white px-2 py-1" />
+                      <button type="button" onClick={() => { const next = [...data.footer.columns]; next[cIdx] = { ...col, links: col.links.filter((_, i) => i !== lIdx) }; setData({ ...data, footer: { ...data.footer, columns: next } }); }} className="p-1 rounded border border-rose-200 text-rose-600 bg-white cursor-pointer"><Trash2 className="w-3 h-3" /></button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => { const next = [...data.footer.columns]; next[cIdx] = { ...col, links: [...col.links, { label: "New Link", url: "/" }] }; setData({ ...data, footer: { ...data.footer, columns: next } }); }} className="text-[11px] font-bold text-primary cursor-pointer">+ Add Link</button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {infoSlugs.length > 0 && (
+            <div className="space-y-2 pt-3 border-t">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-primary">Edit Dedicated Footer Info Page Content</span>
+                <select value={selectedInfoSlug} onChange={(e) => setSelectedInfoSlug(e.target.value)} className="rounded-lg border bg-white px-3 py-1.5 font-semibold">
+                  {infoSlugs.map((sl) => (
+                    <option key={sl} value={sl}>/{sl}</option>
+                  ))}
+                </select>
+              </div>
+              {data.infoPages[selectedInfoSlug] && (
+                <div className="rounded-xl border p-3 bg-purple-50/40 space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <input value={data.infoPages[selectedInfoSlug].badge} onChange={(e) => setData({ ...data, infoPages: { ...data.infoPages, [selectedInfoSlug]: { ...data.infoPages[selectedInfoSlug], badge: e.target.value } } })} placeholder="Badge" className="rounded border bg-white px-2.5 py-1.5" />
+                    <input value={data.infoPages[selectedInfoSlug].title} onChange={(e) => setData({ ...data, infoPages: { ...data.infoPages, [selectedInfoSlug]: { ...data.infoPages[selectedInfoSlug], title: e.target.value } } })} placeholder="Page Title" className="rounded border bg-white px-2.5 py-1.5" />
+                    <input value={data.infoPages[selectedInfoSlug].subtitle} onChange={(e) => setData({ ...data, infoPages: { ...data.infoPages, [selectedInfoSlug]: { ...data.infoPages[selectedInfoSlug], subtitle: e.target.value } } })} placeholder="Subtitle" className="md:col-span-2 rounded border bg-white px-2.5 py-1.5" />
+                    <textarea value={data.infoPages[selectedInfoSlug].body} onChange={(e) => setData({ ...data, infoPages: { ...data.infoPages, [selectedInfoSlug]: { ...data.infoPages[selectedInfoSlug], body: e.target.value } } })} rows={4} placeholder="Page Content" className="md:col-span-2 rounded border bg-white px-2.5 py-1.5" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 17. LOGIN PAGE COPY */}
+      {renderCard(
+        "loginPage",
+        "17. Login & Register Page Copy",
+        "Dynamic badge, heading, subtitle & role labels shown on /login",
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <input value={data.loginPage.badge} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, badge: e.target.value } })} placeholder="Login Badge" className="rounded-lg border px-3 py-2" />
+          <input value={data.loginPage.heading} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, heading: e.target.value } })} placeholder="Login Heading" className="rounded-lg border px-3 py-2" />
+          <textarea value={data.loginPage.subtitle} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, subtitle: e.target.value } })} rows={2} placeholder="Login Subtitle" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <input value={data.loginPage.parentLabel} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, parentLabel: e.target.value } })} placeholder="Parent Tab Label" className="rounded-lg border px-3 py-2" />
+          <input value={data.loginPage.schoolLabel} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, schoolLabel: e.target.value } })} placeholder="School Tab Label" className="rounded-lg border px-3 py-2" />
+        </div>
+      )}
+
+      {/* 18. SEO / META */}
+      {renderCard(
+        "seo",
+        "18. Homepage SEO / Meta",
+        "Meta title, description, keywords, OG image & Twitter image",
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <input value={data.seo.title} onChange={(e) => setData({ ...data, seo: { ...data.seo, title: e.target.value } })} placeholder="SEO Meta Title" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <textarea value={data.seo.description} onChange={(e) => setData({ ...data, seo: { ...data.seo, description: e.target.value } })} rows={2} placeholder="SEO Meta Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <input value={data.seo.keywords.join(", ")} onChange={(e) => setData({ ...data, seo: { ...data.seo, keywords: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} placeholder="Keywords (comma separated)" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <IconOrImageField label="OG Image URL" value={data.seo.ogImage} onChange={(v) => setData({ ...data, seo: { ...data.seo, ogImage: v } })} />
+          <IconOrImageField label="Twitter Image URL" value={data.seo.twitterImage} onChange={(v) => setData({ ...data, seo: { ...data.seo, twitterImage: v } })} />
+        </div>
+      )}
+    </div>
+  );
+};

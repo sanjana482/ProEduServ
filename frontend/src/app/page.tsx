@@ -8,9 +8,12 @@ import LocationModal from "./components/LocationModal";
 import AnimatedBackground from "./components/AnimatedBackground";
 import { InstantSearchBar } from "./components/InstantSearchBar";
 import { readPreference, PREF_EVENT } from "./lib/preferences";
+import { useHomepageCms } from "./lib/useHomepageCms";
+import { styleToCss } from "./lib/homepageCms";
 
 export default function HomePage() {
   const router = useRouter();
+  const { cms, dbStats, homeSeo } = useHomepageCms();
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("All India");
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
@@ -92,6 +95,40 @@ export default function HomePage() {
     };
   }, [selectedCategory]);
 
+  const heroCfg = cms.hero;
+  const heroStatsCfg = cms.heroStats;
+  const instCta = cms.institutionCta;
+  const featuredCfg = cms.featured;
+
+  const formatAutoStat = (st: { value: string; auto: boolean; key?: string }) => {
+    if (!st.auto || !dbStats) return st.value;
+    if (st.key === "totalInstitutes" && dbStats.totalInstitutes > 0) {
+      return `${dbStats.totalInstitutes.toLocaleString("en-IN")}+`;
+    }
+    if (st.key === "totalStates" && dbStats.totalStates > 0) {
+      return String(dbStats.totalStates);
+    }
+    if (st.key === "totalCities" && dbStats.totalCities > 0) {
+      return `${dbStats.totalCities}+`;
+    }
+    return st.value;
+  };
+
+  useEffect(() => {
+    const title = homeSeo?.seo_title || cms.seo?.title;
+    const desc = homeSeo?.seo_description || cms.seo?.description;
+    if (title && typeof document !== "undefined") document.title = title;
+    if (desc && typeof document !== "undefined") {
+      let meta = document.querySelector('meta[name="description"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "description");
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", desc);
+    }
+  }, [homeSeo, cms.seo]);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const pref = readPreference();
@@ -122,38 +159,26 @@ export default function HomePage() {
             {/* Left Hero Content */}
             <div className="lg:col-span-7 flex flex-col items-start">
               {/* Institutional Verified Tag */}
-              <div className="animate-fade-in-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-high text-primary font-label-sm text-xs font-semibold shadow-sm mb-6 border border-primary-container/10">
+              <div className="animate-fade-in-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-high text-primary font-label-sm text-xs font-semibold shadow-sm mb-6 border border-primary-container/10" style={heroCfg.style?.badgeColor ? { backgroundColor: heroCfg.style.badgeColor, color: "#fff" } : undefined}>
                 <span className="material-symbols-outlined text-secondary-container text-base">
                   verified
                 </span>
-                <span>{homeHero.badge || "All-India Admissions Portal 2025–26"}</span>
+                <span>{homeHero.badge || heroCfg.badge}</span>
               </div>
 
               {/* Main Serif Headline */}
               <h1
                 className="animate-fade-in-up font-serif text-4xl sm:text-5xl md:text-6xl text-on-surface mb-6 tracking-tight leading-[1.15]"
-                style={{ animationDelay: "150ms" }}
+                style={{ animationDelay: "150ms", ...(heroCfg.style?.headingColor ? { color: heroCfg.style.headingColor } : {}) }}
               >
-                {homeHero.title ? (
-                  homeHero.title
-                ) : (
-                  <>
-                    Where the right campus{" "}
-                    <span className="italic text-primary-container font-serif relative inline-block">
-                      finds
-                      <span className="absolute left-0 bottom-1 w-full h-1 bg-secondary-container/40 rounded-full -z-10" />
-                    </span>{" "}
-                    the right student.
-                  </>
-                )}
+                {homeHero.title || heroCfg.title}
               </h1>
 
               <p
                 className="animate-fade-in-up font-sans text-base md:text-lg text-on-surface-variant max-w-xl mb-10 leading-relaxed"
-                style={{ animationDelay: "250ms" }}
+                style={{ animationDelay: "250ms", ...(heroCfg.style?.subtextColor ? { color: heroCfg.style.subtextColor } : {}) }}
               >
-                {homeHero.subtitle ||
-                  "India's most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state."}
+                {homeHero.subtitle || heroCfg.subtitle}
               </p>
 
               {/* Search Bar Box with Live College & School Autocomplete + Location Trigger */}
@@ -162,53 +187,42 @@ export default function HomePage() {
                   value={searchQuery}
                   onChange={setSearchQuery}
                   onSubmit={handleSearchSubmit}
-                  placeholder="Search school, college or city (e.g. Pune, RVCE, Doon)..."
+                  placeholder={heroCfg.searchPlaceholder || "Search school, college or city (e.g. Pune, RVCE, Doon)..."}
                   rightSlot={
                     <button
                       type="button"
                       onClick={() => setIsLocationModalOpen(true)}
                       title="Click to explore all 28 states & top cities"
+                      style={heroCfg.style?.buttonColor ? { backgroundColor: heroCfg.style.buttonColor, color: heroCfg.style.buttonTextColor || "#ffffff" } : undefined}
                       className="bg-primary-container hover:bg-primary text-on-primary font-semibold text-sm px-6 py-3.5 rounded-xl shadow-sm hover:shadow-md active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 flex-shrink-0 group cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-lg">
                         location_on
                       </span>
-                      <span>{selectedLocation !== "All India" ? selectedLocation : "Location"}</span>
+                      <span>{selectedLocation !== "All India" ? selectedLocation : (heroCfg.locationLabel || "Location")}</span>
                     </button>
                   }
                 />
               </div>
 
               {/* 3 Stat Metrics */}
+              {heroStatsCfg.visible !== false && (
               <div
                 className="animate-fade-in-up grid grid-cols-3 gap-2 sm:gap-3 md:gap-6 w-full max-w-xl"
                 style={{ animationDelay: "450ms" }}
               >
-                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
-                    14,500+
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
-                    Institutes
-                  </span>
-                </div>
-                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
-                    28
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
-                    States
-                  </span>
-                </div>
-                <div className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
-                  <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
-                    350+
-                  </span>
-                  <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
-                    Cities
-                  </span>
-                </div>
+                {heroStatsCfg.items.slice(0, 3).map((st, idx) => (
+                  <div key={idx} className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
+                    <span className="font-serif text-xl sm:text-2xl md:text-3xl text-primary font-bold tracking-tight group-hover:scale-105 transition-transform duration-300 inline-block">
+                      {formatAutoStat(st)}
+                    </span>
+                    <span className="text-[10px] sm:text-[11px] font-bold text-on-surface-variant mt-1 uppercase tracking-wider">
+                      {st.label}
+                    </span>
+                  </div>
+                ))}
               </div>
+              )}
             </div>
 
             {/* Right Hero Collage & Architectural Arches */}
@@ -222,9 +236,11 @@ export default function HomePage() {
               <div className="animate-float-slow absolute left-2 sm:left-6 bottom-2 sm:bottom-4 w-44 sm:w-60 h-[220px] sm:h-[320px] bg-secondary-container rounded-t-[90px] sm:rounded-t-[120px] rounded-b-2xl opacity-95 shadow-lg transform -rotate-3 overflow-hidden flex flex-col justify-end p-4 sm:p-6 hover:rotate-0 transition-transform duration-500">
                 <div className="text-on-primary">
                   <span className="font-serif text-2xl sm:text-3xl md:text-4xl leading-none font-bold block mb-1">
-                    99.4%
+                    {heroStatsCfg.items[3]?.value || "99.4%"}
                   </span>
-                  <span className="text-[11px] sm:text-xs font-semibold opacity-90 block">Parent Satisfaction Rate</span>
+                  <span className="text-[11px] sm:text-xs font-semibold opacity-90 block">
+                    {heroStatsCfg.items[3]?.label || "Parent Satisfaction Rate"}
+                  </span>
                 </div>
               </div>
 
@@ -234,12 +250,12 @@ export default function HomePage() {
                 <img
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   alt="Student on collegiate campus"
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuCcTWdDBkW5neKYtw2PANyUFUeQ_P1S4MCqibrC9Ow7YyiSrCAgkCGTPUaDYXV_3h3_a6jvemmU7SRTLTsJCGhrnVqfGRtpd-uWLwi-D8nlCnX8lk5sbjNS6sCfBc3Oklni0W5mS86TZZ8sL64bCVkUozpdScK1qZ_AUZLAtwGZ09keflxfXrY82J_WeUluk0_kzEOzNfIuDdLFsgROiZ7OCsDKCN_KjqJk6wgrs58X"
+                  src={heroCfg.image && heroCfg.image !== "/hero-campus.jpg" ? heroCfg.image : "https://lh3.googleusercontent.com/aida-public/AB6AXuCcTWdDBkW5neKYtw2PANyUFUeQ_P1S4MCqibrC9Ow7YyiSrCAgkCGTPUaDYXV_3h3_a6jvemmU7SRTLTsJCGhrnVqfGRtpd-uWLwi-D8nlCnX8lk5sbjNS6sCfBc3Oklni0W5mS86TZZ8sL64bCVkUozpdScK1qZ_AUZLAtwGZ09keflxfXrY82J_WeUluk0_kzEOzNfIuDdLFsgROiZ7OCsDKCN_KjqJk6wgrs58X"}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-on-background/70 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 text-on-primary">
-                  <p className="font-bold text-sm">Campus Discovery Tour</p>
-                  <p className="text-xs opacity-90">Dehradun, Pune &amp; Mumbai</p>
+                  <p className="font-bold text-sm">{heroCfg.tourCard?.title || "Campus Discovery Tour"}</p>
+                  <p className="text-xs opacity-90">{heroCfg.tourCard?.subtitle || "Dehradun, Pune & Mumbai"}</p>
                 </div>
               </div>
 
@@ -525,29 +541,34 @@ export default function HomePage() {
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant bg-surface-container px-3 py-1.5 rounded-full border border-primary-container/10">
                 <span className="w-2 h-2 rounded-full bg-secondary-container animate-ping" />
-                Live Featured Placement
+                {featuredCfg.badge || "Live Featured Placement"}
               </span>
             </div>
           </div>
 
           {/* Horizontal Cards Stack */}
           <div className="flex flex-col gap-6">
-            {featuredItems.length > 0 ? (
-              featuredItems.slice(0, 4).map((item) => {
-                const detailHref = item.kind === "boarding_school" ? `/boarding-schools/${item.slug}` : `/college/${item.slug}`;
-                const badgeLabel = item.badge || (item.kind === "boarding_school" ? "Featured Boarding School" : `${selectedCategory} Featured`);
+            {(featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems).length > 0 ? (
+              (featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems).slice(0, 6).map((item: any) => {
+                const detailHref = item.link || `/college/${item.slug}`;
+                const badgeLabel = item.badge || (item.kind === "boarding_school" ? "Featured Boarding School" : `${item.category || selectedCategory} Featured`);
                 return (
                   <div
                     key={`${item.kind}-${item.id}`}
                     className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30"
                   >
                     <div className="w-full lg:w-72 h-44 rounded-xl overflow-hidden flex-shrink-0 relative bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center p-5 text-white">
-                      <div className="text-center">
-                        <span className="material-symbols-outlined text-4xl mb-1 opacity-90">
-                          {item.kind === "boarding_school" ? "school" : "account_balance"}
-                        </span>
-                        <p className="text-xs font-bold uppercase tracking-wider opacity-90 line-clamp-1">{item.city || item.state}</p>
-                      </div>
+                      {item.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={item.image} alt={item.name} className="w-full h-full object-cover absolute inset-0" />
+                      ) : (
+                        <div className="text-center">
+                          <span className="material-symbols-outlined text-4xl mb-1 opacity-90">
+                            {item.kind === "boarding_school" ? "school" : "account_balance"}
+                          </span>
+                          <p className="text-xs font-bold uppercase tracking-wider opacity-90 line-clamp-1">{item.city || item.state}</p>
+                        </div>
+                      )}
                       <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
                         {badgeLabel}
                       </div>
@@ -555,24 +576,30 @@ export default function HomePage() {
                     <div className="flex-1 flex flex-col justify-center min-w-0">
                       <div className="flex items-center gap-3 mb-1">
                         <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
-                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> {item.city}, {item.state}
+                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> {[item.city, item.state].filter(Boolean).join(", ")}
                         </span>
                         <span className="text-outline-variant">•</span>
                         <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
                           <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                           <span className="text-on-surface">{Number(item.rating || 4.6).toFixed(1)}</span>
-                          <span className="text-on-surface-variant font-normal">Verified Partner</span>
+                          <span className="text-on-surface-variant font-normal">
+                            {item.reviews ? `(${item.reviews} reviews)` : "Verified Partner"}
+                          </span>
                         </div>
                       </div>
                       <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
                         {item.name}
                       </h3>
                       <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
-                        Featured {item.kind === "boarding_school" ? "residential campus" : "higher education institution"} in {item.city}, {item.state} with verified admissions, fees, and direct enquiry support.
+                        {item.description || `Featured ${item.kind === "boarding_school" ? "residential campus" : "higher education institution"} in ${item.city}, ${item.state} with verified admissions, fees, and direct enquiry support.`}
                       </p>
                       <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Featured Partner</span>
-                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">Direct Enquiry</span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">
+                          {item.metric1Label ? `${item.metric1Label}: ${item.metric1Value}` : "Featured Partner"}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">
+                          {item.metric2Label ? `${item.metric2Label}: ${item.metric2Value}` : "Direct Enquiry"}
+                        </span>
                       </div>
                     </div>
                     <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
@@ -763,36 +790,39 @@ export default function HomePage() {
           <div className="bg-secondary-fixed rounded-[24px] p-8 md:p-12 shadow-sm hover:shadow-lg transition-all duration-300 flex flex-col lg:flex-row items-center justify-between gap-8 relative overflow-hidden border border-secondary/10 group">
             <div className="flex items-start gap-6 relative z-10">
               <div className="w-14 h-14 rounded-2xl bg-secondary-container text-on-primary flex items-center justify-center flex-shrink-0 shadow-md group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300">
-                <span className="material-symbols-outlined text-3xl">domain_add</span>
+                <span className="material-symbols-outlined text-3xl">{instCta.icon || "domain_add"}</span>
               </div>
               <div className="flex flex-col">
                 <span className="text-xs font-bold text-secondary uppercase tracking-wider mb-1">
-                  For Principals, Deans &amp; Registrars
+                  {instCta.tag || "For Principals, Deans & Registrars"}
                 </span>
                 <h3 className="font-serif text-2xl md:text-3xl text-on-surface font-bold tracking-tight mb-2">
-                  Run a school or college? List your institute.
+                  {instCta.heading || "Run a school or college? List your institute."}
                 </h3>
                 <p className="text-sm text-on-surface-variant max-w-xl">
-                  Join 14,000+ verified educational leaders reaching prospective students and parents directly. Zero unverified leads, transparent reporting, and institutional verification badges.
+                  {instCta.description}
                 </p>
               </div>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-4 flex-shrink-0 w-full lg:w-auto relative z-10">
               <Link
-                href="/institution-login"
+                href={instCta.button1?.link || "/register?role=school"}
+                style={instCta.style?.buttonColor ? { backgroundColor: instCta.style.buttonColor, color: instCta.style.buttonTextColor || "#ffffff" } : undefined}
                 className="w-full sm:w-auto inline-flex items-center justify-center text-sm font-semibold text-on-primary bg-primary-container hover:bg-primary active:scale-95 px-8 py-4 rounded-xl shadow-md transition-all gap-2 group/btn"
               >
-                <span>Register Institute Now</span>
+                <span>{instCta.button1?.text || "Claim or Register Campus"}</span>
                 <span className="material-symbols-outlined text-base group-hover/btn:translate-x-1 transition-transform">
                   arrow_forward
                 </span>
               </Link>
-              <a
-                href="tel:1800202338"
-                className="w-full sm:w-auto inline-flex items-center justify-center text-sm font-semibold text-primary bg-surface-container-lowest/80 hover:bg-surface-container-lowest active:scale-95 px-6 py-4 rounded-xl shadow-sm transition-all"
-              >
-                <span>Download Brochure Guide</span>
-              </a>
+              {instCta.button2?.text && (
+                <Link
+                  href={instCta.button2?.link || "/institution-login"}
+                  className="w-full sm:w-auto inline-flex items-center justify-center text-sm font-semibold text-primary bg-surface-container-lowest/80 hover:bg-surface-container-lowest active:scale-95 px-6 py-4 rounded-xl shadow-sm transition-all"
+                >
+                  <span>{instCta.button2.text}</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>

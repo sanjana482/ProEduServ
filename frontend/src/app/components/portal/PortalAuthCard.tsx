@@ -12,6 +12,7 @@ import {
   type CaptchaChallenge,
   type PortalUser,
 } from "../../lib/portalApi";
+import { useHomepageCms } from "../../lib/useHomepageCms";
 import "./portal-auth.css";
 
 type Role = "parent" | "school";
@@ -150,6 +151,8 @@ export default function PortalAuthCard({
   const router = useRouter();
   const searchParams = useSearchParams();
   const cardRef = useRef<HTMLElement | null>(null);
+  const { cms } = useHomepageCms();
+  const loginCms = cms.loginPage;
 
   const initialRole: Role =
     defaultRole || (searchParams.get("role") === "school" ? "school" : "parent");
@@ -591,18 +594,18 @@ export default function PortalAuthCard({
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-sm">
-            {role === "school" ? "Institution Portal" : "Parent Portal"}
+            {role === "school" ? (loginCms?.schoolLabel || "Institution Portal") : (loginCms?.parentLabel || "Parent Portal")}
           </span>
         </div>
 
         <div className="relative z-10 text-center space-y-2.5 mt-4 px-2">
           <h2 className="font-serif text-3xl font-bold leading-tight drop-shadow-sm">
-            {role === "school" ? "Institution Owner Portal" : "Welcome to ProEduServ"}
+            {role === "school" ? (loginCms?.schoolLabel || "Institution Owner Portal") : (loginCms?.heading || "Welcome to ProEduServ")}
           </h2>
           <p className="text-sm text-purple-100 leading-relaxed max-w-xs mx-auto">
             {role === "school"
               ? "Manage your institution profile, unlock verified student enquiries, and boost admissions."
-              : "Shortlist verified colleges & boarding schools, compare fees, and track enquiries."}
+              : (loginCms?.subtitle || "Shortlist verified colleges & boarding schools, compare fees, and track enquiries.")}
           </p>
         </div>
 
@@ -1231,12 +1234,12 @@ export default function PortalAuthCard({
               </svg>
             </div>
             <h2 className="st" style={{ ["--s" as any]: 0 }}>
-              {role === "school" ? "Hello, partner!" : "Hello, parent!"}
+              {role === "school" ? (loginCms?.schoolLabel || "Hello, partner!") : (loginCms?.heading || "Hello, parent!")}
             </h2>
             <p className="st" style={{ ["--s" as any]: 1 }}>
               {role === "school"
                 ? "Manage your institute profile, enquiries and admissions from one dashboard."
-                : "Track every school & college application with clarity and confidence. New here? Start in a minute."}
+                : (loginCms?.subtitle || "Track every school & college application with clarity and confidence. New here? Start in a minute.")}
             </p>
             <button type="button" className="pes-ghost st" style={{ ["--s" as any]: 2 }} onClick={handleFlip}>
               Create account

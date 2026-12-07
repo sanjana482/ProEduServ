@@ -1148,10 +1148,50 @@ def superadmin_redirects(request, rule_id=None):
 @permission_classes([AllowAny])
 def public_site_config(request):
     ensure_defaults()
-    keys = ["contact_settings", "home_seo", "popup_config"]
+    keys = ["contact_settings", "home_seo", "popup_config", "homepage_cms"]
     out = {}
     for cfg in SiteConfig.objects.filter(key__in=keys):
         out[cfg.key] = cfg.value
+
+    # Live DB stats for Auto counters (Hero, States, Branches, CTA)
+    try:
+        col_qs = College.objects.all()
+        bs_qs = BoardingSchool.objects.all()
+        total_colleges = col_qs.count()
+        total_boarding = bs_qs.count()
+        total_institutes = total_colleges + total_boarding
+
+        col_states = list(col_qs.exclude(state="").values_list("state", flat=True))
+        bs_states = list(bs_qs.exclude(state="").values_list("state", flat=True))
+        state_counts = {}
+        for st in col_states + bs_states:
+            k = str(st).strip()
+            if k:
+                state_counts[k] = state_counts.get(k, 0) + 1
+
+        col_cities = set(str(c).strip().lower() for c in col_qs.exclude(city="").values_list("city", flat=True) if str(c).strip())
+        bs_cities = set(str(c).strip().lower() for c in bs_qs.exclude(city="").values_list("city", flat=True) if str(c).strip())
+        all_cities = col_cities | bs_cities
+
+        out["db_stats"] = {
+            "totalInstitutes": total_institutes,
+            "totalColleges": total_colleges,
+            "totalBoarding": total_boarding,
+            "totalStates": max(len(state_counts), 28) if state_counts else 28,
+            "actualStates": len(state_counts),
+            "totalCities": len(all_cities),
+            "stateCounts": state_counts,
+        }
+    except Exception:
+        out["db_stats"] = {
+            "totalInstitutes": 0,
+            "totalColleges": 0,
+            "totalBoarding": 0,
+            "totalStates": 28,
+            "actualStates": 0,
+            "totalCities": 0,
+            "stateCounts": {},
+        }
     return Response(out)
 
 
@@ -1906,3 +1946,78 @@ def superadmin_review_decide(request, review_id):
                 "/parent?tab=reviews",
             )
     return Response({"ok": True, "status": rev.status, "isApproved": rev.is_approved})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def superadmin_institutions_picker(request):
+    denied = _require_admin_perm(request, "overview", "view")
+    if denied:
+        return denied
+    cat = (request.GET.get("category") or "engineering").strip().lower()
+    q = (request.GET.get("q") or "").strip()
+    results = []
+
+    if cat == "boarding":
+        qs = BoardingSchool.objects.all()
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))
+        for b in qs.order_by("-rating", "name")[:30]:
+            results.append({
+                "id": f"boarding-{b.id}",
+                "rawId": b.id,
+                "kind": "boarding_school",
+                "category": "Boarding School",
+                "name": b.name,
+                "slug": b.slug,
+                "city": b.city or "",
+                "state": b.state or "",
+                "rating": float(b.rating or 4.5),
+                "reviews": 0,
+                "image": b.cover_image_url or b.logo_url or "",
+                "badge": ", ".join(b.boards or []) or b.boarding_type or "Boarding",
+                "description": (b.description or "")[:160],
+                "metric1Label": "Annual Fee",
+                "metric1Value": f"₹{int(b.annual_fee_min_inr):,}" if b.annual_fee_min_inr else "On Request",
+                "metric2Label": "Grades",
+                "metric2Value": b.grades_offered or "K–XII",
+                "link": f"/college/{b.slug}",
+            })
+    else:
+        qs = College.objects.all()
+        if cat == "management":
+            qs = qs.filter(
+                Q(sections__icontains="management")
+                | Q(streams__icontains="management")
+                | Q(streams__icontains="mba")
+            )
+        elif cat == "engineering":
+            qs = qs.filter(
+                Q(sections__icontains="engineering")
+                | Q(streams__icontains="engineering")
+                | Q(streams__icontains="b.tech")
+            )
+        if q:
+            qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))
+        for c in qs.order_by("-rating", "name")[:30]:
+            results.append({
+                "id": f"college-{c.id}",
+                "rawId": c.id,
+                "kind": "college",
+                "category": "Management" if cat == "management" else "Engineering",
+                "name": c.name,
+                "slug": c.slug,
+                "city": c.city or "",
+                "state": c.state or "",
+                "rating": float(c.rating or 4.5),
+                "reviews": 0,
+                "image": c.cover_image_url or c.logo_url or "",
+                "badge": f"Estd. {c.established_year}" if c.established_year else (c.ownership or "Verified"),
+                "description": (c.description or "")[:160],
+                "metric1Label": "Min Fee",
+                "metric1Value": f"₹{int(c.min_fee_inr):,}" if c.min_fee_inr else "Check Fees",
+                "metric2Label": "Avg CTC",
+                "metric2Value": f"₹{c.average_package_lpa} LPA" if c.average_package_lpa else (c.city or "India"),
+                "link": f"/college/{c.slug}",
+            })
+    return Response({"results": results})

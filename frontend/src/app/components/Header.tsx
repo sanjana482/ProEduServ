@@ -6,9 +6,14 @@ import { useState, useEffect } from "react";
 import Logo from "./Logo";
 import LocationModal from "./LocationModal";
 import { readPreference, savePreference, type CategoryLabel } from "../lib/preferences";
+import { useHomepageCms } from "../lib/useHomepageCms";
+import { styleToCss } from "../lib/homepageCms";
 
 export default function Header() {
   const pathname = usePathname();
+  const { cms } = useHomepageCms();
+  const navCfg = cms.navbar;
+  const mobileCfg = cms.mobileNav;
   const [mobileInstitutesSheetOpen, setMobileInstitutesSheetOpen] = useState(false);
   const [selectedState, setSelectedState] = useState<string>("");
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -57,6 +62,7 @@ export default function Header() {
     ? selectedState.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")
     : "";
 
+  const institutesDropdown = navCfg.items.find((i) => i.label.toLowerCase().includes("institute"))?.children;
   const instituteCategories: Array<{
     id: "boarding" | "engineering" | "management";
     prefLabel: CategoryLabel;
@@ -68,26 +74,26 @@ export default function Header() {
     {
       id: "boarding",
       prefLabel: "Boarding Schools",
-      label: "Boarding Schools",
-      desc: selectedState ? `In ${selectedState} • CBSE, ICSE & IB` : "CBSE, ICSE, IB & Cambridge Residential",
-      href: stateSlug ? `/boarding-schools/${stateSlug}` : "/boarding-schools",
-      icon: "school",
+      label: institutesDropdown?.[0]?.title || "Boarding Schools",
+      desc: selectedState ? `In ${selectedState} • CBSE, ICSE & IB` : (institutesDropdown?.[0]?.subtitle || "CBSE, ICSE, IB & Cambridge Residential"),
+      href: stateSlug ? `/boarding-schools/${stateSlug}` : (institutesDropdown?.[0]?.link || "/boarding-schools"),
+      icon: institutesDropdown?.[0]?.icon || "school",
     },
     {
       id: "engineering",
       prefLabel: "Engineering (B.Tech)",
-      label: "Engineering Colleges",
-      desc: selectedState ? `In ${selectedState} • B.Tech & Autonomous` : "IITs, NITs, B.Tech & Autonomous",
-      href: stateSlug ? `/engineering-colleges/${stateSlug}` : "/engineering-colleges",
-      icon: "memory",
+      label: institutesDropdown?.[1]?.title || "Engineering Colleges",
+      desc: selectedState ? `In ${selectedState} • B.Tech & Autonomous` : (institutesDropdown?.[1]?.subtitle || "IITs, NITs, B.Tech & Autonomous"),
+      href: stateSlug ? `/engineering-colleges/${stateSlug}` : (institutesDropdown?.[1]?.link || "/engineering-colleges"),
+      icon: institutesDropdown?.[1]?.icon || "memory",
     },
     {
       id: "management",
       prefLabel: "Management (MBA)",
-      label: "Management Colleges",
-      desc: selectedState ? `In ${selectedState} • MBA / PGDM & B-Schools` : "IIMs, MBA / PGDM & Top B-Schools",
-      href: stateSlug ? `/management-colleges/${stateSlug}` : "/management-colleges",
-      icon: "business_center",
+      label: institutesDropdown?.[2]?.title || "Management Colleges",
+      desc: selectedState ? `In ${selectedState} • MBA / PGDM & B-Schools` : (institutesDropdown?.[2]?.subtitle || "IIMs, MBA / PGDM & Top B-Schools"),
+      href: stateSlug ? `/management-colleges/${stateSlug}` : (institutesDropdown?.[2]?.link || "/management-colleges"),
+      icon: institutesDropdown?.[2]?.icon || "business_center",
     },
   ];
 
@@ -108,7 +114,10 @@ export default function Header() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 w-full z-50 shadow-[0_1px_8px_rgba(91,42,134,0.06)] bg-surface-container-lowest/95 backdrop-blur-md border-b border-primary-container/10">
+      <header
+        className="fixed top-0 left-0 w-full z-50 shadow-[0_1px_8px_rgba(91,42,134,0.06)] bg-surface-container-lowest/95 backdrop-blur-md border-b border-primary-container/10"
+        style={styleToCss(navCfg.style)}
+      >
         <div className="h-16 md:h-20 max-w-7xl mx-auto px-3.5 sm:px-4 md:px-6 flex items-center justify-between gap-3">
           {/* Left: Logo */}
           <div className="flex items-center flex-shrink-0">
@@ -221,13 +230,20 @@ export default function Header() {
             </Link>
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("proeduserv-counsellor"))}
+              onClick={() => {
+                if (navCfg.ctaLink && !navCfg.ctaLink.startsWith("#")) {
+                  window.location.href = navCfg.ctaLink;
+                } else {
+                  window.dispatchEvent(new CustomEvent("proeduserv-counsellor"));
+                }
+              }}
+              style={navCfg.style?.buttonColor ? { backgroundColor: navCfg.style.buttonColor, color: navCfg.style.buttonTextColor || "#ffffff" } : undefined}
               className="inline-flex items-center justify-center font-label-md text-xs sm:text-sm text-on-primary bg-primary-container hover:bg-primary px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl shadow-[0_2px_8px_rgba(91,42,134,0.15)] transition-all hover:-translate-y-0.5 gap-1.5 font-semibold cursor-pointer"
             >
               <span className="material-symbols-outlined text-base leading-none">support_agent</span>
               <span className="sm:hidden">Counselor</span>
               <span className="hidden sm:inline md:hidden">Counselor</span>
-              <span className="hidden md:inline">Talk to Counselor</span>
+              <span className="hidden md:inline">{navCfg.ctaText || "Talk to Counselor"}</span>
             </button>
           </div>
         </div>
@@ -236,6 +252,7 @@ export default function Header() {
       {/* ================================================================= */}
       {/* MOBILE BOTTOM NAVIGATION BAR (App-Style Dock)                     */}
       {/* ================================================================= */}
+      {mobileCfg?.visible !== false && (
       <nav
         aria-label="Mobile Bottom Navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface-container-lowest/95 backdrop-blur-lg border-t border-primary-container/15 shadow-[0_-4px_24px_rgba(67,13,110,0.1)] pb-[env(safe-area-inset-bottom,0px)]"
@@ -336,10 +353,11 @@ export default function Header() {
                 account_circle
               </span>
             </span>
-            <span className="text-[11px] leading-none">{dashboardHref ? "Profile" : "Login"}</span>
+            <span className="text-[11px] leading-none">{dashboardHref ? "Profile" : (mobileCfg?.items?.[3]?.label || "Login")}</span>
           </Link>
         </div>
       </nav>
+      )}
 
       {/* ================================================================= */}
       {/* MOBILE INSTITUTES BOTTOM SHEET DRAWER                             */}

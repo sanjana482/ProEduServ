@@ -20,6 +20,7 @@ import { aqApi as api } from '../../lib/aqApi';
 import { InstitutionRepeaterEditor } from './InstitutionRepeaterEditor';
 import { AddInstitutionWizard } from './AddInstitutionWizard';
 import { SuperAdminEnterpriseTabs, type EnterpriseTabId } from './SuperAdminEnterpriseTabs';
+import { HomepageControlEditor } from './HomepageControlEditor';
 import { NotificationBell } from '../portal/NotificationBell';
 
 type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | EnterpriseTabId;
@@ -932,9 +933,13 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
         )}
 
+        {tab === 'cms' && (
+          <HomepageControlEditor onNotify={(m) => setMsg(m)} />
+        )}
+
         {tab === 'cms' && cms && (
           <form onSubmit={handleSaveCms} className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-6">
-            <h2 className="text-xl font-semibold">Edit Homepage Content</h2>
+            <h2 className="text-xl font-semibold">Legacy City &amp; Course Image Overrides</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <input value={cms.hero_tag || ''} onChange={(e) => setCms({ ...cms, hero_tag: e.target.value })} placeholder="Hero Tag" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={cms.hero_title || ''} onChange={(e) => setCms({ ...cms, hero_title: e.target.value })} placeholder="Hero Title" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />

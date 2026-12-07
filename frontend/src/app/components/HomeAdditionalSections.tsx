@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import EngineeringDiscoveryWidgets from "./EngineeringDiscoveryWidgets";
 import { readPreference, PREF_EVENT } from "../lib/preferences";
+import { useHomepageCms } from "../lib/useHomepageCms";
+import { styleToCss } from "../lib/homepageCms";
 
 interface ShowcaseItem {
   id: number;
@@ -27,6 +29,7 @@ interface BlogItem {
 }
 
 export default function HomeAdditionalSections() {
+  const { cms } = useHomepageCms();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
   const [recommendedItems, setRecommendedItems] = useState<ShowcaseItem[]>([]);
@@ -251,8 +254,8 @@ export default function HomeAdditionalSections() {
           {/* Recommended Institutes Grid (Dynamic from Super Admin / Plan Purchases) */}
           {recommendedItems.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              {recommendedItems.slice(0, 4).map((item) => {
-                const detailHref = item.kind === "boarding_school" ? `/boarding-schools/${item.slug}` : `/college/${item.slug}`;
+              {(cms.recommended?.mode === "manual" && cms.recommended?.items?.length ? cms.recommended.items : recommendedItems).slice(0, 4).map((item: any) => {
+                const detailHref = item.link || `/college/${item.slug}`;
                 return (
                   <div
                     key={`${item.kind}-${item.id}`}
@@ -352,7 +355,7 @@ export default function HomeAdditionalSections() {
 
               <div className="p-5 pt-0">
                 <Link
-                  href="/boarding-schools"
+                  href="/college/mayo-college-ajmer"
                   className="w-full bg-purple-50 hover:bg-primary-container text-primary hover:text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-purple-200"
                 >
                   <span>View Campus Profile</span>
@@ -529,7 +532,7 @@ export default function HomeAdditionalSections() {
 
               <div className="p-5 pt-0">
                 <Link
-                  href="/boarding-schools"
+                  href="/college/woodstock-school-mussoorie"
                   className="w-full bg-emerald-50 hover:bg-emerald-800 text-emerald-900 hover:text-white text-xs font-bold py-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 border border-emerald-200"
                 >
                   <span>Explore Woodstock</span>
@@ -627,9 +630,9 @@ export default function HomeAdditionalSections() {
                   </div>
                 </div>
                 <Link
-                  href="/boarding-schools"
+                  href="/blog"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="Explore Boarding Schools"
+                  title="Read Admission Blogs"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
@@ -662,9 +665,9 @@ export default function HomeAdditionalSections() {
                   </div>
                 </div>
                 <Link
-                  href="/top-engineering-colleges"
+                  href="/blog"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-secondary-container hover:text-white text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="Explore Engineering Colleges"
+                  title="Read Engineering Blogs"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
@@ -697,9 +700,9 @@ export default function HomeAdditionalSections() {
                   </div>
                 </div>
                 <Link
-                  href="/top-management-colleges"
+                  href="/blog"
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-emerald-500 hover:text-white text-white flex items-center justify-center transition-all flex-shrink-0"
-                  title="Explore Management Colleges"
+                  title="Read Management Blogs"
                 >
                   <span className="material-symbols-outlined text-base">arrow_forward</span>
                 </Link>
@@ -763,10 +766,10 @@ export default function HomeAdditionalSections() {
               </div>
               <div className="px-6 pb-6">
                 <Link
-                  href="/boarding-schools"
+                  href="/college/the-doon-school-dehradun"
                   className="w-full bg-primary hover:bg-primary-container text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
                 >
-                  <span>Explore Boarding Schools</span>
+                  <span>View Doon School Profile</span>
                   <span className="material-symbols-outlined text-sm">arrow_forward</span>
                 </Link>
               </div>
@@ -841,10 +844,10 @@ export default function HomeAdditionalSections() {
               </div>
               <div className="px-6 pb-6">
                 <Link
-                  href="/top-management-colleges"
+                  href="/college/sibm-pune"
                   className="w-full bg-indigo-700 hover:bg-indigo-800 text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
                 >
-                  <span>Explore Management Colleges</span>
+                  <span>View SIBM Pune Profile</span>
                   <span className="material-symbols-outlined text-sm">arrow_forward</span>
                 </Link>
               </div>
@@ -854,58 +857,74 @@ export default function HomeAdditionalSections() {
       </section>
 
       {/* SECTION: Animated Free Admissions Counselling Banner */}
-      <section className="w-full py-16 md:py-20 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white relative overflow-hidden">
+      {cms.counsellingCta?.style?.visible !== false && (
+      <section
+        className="w-full py-16 md:py-20 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white relative overflow-hidden"
+        style={styleToCss(cms.counsellingCta?.style)}
+      >
         <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-purple-400/20 blur-3xl animate-pulse pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-orange-400/20 blur-3xl animate-pulse pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="max-w-2xl space-y-3 text-center lg:text-left">
             <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#ffb580] bg-white/10 px-3.5 py-1.5 rounded-full">
               <span className="w-2 h-2 rounded-full bg-[#fc7129] animate-ping" />
-              100% Free &amp; Unbiased Guidance
+              {cms.counsellingCta?.label || "100% Free & Unbiased Guidance"}
             </span>
             <h2 className="font-serif text-3xl md:text-4xl font-bold leading-tight">
-              Not sure which {selectedCategory === "Boarding Schools" ? "boarding school" : selectedCategory === "Management" ? "MBA / PGDM college" : "engineering college"} fits best?
+              {cms.counsellingCta?.heading || `Not sure which ${selectedCategory === "Boarding Schools" ? "boarding school" : selectedCategory === "Management" ? "MBA / PGDM college" : "engineering college"} fits best?`}
             </h2>
             <p className="text-sm md:text-base text-purple-100 leading-relaxed">
-              Talk to an experienced ProEduServ Counsellor for personalized shortlisting, fee-ROI comparison, cutoff insights, and campus visit scheduling.
+              {cms.counsellingCta?.description || "Talk to an experienced ProEduServ Counsellor for personalized shortlisting, fee-ROI comparison, cutoff insights, and campus visit scheduling."}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-4 shrink-0">
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent("proeduserv-counsellor"))}
+              onClick={() => {
+                const link = cms.counsellingCta?.button1?.link;
+                if (link && !link.startsWith("#")) {
+                  window.location.href = link;
+                } else {
+                  window.dispatchEvent(new CustomEvent("proeduserv-counsellor"));
+                }
+              }}
+              style={cms.counsellingCta?.style?.buttonColor ? { backgroundColor: cms.counsellingCta.style.buttonColor, color: cms.counsellingCta.style.buttonTextColor || "#ffffff" } : undefined}
               className="px-7 py-4 rounded-2xl bg-[#fc7129] hover:bg-[#e8611c] text-white font-bold text-sm shadow-xl hover:shadow-2xl hover:-translate-y-0.5 active:scale-95 transition-all flex items-center gap-2.5 cursor-pointer"
             >
               <span className="material-symbols-outlined text-xl animate-bounce">support_agent</span>
-              <span>Talk to a Counsellor Now</span>
+              <span>{cms.counsellingCta?.button1?.text || "Talk to a Counsellor Now"}</span>
             </button>
-            <Link
-              href="/states"
-              className="px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition-all"
-            >
-              Browse by State
-            </Link>
+            {cms.counsellingCta?.button2?.text && (
+              <Link
+                href={cms.counsellingCta.button2.link || "/states"}
+                className="px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm transition-all"
+              >
+                {cms.counsellingCta.button2.text}
+              </Link>
+            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* SECTION: Frequently Asked Questions (FAQ) */}
-      <section className="w-full py-20 md:py-28 bg-[#fdf9ff]">
+      {cms.faq?.style?.visible !== false && (
+      <section className="w-full py-20 md:py-28 bg-[#fdf9ff]" style={styleToCss(cms.faq?.style)}>
         <div className="max-w-5xl mx-auto px-4 md:px-6">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2 px-3 py-1 bg-purple-100 text-primary w-fit mx-auto rounded-full">
-              Clarity &amp; Assurance
+              {cms.faq?.label || "Clarity & Assurance"}
             </span>
             <h2 className="font-serif text-3xl md:text-5xl text-on-surface font-bold mb-4">
-              Frequently Asked Questions
+              {cms.faq?.heading || "Frequently Asked Questions"}
             </h2>
             <p className="text-base text-on-surface-variant">
-              Transparent answers to help students and parents navigate admissions with complete confidence.
+              {cms.faq?.subtext || "Transparent answers to help students and parents navigate admissions with complete confidence."}
             </p>
           </div>
 
           <div className="flex flex-col gap-4">
-            {(customHomeFaqs.length > 0 ? customHomeFaqs : faqs).map((faq, idx) => {
+            {(customHomeFaqs.length > 0 ? customHomeFaqs : (cms.faq?.items?.length ? cms.faq.items.map((x, i) => ({ q: x.question, a: x.answer, accent: i % 2 === 0 ? "primary" : "secondary" })) : faqs)).map((faq, idx) => {
               const isOpen = openFaq === idx;
               const isPrimary = faq.accent === "primary";
               return (
@@ -947,6 +966,7 @@ export default function HomeAdditionalSections() {
           </div>
         </div>
       </section>
+      )}
     </>
   );
 }
