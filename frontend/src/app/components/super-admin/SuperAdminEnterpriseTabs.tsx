@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { aqApi as api } from '../../lib/aqApi';
 import { API_URL } from '../../lib/api';
+import { RichTextEditor } from './RichTextEditor';
 import {
   CheckCircle2,
   Download,
@@ -895,88 +896,11 @@ export const SuperAdminEnterpriseTabs: React.FC<{
               </div>
             </div>
 
-            {/* Rich Editor Mode + Formatting Toolbar */}
-            <div className="rounded-2xl border border-purple-200 overflow-hidden">
-              <div className="bg-surface-container-low px-3 py-2 border-b border-purple-100 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  {[
-                    { label: 'H1', snip: '\n<h1>Main Heading</h1>\n' },
-                    { label: 'H2', snip: '\n<h2>Section Heading</h2>\n' },
-                    { label: 'H3', snip: '\n<h3>Subheading</h3>\n' },
-                    { label: 'P', snip: '\n<p>Write paragraph text here...</p>\n' },
-                    { label: 'Bold', snip: '<strong>Bold Text</strong>' },
-                    { label: 'Purple Text', snip: '<p style="color:#430d6e;font-weight:600;">Highlighted purple text</p>' },
-                    { label: 'Orange Text', snip: '<p style="color:#fc7129;font-weight:600;">Highlighted orange text</p>' },
-                    { label: 'Green Text', snip: '<p style="color:#059669;font-weight:600;">Highlighted green text</p>' },
-                    { label: 'List', snip: '\n<ul>\n  <li>Point 1</li>\n  <li>Point 2</li>\n</ul>\n' },
-                    {
-                      label: '+ Table',
-                      snip: '\n<table>\n  <thead><tr><th>College / School</th><th>Fees</th><th>Cutoff / Board</th></tr></thead>\n  <tbody>\n    <tr><td>Institute Name</td><td>₹2.5 Lakhs</td><td>95%</td></tr>\n    <tr><td>Institute Name 2</td><td>₹3.1 Lakhs</td><td>90%</td></tr>\n  </tbody>\n</table>\n',
-                    },
-                  ].map((btn) => (
-                    <button
-                      key={btn.label}
-                      type="button"
-                      onClick={() => setNewContent({ ...newContent, body: (newContent.body || '') + btn.snip })}
-                      className="px-2.5 py-1 rounded-lg bg-white border border-purple-200 font-bold text-primary hover:bg-purple-50 cursor-pointer"
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-                  <div className="flex items-center gap-1 ml-1">
-                    <input
-                      value={inlinePhotoUrl}
-                      onChange={(e) => setInlinePhotoUrl(e.target.value)}
-                      placeholder="Photo URL..."
-                      className="w-32 rounded-lg border bg-white px-2 py-1 text-[11px]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!inlinePhotoUrl.trim()) return;
-                        setNewContent({
-                          ...newContent,
-                          body: `${newContent.body || ''}\n<img src="${inlinePhotoUrl.trim()}" alt="Campus photo" />\n`,
-                        });
-                        setInlinePhotoUrl('');
-                      }}
-                      className="px-2 py-1 rounded-lg bg-secondary-container text-white font-bold cursor-pointer"
-                    >
-                      + Photo
-                    </button>
-                  </div>
-                </div>
-                <div className="flex rounded-lg border border-purple-200 bg-white p-0.5 text-[11px] font-bold">
-                  {(['toolbar', 'html', 'preview'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setContentEditorMode(m)}
-                      className={`px-2.5 py-1 rounded-md capitalize cursor-pointer ${
-                        contentEditorMode === m ? 'bg-primary text-white' : 'text-slate-600'
-                      }`}
-                    >
-                      {m === 'toolbar' ? 'Editor' : m === 'html' ? 'Raw HTML' : 'Preview'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {contentEditorMode === 'preview' ? (
-                <div
-                  className="p-5 min-h-[200px] bg-white text-sm space-y-3 [&_h1]:font-serif [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-primary [&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-primary [&_h3]:font-bold [&_h3]:text-primary [&_ul]:list-disc [&_ul]:pl-6 [&_img]:rounded-xl [&_img]:max-h-64 [&_table]:w-full [&_table]:border-collapse [&_th]:bg-primary [&_th]:text-white [&_th]:p-2 [&_td]:border [&_td]:p-2"
-                  dangerouslySetInnerHTML={{ __html: newContent.body || '<p class="text-slate-400">Nothing to preview yet...</p>' }}
-                />
-              ) : (
-                <textarea
-                  value={newContent.body}
-                  onChange={(e) => setNewContent({ ...newContent, body: e.target.value })}
-                  placeholder={contentEditorMode === 'html' ? 'Paste or write full HTML (<h1>, <h2>, <p>, <table>, <img>, inline colors)...' : 'Write your article or use the toolbar above to insert H1, H2, Tables, Colors & Photos...'}
-                  rows={8}
-                  className={`w-full p-3 text-xs focus:outline-none ${contentEditorMode === 'html' ? 'font-mono bg-slate-950 text-emerald-300' : 'bg-white'}`}
-                />
-              )}
-            </div>
+            {/* Visual WYSIWYG Rich Text Editor (with optional HTML Code toggle, Color Picker, Table & Drag-Drop Photo) */}
+            <RichTextEditor
+              value={newContent.body}
+              onChange={(html) => setNewContent({ ...newContent, body: html })}
+            />
 
             <button type="submit" className="w-fit rounded-xl bg-primary hover:bg-primary-container px-5 py-2.5 text-xs font-bold text-white cursor-pointer">
               <Plus className="w-3.5 h-3.5 inline mr-1" />
