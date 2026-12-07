@@ -932,7 +932,7 @@ export default function SchoolDashboardPage() {
                     </div>
                     {school?.slug && schoolApproved && (
                       <Link
-                        href="/boarding-schools"
+                        href={school.kind === "boarding_school" ? `/institution/${school.slug}` : `/college/${school.slug}`}
                         className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20 transition"
                       >
                         <span>View Public Page</span>

@@ -128,21 +128,50 @@ export async function fetchInstitutionsByCategory(
       if (colleges.length > 0) return colleges;
     } else {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
       const res = await fetch(`${API_URL}/institutions/?category=${category}&all=true`, {
         cache: "no-store",
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
-      if (!res.ok) throw new Error(`API error: ${res.status}`);
-      const data = await res.json();
-      const results = Array.isArray(data) ? data : data.results;
-      if (Array.isArray(results) && results.length > 0) {
-        return results.map((item: any) => ({
-          ...item,
-          id: String(item.id),
-          rating: Number(item.rating) || 4.5,
-        }));
+      if (res.ok) {
+        const data = await res.json();
+        const results = Array.isArray(data) ? data : data.results;
+        if (Array.isArray(results) && results.length > 0) {
+          return results.map((item: any) => ({
+            ...item,
+            id: String(item.id),
+            rating: Number(item.rating) || 4.5,
+          }));
+        }
+      }
+      const bsRes = await fetch(`${API_URL}/boarding-schools/?page_size=1000`, { cache: "no-store" });
+      if (bsRes.ok) {
+        const bsData = await bsRes.json();
+        const bsRows = Array.isArray(bsData) ? bsData : bsData.results || [];
+        if (bsRows.length > 0) {
+          return bsRows.map((b: any) => ({
+            id: `bs-${b.id}`,
+            slug: b.slug,
+            name: b.name,
+            category: "boarding",
+            streams: ["Boarding"],
+            shortDescription: b.short_description || b.description || "",
+            state: b.state || "",
+            city: b.city || "",
+            area: b.locality || "",
+            establishedYear: Number(b.established_year) || 0,
+            rating: Number(b.rating) || 4.5,
+            reviewsCount: 0,
+            featured: Boolean(b.is_verified),
+            image: b.cover_image_url || b.logo_url || "/images/school-placeholder.svg",
+            ownership: normalizeOwnership(b.ownership),
+            instituteType: b.boarding_type || "Boarding School",
+            boards: Array.isArray(b.boards) ? b.boards : [],
+            facilities: [],
+            courses: [],
+          }));
+        }
       }
     }
   } catch {

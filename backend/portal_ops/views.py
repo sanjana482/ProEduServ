@@ -935,7 +935,10 @@ def superadmin_content(request):
                         "video_url": c.video_url,
                         "seo_title": c.seo_title,
                         "seo_description": c.seo_description,
+                        "author_name": c.author_name,
                         "status": c.status,
+                        "scheduled_at": c.scheduled_at,
+                        "created_at": c.created_at,
                         "updated_at": c.updated_at,
                     }
                     for c in qs[:200]
@@ -947,6 +950,14 @@ def superadmin_content(request):
     if denied:
         return denied
     d = request.data
+    if d.get("action") == "bulk_publish":
+        ids = d.get("ids") or []
+        sched = d.get("scheduled_at") or None
+        upd = {"status": "scheduled" if sched else "published", "scheduled_at": sched}
+        updated_count = ContentItem.objects.filter(id__in=ids).update(**upd)
+        log_audit(request, "content", "bulk_publish", 0, f"{updated_count} item(s)")
+        return Response({"ok": True, "updated": updated_count})
+
     c = ContentItem.objects.create(
         content_type=d.get("content_type") or "blog",
         title=d.get("title") or "Untitled",
@@ -959,7 +970,9 @@ def superadmin_content(request):
         video_url=d.get("video_url") or "",
         seo_title=d.get("seo_title") or "",
         seo_description=d.get("seo_description") or "",
+        author_name=d.get("author_name") or "ProEduServ Editorial",
         status=d.get("status") or "published",
+        scheduled_at=d.get("scheduled_at") or None,
     )
     create_snapshot("content", c.id, c.title, "create", {}, {"title": c.title, "status": c.status}, request.user.username)
     log_audit(request, "content", "create", c.id, c.title)
@@ -985,7 +998,7 @@ def superadmin_content_detail(request, item_id):
     denied = _require_admin_perm(request, "content", "edit")
     if denied:
         return denied
-    for fld in ["title", "slug", "excerpt", "body", "category", "tags", "image_url", "video_url", "seo_title", "seo_description", "status"]:
+    for fld in ["title", "slug", "excerpt", "body", "category", "tags", "image_url", "video_url", "seo_title", "seo_description", "author_name", "status", "scheduled_at"]:
         if fld in request.data:
             setattr(c, fld, request.data[fld])
     c.save()
@@ -1023,6 +1036,7 @@ def superadmin_landing_pages(request):
                         "introText": lp.intro_text,
                         "overviewText": lp.overview_text,
                         "whyPopularText": lp.why_popular_text,
+                        "customFaqs": lp.custom_faqs or [],
                         "admissionProcessText": lp.admission_process_text,
                         "howToChooseText": lp.how_to_choose_text,
                         "methodologyText": lp.methodology_text,
@@ -1070,6 +1084,7 @@ def superadmin_landing_pages(request):
             "intro_text": d.get("introText") or "",
             "overview_text": d.get("overviewText") or "",
             "why_popular_text": d.get("whyPopularText") or "",
+            "custom_faqs": d.get("customFaqs") if isinstance(d.get("customFaqs"), list) else [],
             "admission_process_text": d.get("admissionProcessText") or "",
             "how_to_choose_text": d.get("howToChooseText") or "",
             "methodology_text": d.get("methodologyText") or "",
@@ -1125,6 +1140,17 @@ def superadmin_redirects(request, rule_id=None):
     )
     log_audit(request, "seo", "redirect", r.id, r.source_path)
     return Response({"ok": True, "id": r.id})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_site_config(request):
+    ensure_defaults()
+    keys = ["contact_settings", "home_seo", "popup_config"]
+    out = {}
+    for cfg in SiteConfig.objects.filter(key__in=keys):
+        out[cfg.key] = cfg.value
+    return Response(out)
 
 
 @api_view(["GET", "POST"])
@@ -1464,7 +1490,10 @@ def smart_search(request):
 def notifications_api(request, notif_id=None):
     user_email = request.user.email if request.user and request.user.is_authenticated else (request.GET.get("email") or "")
     if request.method == "GET":
+        is_admin = bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.is_superuser))
         qs = Notification.objects.filter(Q(user_email="") | Q(user_email__iexact=user_email)) if user_email else Notification.objects.filter(user_email="")
+        if not is_admin:
+            qs = qs.exclude(link__startswith="/super-admin")
         unread = qs.filter(is_read=False).count()
         return Response(
             {

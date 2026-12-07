@@ -84,6 +84,16 @@ export function StateCategoryListingClient({
       .then((data) => {
         if (active && data?.found) {
           setLandingOverride(data);
+          if (data.metaTitle) document.title = data.metaTitle;
+          if (data.metaDescription) {
+            let meta = document.querySelector('meta[name="description"]');
+            if (!meta) {
+              meta = document.createElement('meta');
+              meta.setAttribute('name', 'description');
+              document.head.appendChild(meta);
+            }
+            meta.setAttribute('content', data.metaDescription);
+          }
         }
       })
       .catch(() => {});
@@ -160,7 +170,7 @@ export function StateCategoryListingClient({
   useEffect(() => {
     let alive = true;
     async function load() {
-      if (initialInstitutions && initialInstitutions.length > 0) {
+      if (initialInstitutions && initialInstitutions.length > 10) {
         setLoading(false);
         return;
       }
@@ -578,19 +588,19 @@ export function StateCategoryListingClient({
 
           {/* Big Bold Heading with Animated Orange Square Dot */}
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[68px] text-white font-extrabold tracking-tight leading-[1.04] mt-2 animate-fade-in-up">
-            Best {CAT_TITLE_MAP[activeCategory]} in{" "}
-            <span className="block sm:inline">{locationTitle}</span>
+            {landingOverride?.h1 ? landingOverride.h1 : (<>Best {CAT_TITLE_MAP[activeCategory]} in{" "}
+            <span className="block sm:inline">{locationTitle}</span></>)}
             <span className="inline-block w-[0.16em] h-[0.16em] bg-[#ff7a2f] ml-1.5 align-baseline animate-pulse" />
           </h1>
 
           {/* Centered Description + Read More */}
           {(() => {
-            const introText =
+            const introText = landingOverride?.introText || (
               activeCategory === "boarding"
                 ? `Discover verified residential and day-cum-boarding schools in ${locationTitle} offering CBSE, ICSE/ISC, IB, and Cambridge curricula. Compare audited annual boarding fees, hostel pastoral care, campus facilities, student-teacher ratios, and admission timelines to choose the ideal academic environment for your child.`
                 : activeCategory === "management"
                 ? `Explore top-ranked MBA, PGDM, and executive management institutes in ${locationTitle}. Compare NAAC & NIRF accredited B-Schools by CAT, XAT, SNAP & CMAT cutoffs, audited total course fees, median and highest placement packages, and verified recruiter networks.`
-                : `Browse premier engineering and technology institutes in ${locationTitle} offering B.Tech, B.E., and M.Tech programmes. Evaluate autonomous and university-affiliated campuses across JEE Main & state CET cutoffs, annual tuition fees, laboratory infrastructure, and placement outcomes.`;
+                : `Browse premier engineering and technology institutes in ${locationTitle} offering B.Tech, B.E., and M.Tech programmes. Evaluate autonomous and university-affiliated campuses across JEE Main & state CET cutoffs, annual tuition fees, laboratory infrastructure, and placement outcomes.`);
             const shortIntro = introText.length > 175 ? `${introText.slice(0, 175).trim()}…` : introText;
             return (
               <div className="max-w-2xl mx-auto space-y-2">
@@ -656,8 +666,8 @@ export function StateCategoryListingClient({
           <InstantSearchBar
             value={searchQuery}
             onChange={setSearchQuery}
-            stateFilter={stateTitle}
-            placeholder={`Search school, college, branch or city in ${stateTitle}...`}
+
+            placeholder="Search any school, college, branch or city across India..."
             onSubmit={(e) => {
               e.preventDefault();
               document.getElementById("state-results")?.scrollIntoView({ behavior: "smooth" });
@@ -769,8 +779,8 @@ export function StateCategoryListingClient({
           <aside
             className={
               mobileFiltersOpen
-                ? "fixed inset-y-0 left-0 z-50 w-[86vw] max-w-[340px] bg-surface-container-lowest p-5 shadow-2xl flex flex-col gap-5 overflow-y-auto animate-fadeIn lg:static lg:w-full lg:rounded-[20px] lg:p-6 lg:shadow-sm lg:border lg:border-primary-container/10"
-                : "hidden lg:flex w-full bg-surface-container-lowest rounded-[20px] p-6 shadow-sm flex-col gap-5 border border-primary-container/10"
+                ? "fixed inset-y-0 left-0 z-50 w-[86vw] max-w-[340px] bg-surface-container-lowest p-5 shadow-2xl flex flex-col gap-5 overflow-y-auto animate-fadeIn lg:sticky lg:top-24 lg:max-h-[calc(100vh-110px)] lg:w-full lg:rounded-[20px] lg:p-6 lg:shadow-sm lg:border lg:border-primary-container/10"
+                : "hidden lg:flex lg:sticky lg:top-24 lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto w-full bg-surface-container-lowest rounded-[20px] p-6 shadow-sm flex-col gap-5 border border-primary-container/10"
             }
           >
             <div className="flex items-center justify-between pb-3 border-b border-primary-container/10">
@@ -1252,7 +1262,7 @@ export function StateCategoryListingClient({
                   return (
                     <article
                       key={inst.id}
-                      className="hover-lift bg-surface-container-lowest rounded-[24px] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row gap-6 group border border-primary-container/10"
+                      className="hover-lift bg-surface-container-lowest rounded-[24px] p-4 sm:p-6 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 hover:border-primary/35 transition-all duration-300 flex flex-col sm:flex-row gap-5 sm:gap-6 group border border-primary-container/10"
                     >
                       <div className="w-full sm:w-56 h-48 sm:h-auto rounded-2xl overflow-hidden bg-surface-container flex-shrink-0 relative">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1442,7 +1452,20 @@ export function StateCategoryListingClient({
             </h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
+            {(landingOverride?.whyPopularText
+              ? String(landingOverride.whyPopularText)
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .filter(Boolean)
+                  .map((l, idx) => {
+                    const [lbl, ...rest] = l.split("|");
+                    return {
+                      label: rest.length > 0 ? lbl.trim() : `Highlight #${idx + 1}`,
+                      value: rest.length > 0 ? rest.join("|").trim() : lbl.trim(),
+                      icon: ["verified", "payments", "fact_check", "calendar_month"][idx % 4],
+                    };
+                  })
+              : [
               {
                 label: `Verified ${CAT_TITLE_MAP[activeCategory]}`,
                 value: `${filteredInstitutions.length} Campuses`,
@@ -1468,7 +1491,7 @@ export function StateCategoryListingClient({
                 value: "2026–27 Open",
                 icon: "calendar_month",
               },
-            ].map((hl) => (
+            ]).map((hl) => (
               <div
                 key={hl.label}
                 className="p-5 rounded-2xl bg-white border border-primary-container/10 shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 flex items-start gap-3.5"

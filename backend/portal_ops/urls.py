@@ -58,6 +58,7 @@ urlpatterns = [
     path("notifications/", views.notifications_api),
     path("notifications/<int:notif_id>/", views.notifications_api),
     path("popup/", views.entry_popup_api),
+    path("site-config/", views.public_site_config),
     path("recommendations/", views.recommendations_api),
     path("portal/enquiries/", views.portal_enquiries_create),
     path("portal/schools-search", pv.portal_schools_search),

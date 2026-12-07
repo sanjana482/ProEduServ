@@ -165,7 +165,16 @@ export function AqCollegeProfileClient({
         if (typeof res.data?.view_count === "number") setViewCount(res.data.view_count);
         if (typeof document !== "undefined" && res.data?.name) {
           const loc = [res.data.city, res.data.state].filter(Boolean).join(", ");
-          document.title = `${res.data.name}${loc ? `, ${loc}` : ""} – Fees, Courses & Placements | ProEduServ`;
+          document.title = res.data.seo_title || `${res.data.name}${loc ? `, ${loc}` : ""} – Fees, Courses & Placements | ProEduServ`;
+          if (res.data.seo_description) {
+            let meta = document.querySelector('meta[name="description"]');
+            if (!meta) {
+              meta = document.createElement('meta');
+              meta.setAttribute('name', 'description');
+              document.head.appendChild(meta);
+            }
+            meta.setAttribute('content', res.data.seo_description);
+          }
         }
       })
       .catch(() => setError("Institution profile not found."))
@@ -211,6 +220,38 @@ export function AqCollegeProfileClient({
       const savedReviews = JSON.parse(localStorage.getItem(`aq_reviews_${slug}`) || "[]");
       if (Array.isArray(savedReviews)) setUserReviews(savedReviews);
     } catch {}
+  }, [slug]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const sections = Array.from(document.querySelectorAll<HTMLElement>("section[id^='sec-']"));
+        if (sections.length === 0) return;
+        const offset = window.scrollY + 190;
+        let currentId = sections[0].id;
+        for (const el of sections) {
+          if (el.offsetTop <= offset) {
+            currentId = el.id;
+          }
+        }
+        setActiveJump((prev) => {
+          if (prev !== currentId) {
+            const btn = document.querySelector(`[data-jump-id="${currentId}"]`);
+            btn?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          }
+          return currentId;
+        });
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, [slug]);
 
   const inr = (n?: number | null) => (n == null ? "–" : `₹${Number(n).toLocaleString("en-IN")}`);
@@ -787,6 +828,7 @@ export function AqCollegeProfileClient({
               <button
                 key={s.id}
                 type="button"
+                data-jump-id={s.id}
                 onClick={() => jumpTo(s.id)}
                 className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   activeJump === s.id
@@ -1009,7 +1051,42 @@ export function AqCollegeProfileClient({
                             {degreeName}
                           </span>
                         </div>
-                        <div className="overflow-x-auto border border-primary-container/20 rounded-2xl shadow-xs">
+                        {/* Mobile Clean List View (No Cramped Boxed Table) */}
+                        <div className="md:hidden divide-y divide-primary-container/15 border-y border-primary-container/15">
+                          {degreeRows.map((c: any) => (
+                            <div key={c.id} className="py-3.5 space-y-2">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="font-bold text-sm text-primary leading-snug">
+                                    {cleanVal(c.display_name) || `${cleanVal(c.degree)} ${cleanVal(c.specialization)}`.trim()}
+                                  </p>
+                                  {cleanVal(c.level) && (
+                                    <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-primary uppercase">
+                                      {c.level}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-xs font-extrabold text-[#fc6a1f] whitespace-nowrap shrink-0">
+                                  {cleanVal(c.fee_raw_text) || (c.fee_min_inr ? inr(c.fee_min_inr) : "On request")}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-on-surface-variant">
+                                {cleanVal(c.duration) && <span>Duration: <strong className="text-primary">{c.duration}</strong></span>}
+                                {hasIntake && c.seats != null && <span>Intake: <strong className="text-primary">{c.seats}</strong></span>}
+                                {(c.exams_accepted || []).length > 0 && <span>Exams: <strong className="text-primary">{c.exams_accepted.join(", ")}</strong></span>}
+                              </div>
+                              {cleanVal(c.eligibility) && (
+                                <p className="text-xs text-[#3a2550] bg-[#f5effc] rounded-xl px-3 py-2 leading-relaxed">
+                                  <strong className="text-[#35115c] uppercase text-[10px] mr-1.5">Eligibility:</strong>
+                                  {c.eligibility}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Desktop Table View */}
+                        <div className="hidden md:block overflow-x-auto border border-primary-container/20 rounded-2xl shadow-xs">
                           <table className="w-full border-collapse text-sm sm:text-[15px]">
                             <thead>
                               <tr className="bg-[#35115c] text-white text-xs uppercase tracking-wider">

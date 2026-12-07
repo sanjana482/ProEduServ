@@ -16,7 +16,21 @@ export default function BlogDetailPage() {
     if (!slug) return;
     fetch(`${API_URL}/blogs/${slug}/`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPost(d))
+      .then((d) => {
+        setPost(d);
+        if (d && typeof document !== "undefined") {
+          document.title = d.seo_title || d.title || "Blog | ProEduServ";
+          if (d.seo_description || d.excerpt) {
+            let meta = document.querySelector('meta[name="description"]');
+            if (!meta) {
+              meta = document.createElement("meta");
+              meta.setAttribute("name", "description");
+              document.head.appendChild(meta);
+            }
+            meta.setAttribute("content", d.seo_description || d.excerpt);
+          }
+        }
+      })
       .catch(() => setPost(null))
       .finally(() => setLoading(false));
   }, [slug]);
@@ -60,6 +74,9 @@ export default function BlogDetailPage() {
           </span>
         )}
         <h1 className="font-serif text-3xl sm:text-5xl font-bold text-primary leading-tight">{post.title}</h1>
+        {post.excerpt && (
+          <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">{post.excerpt}</p>
+        )}
         <div className="flex flex-wrap items-center gap-4 text-xs text-on-surface-variant">
           <span className="inline-flex items-center gap-1.5">
             <UserRound className="h-3.5 w-3.5 text-primary" /> {post.author_name || "ProEduServ Editorial"}
@@ -75,9 +92,14 @@ export default function BlogDetailPage() {
         <img src={post.image_url} alt={post.title} className="w-full max-h-[420px] object-cover rounded-3xl border border-outline-variant/40" />
       )}
 
-      <div className="rounded-3xl border border-outline-variant/50 bg-white p-6 sm:p-8 text-sm sm:text-base leading-relaxed text-on-surface whitespace-pre-line">
-        {post.body}
-      </div>
+      <div
+        className="rounded-3xl border border-outline-variant/50 bg-white p-6 sm:p-8 text-sm sm:text-base leading-relaxed text-on-surface space-y-4 [&_h1]:font-serif [&_h1]:text-3xl [&_h1]:font-bold [&_h1]:text-primary [&_h2]:font-serif [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-primary [&_h2]:pt-3 [&_h3]:text-lg [&_h3]:font-bold [&_h3]:text-primary [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_a]:text-secondary [&_a]:font-semibold [&_a]:underline [&_img]:rounded-2xl [&_img]:max-w-full [&_img]:my-4 [&_table]:w-full [&_table]:border-collapse [&_table]:my-4 [&_table]:text-xs sm:[&_table]:text-sm [&_th]:bg-primary [&_th]:text-white [&_th]:p-3 [&_th]:text-left [&_td]:border [&_td]:border-purple-100 [&_td]:p-3"
+        dangerouslySetInnerHTML={{
+          __html: /<[a-z][\s\S]*>/i.test(String(post.body || ""))
+            ? String(post.body || "")
+            : String(post.body || "").replace(/\n/g, "<br />"),
+        }}
+      />
 
       <div className="rounded-3xl bg-gradient-to-r from-primary to-primary-container p-6 text-white flex flex-wrap items-center justify-between gap-4">
         <div>

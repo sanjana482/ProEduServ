@@ -431,7 +431,7 @@ export const AddInstitutionWizard: React.FC<{
         ) : (
           <div className="space-y-1.5">
             <div className="text-xs font-semibold uppercase text-primary">Schema Mode</div>
-            <div className="text-sm text-primary font-medium">Boarding Schools (Gurukul Gateway)</div>
+            <div className="text-sm text-primary font-medium">Boarding Schools (ProEduServ)</div>
           </div>
         )}
 

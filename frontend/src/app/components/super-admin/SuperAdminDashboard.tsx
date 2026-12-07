@@ -29,6 +29,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>('overview');
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const [showAdvancedTools, setShowAdvancedTools] = useState(false);
   const [stats, setStats] = useState<any>(null);
   const [colleges, setColleges] = useState<any[]>([]);
   const [flaggedColleges, setFlaggedColleges] = useState<any[]>([]);
@@ -149,12 +150,13 @@ export const SuperAdminDashboard: React.FC = () => {
 
   const loadAll = async (pageNum = instPage) => {
     try {
-      const [sRes, hpRes, cRes, fRes, bRes, lRes, seoRes] = await Promise.all([
+      const [sRes, hpRes, cRes, fRes, bRes, instBsRes, lRes, seoRes] = await Promise.all([
         api.get('/auth/dashboard-stats/'),
         api.get('/sections/homepage/'),
         api.get(`/colleges/?page=${pageNum}&page_size=50${instSearch ? `&search=${encodeURIComponent(instSearch)}` : ''}${instSectionFilter && instSectionFilter !== 'boarding_school' ? `&section=${instSectionFilter}` : ''}${instStatusFilter ? `&status=${instStatusFilter}` : ''}`),
         api.get('/colleges/?has_warnings=true&page_size=50'),
         api.get(`/boarding-schools/?page=${pageNum}&page_size=50${instSearch ? `&search=${encodeURIComponent(instSearch)}` : ''}`),
+        api.get(`/institutions/?category=boarding&all=true`),
         api.get('/leads/?page_size=100'),
         api.get('/sections/seo-pages/'),
       ]);
@@ -166,7 +168,12 @@ export const SuperAdminDashboard: React.FC = () => {
       setColleges(cRes.data?.results || cRes.data || []);
       setInstTotal(cRes.data?.count ?? (cRes.data?.results || cRes.data || []).length);
       setFlaggedColleges(fRes.data?.results || fRes.data || []);
-      setSchools(bRes.data?.results || bRes.data || []);
+      const bsPrimary = bRes.data?.results || bRes.data || [];
+      const bsInst = (instBsRes.data?.results || instBsRes.data || []).filter((x: any) =>
+        !instSearch ||
+        `${x.name} ${x.city} ${x.state}`.toLowerCase().includes(instSearch.toLowerCase())
+      );
+      setSchools(bsPrimary.length > 0 ? bsPrimary : bsInst);
       setLeads(lRes.data?.results || lRes.data || []);
       setSeoPages(seoRes.data?.results || seoRes.data || []);
     } catch (err: any) {
@@ -413,15 +420,25 @@ export const SuperAdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-surface text-slate-900">
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-primary-container bg-primary text-white px-6 py-3 shadow-md">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-[#2c0949] via-[#430d6e] to-[#5b2a86] text-white px-4 sm:px-6 py-3 shadow-lg">
         <div className="flex items-center gap-3">
-          <NotificationBell darkHeader />
-          <Logo animated={false} isDark={true} className="h-9 w-auto" />
-          <span className="text-xs px-2.5 py-1 rounded-full bg-primary-container border border-primary-fixed/30 text-primary-fixed font-semibold">
-            Super Admin
+          <button
+            type="button"
+            onClick={() => setRailCollapsed(!railCollapsed)}
+            className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold"
+            aria-label="Toggle Menu"
+          >
+            ☰
+          </button>
+          <Logo animated={false} isDark={true} className="h-8 sm:h-9 w-auto" />
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full bg-white/15 border border-white/20 text-white font-bold tracking-wide">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#fc7129] animate-pulse" />
+            Super Admin Console
           </span>
         </div>
-        <div className="flex items-center gap-3">
+
+
+        <div className="flex items-center gap-2 sm:gap-3">
           <NotificationBell darkHeader />
           <button
             type="button"
@@ -437,7 +454,7 @@ export const SuperAdminDashboard: React.FC = () => {
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 rounded-lg border border-primary-fixed/30 bg-primary-container/60 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-primary-container"
           >
-            View Next.js Site ↗
+            View Live Site ↗
           </a>
           <button
             type="button"
@@ -452,7 +469,7 @@ export const SuperAdminDashboard: React.FC = () => {
       <div className="flex min-h-[calc(100vh-57px)] w-full">
         {/* LEFT COLLAPSIBLE RAIL (240px) — ROYAL BLUE */}
         <aside
-          className={`shrink-0 sticky top-[61px] h-[calc(100vh-61px)] overflow-y-auto bg-primary text-white flex flex-col justify-between transition-all shadow-lg ${
+          className={`shrink-0 sticky top-[57px] h-[calc(100vh-57px)] overflow-y-auto bg-[#260840] text-white flex flex-col justify-between transition-all duration-300 shadow-xl border-r border-white/10 ${
             railCollapsed ? 'w-[68px]' : 'w-[240px]'
           }`}
         >
@@ -467,46 +484,91 @@ export const SuperAdminDashboard: React.FC = () => {
             </button>
 
             {[
-              { id: 'overview', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Dashboard' },
-              { id: 'cms', icon: <Home className="w-4 h-4" />, label: 'Homepage Control (CMS)' },
               {
-                id: 'colleges',
-                icon: <Building2 className="w-4 h-4" />,
-                label: `All Institutions (${(stats?.colleges_count ?? colleges.length) + (stats?.boarding_schools_count ?? schools.length)})`,
+                group: 'Core Operations',
+                items: [
+                  { id: 'overview', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Dashboard' },
+                  {
+                    id: 'colleges',
+                    icon: <Building2 className="w-4 h-4" />,
+                    label: `All Institutions (${(stats?.colleges_count ?? colleges.length) + (stats?.boarding_schools_count ?? schools.length)})`,
+                  },
+                  { id: 'add-new', icon: <PlusCircle className="w-4 h-4" />, label: 'Add School / College' },
+                  { id: 'review-queue', icon: <AlertTriangle className="w-4 h-4" />, label: `Review Queue (${flaggedColleges.length})` },
+                  { id: 'duplicates', icon: <Building2 className="w-4 h-4" />, label: 'Duplicates Detector' },
+                ],
               },
-              { id: 'add-new', icon: <PlusCircle className="w-4 h-4" />, label: 'Add New School / College' },
-              { id: 'review-queue', icon: <AlertTriangle className="w-4 h-4" />, label: `Review Queue (${flaggedColleges.length})` },
-              { id: 'seo', icon: <SearchCheck className="w-4 h-4" />, label: 'SEO & URLs Manager' },
-              { id: 'institution-enquiries', icon: <MessageSquare className="w-4 h-4" />, label: 'Enquiries (Institution)' },
-              { id: 'leads', icon: <MessageSquare className="w-4 h-4" />, label: `Counselling Leads (${leads.length})` },
-              { id: 'approvals', icon: <AlertTriangle className="w-4 h-4" />, label: 'Owners & Approvals' },
-              { id: 'registered-parents', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Registered Parents' },
-              { id: 'duplicates', icon: <Building2 className="w-4 h-4" />, label: 'Duplicates Detector' },
-              { id: 'tickets', icon: <MessageSquare className="w-4 h-4" />, label: 'Tickets Inbox' },
-              { id: 'team', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Team & RBAC' },
-              { id: 'plans', icon: <PlusCircle className="w-4 h-4" />, label: 'Plans & Billing' },
-              { id: 'content', icon: <Home className="w-4 h-4" />, label: 'Blogs & Articles' },
-              { id: 'landing-pages', icon: <SearchCheck className="w-4 h-4" />, label: 'Listing SEO & About' },
-              { id: 'site-control', icon: <Home className="w-4 h-4" />, label: 'Site, SMTP & Popup' },
-              { id: 'master-data', icon: <Building2 className="w-4 h-4" />, label: 'Master Data & Synonyms' },
-              { id: 'rankings', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Rankings Control' },
-              { id: 'logs', icon: <AlertTriangle className="w-4 h-4" />, label: 'Logs & Revert' },
-            ].map((t) => (
+              {
+                group: 'Users & Enquiries',
+                items: [
+                  { id: 'approvals', icon: <AlertTriangle className="w-4 h-4" />, label: 'Owners & Approvals' },
+                  { id: 'registered-parents', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Registered Parents' },
+                  { id: 'institution-enquiries', icon: <MessageSquare className="w-4 h-4" />, label: 'Enquiries (Institution)' },
+                  { id: 'leads', icon: <MessageSquare className="w-4 h-4" />, label: `Counselling Leads (${leads.length})` },
+                  { id: 'tickets', icon: <MessageSquare className="w-4 h-4" />, label: 'Tickets Inbox' },
+                ],
+              },
+              {
+                group: 'Content, Blogs & SEO',
+                items: [
+                  { id: 'cms', icon: <Home className="w-4 h-4" />, label: 'Homepage Control' },
+                  { id: 'content', icon: <Home className="w-4 h-4" />, label: 'Blogs & Articles' },
+                  { id: 'landing-pages', icon: <SearchCheck className="w-4 h-4" />, label: 'Listing SEO & About' },
+                  { id: 'seo', icon: <SearchCheck className="w-4 h-4" />, label: 'SEO & URLs Manager' },
+                  { id: 'rankings', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Rankings Control' },
+                ],
+              },
+              {
+                group: 'System & Billing',
+                items: [
+                  { id: 'plans', icon: <PlusCircle className="w-4 h-4" />, label: 'Plans & Billing' },
+                  { id: 'team', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Team & RBAC' },
+                  { id: 'site-control', icon: <Home className="w-4 h-4" />, label: 'Site, SMTP & Popup' },
+                  { id: 'master-data', icon: <Building2 className="w-4 h-4" />, label: 'Master Data & Synonyms' },
+                  { id: 'logs', icon: <AlertTriangle className="w-4 h-4" />, label: 'Logs & Revert' },
+                ],
+              },
+            ].map((sec) => {
+              const hiddenIds = new Set(['review-queue', 'duplicates', 'tickets', 'rankings', 'team', 'master-data', 'logs']);
+              const visibleItems = showAdvancedTools ? sec.items : sec.items.filter((it) => !hiddenIds.has(it.id));
+              if (visibleItems.length === 0) return null;
+              return (
+              <div key={sec.group} className="space-y-1 pt-2 first:pt-0">
+                {!railCollapsed && (
+                  <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-purple-300/70 pb-1">
+                    {sec.group}
+                  </p>
+                )}
+                {visibleItems.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id as TabId)}
+                    title={t.label}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-all text-left cursor-pointer ${
+                      tab === t.id
+                        ? 'bg-white text-[#35115c] shadow-md font-bold border-l-4 border-[#fc7129]'
+                        : 'text-purple-100/80 hover:bg-white/10 hover:text-white font-medium'
+                    }`}
+                  >
+                    <span className={`shrink-0 ${tab === t.id ? 'text-[#fc7129]' : ''}`}>{t.icon}</span>
+                    {!railCollapsed && <span className="truncate">{t.label}</span>}
+                  </button>
+                ))}
+              </div>
+              );
+            })}
+
+            {!railCollapsed && (
               <button
-                key={t.id}
                 type="button"
-                onClick={() => setTab(t.id as TabId)}
-                title={t.label}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition text-left ${
-                  tab === t.id
-                    ? 'bg-white text-primary shadow-sm font-semibold'
-                    : 'text-primary-fixed/85 hover:bg-white/10 hover:text-white'
-                }`}
+                onClick={() => setShowAdvancedTools((v) => !v)}
+                className="w-full mt-2 px-3 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-white/15 text-[11px] font-bold text-purple-200 transition cursor-pointer text-left flex items-center justify-between"
               >
-                <span className="shrink-0">{t.icon}</span>
-                {!railCollapsed && <span className="truncate">{t.label}</span>}
+                <span>{showAdvancedTools ? 'Hide Advanced Tools' : 'Show Advanced Tools (7)'}</span>
+                <span>{showAdvancedTools ? '▴' : '▾'}</span>
               </button>
-            ))}
+            )}
           </div>
           {!railCollapsed && (
             <div className="p-4 border-t border-primary-container text-[11px] text-primary-fixed-dim">
@@ -546,38 +608,102 @@ export const SuperAdminDashboard: React.FC = () => {
 
         {tab === 'overview' && (
           <div className="space-y-6">
+            {/* Hero Executive Banner */}
+            <div className="rounded-3xl bg-gradient-to-r from-[#35115c] via-[#4d1b80] to-[#6e2ca8] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+              <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-[#fc7129]/20 blur-3xl pointer-events-none" />
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div>
+                  <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-amber-300 bg-white/10 px-3 py-1 rounded-full mb-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                    Live Marketplace Control Center
+                  </span>
+                  <h1 className="font-serif text-2xl sm:text-3xl font-bold">Welcome back, Super Admin</h1>
+                  <p className="text-xs sm:text-sm text-purple-100 mt-1 max-w-xl">
+                    Monitor institutions, approve owner submissions, publish SEO blogs, and manage live enquiries in real time.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTab('add-new')}
+                    className="rounded-xl bg-[#fc7129] hover:bg-[#ea580c] px-4 py-2.5 text-xs font-bold text-white shadow-md transition cursor-pointer"
+                  >
+                    + Add Institution
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('approvals')}
+                    className="rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 px-4 py-2.5 text-xs font-bold text-white transition cursor-pointer"
+                  >
+                    Owners &amp; Approvals
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('content')}
+                    className="rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 px-4 py-2.5 text-xs font-bold text-white transition cursor-pointer"
+                  >
+                    Write Blog
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                ['Total Colleges', stats?.colleges_count ?? '…'],
-                ['Management Colleges', stats?.management_colleges ?? '…'],
-                ['Engineering Colleges', stats?.engineering_colleges ?? '…'],
-                ['Boarding Schools', stats?.boarding_schools_count ?? '…'],
-                ['Featured Showcase', stats?.featured_count ?? '…'],
-                ['Top Ranked Showcase', stats?.rankings_count ?? '…'],
-                ['Recommended Showcase', stats?.recommended_count ?? '…'],
-                ['Counselling Leads', stats?.leads_count ?? '…'],
-              ].map(([label, val]) => (
-                <div key={String(label)} className="bg-white shadow-sm border border-primary-container/15 rounded-xl p-5">
-                  <div className="text-xs text-slate-500 uppercase tracking-wider">{label}</div>
-                  <div className="text-3xl font-bold mt-2 text-slate-900">{val}</div>
-                </div>
+                { label: 'Total Colleges', val: stats?.colleges_count ?? '…', accent: 'border-l-purple-600 text-purple-700', target: 'colleges' as TabId },
+                { label: 'Management Colleges', val: stats?.management_colleges ?? '…', accent: 'border-l-indigo-600 text-indigo-700', target: 'colleges' as TabId },
+                { label: 'Engineering Colleges', val: stats?.engineering_colleges ?? '…', accent: 'border-l-blue-600 text-blue-700', target: 'colleges' as TabId },
+                { label: 'Boarding Schools', val: stats?.boarding_schools_count ?? '…', accent: 'border-l-emerald-600 text-emerald-700', target: 'colleges' as TabId },
+                { label: 'Featured Showcase', val: stats?.featured_count ?? '…', accent: 'border-l-orange-500 text-orange-600', target: 'cms' as TabId },
+                { label: 'Top Ranked Showcase', val: stats?.rankings_count ?? '…', accent: 'border-l-amber-500 text-amber-600', target: 'rankings' as TabId },
+                { label: 'Recommended Showcase', val: stats?.recommended_count ?? '…', accent: 'border-l-pink-600 text-pink-600', target: 'cms' as TabId },
+                { label: 'Counselling Leads', val: stats?.leads_count ?? '…', accent: 'border-l-rose-600 text-rose-600', target: 'leads' as TabId },
+              ].map((card) => (
+                <button
+                  key={card.label}
+                  type="button"
+                  onClick={() => {
+                    if (card.label === 'Boarding Schools') setInstSectionFilter('boarding_school');
+                    else if (card.label === 'Management Colleges') setInstSectionFilter('management');
+                    else if (card.label === 'Engineering Colleges') setInstSectionFilter('engineering');
+                    else if (card.label === 'Total Colleges') setInstSectionFilter('');
+                    setTab(card.target);
+                  }}
+                  className={`text-left bg-white shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-200 border border-purple-100 border-l-4 ${card.accent} rounded-2xl p-5 cursor-pointer group`}
+                >
+                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{card.label}</div>
+                  <div className="text-3xl font-extrabold mt-2 text-slate-900 tabular-nums group-hover:scale-105 transition-transform origin-left">{card.val}</div>
+                </button>
               ))}
             </div>
-            <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-3">
-              <h2 className="text-lg font-bold text-slate-900">Quick Actions</h2>
-              <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={() => setTab('add-new')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs py-2.5 px-4 transition cursor-pointer">
-                  + Add New College / School (10-Tab Form · Excel · CSV · JSON)
-                </button>
-                <button type="button" onClick={() => { setInstSectionFilter(''); setTab('colleges'); }} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
-                  All Institutions ({(stats?.colleges_count ?? colleges.length) + (stats?.boarding_schools_count ?? schools.length)})
-                </button>
-                <button type="button" onClick={() => setTab('cms')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
-                  Homepage Control (CMS)
-                </button>
-                <button type="button" onClick={() => setTab('seo')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer o">
-                  SEO &amp; URLs Manager
-                </button>
+
+            {/* Quick Workspace Shortcuts */}
+            <div className="bg-white shadow-sm border border-purple-100 rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-[#35115c]">Quick Workspace Shortcuts</h2>
+                <span className="text-xs text-slate-500">Jump straight to any module</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  { title: 'Add Institution', desc: '10-tab form, Excel/CSV/JSON import', tabId: 'add-new' as TabId, badge: 'Create' },
+                  { title: 'Owners & Approvals', desc: 'Approve owners, linked campuses & edits', tabId: 'approvals' as TabId, badge: 'Review' },
+                  { title: 'Blogs & Articles', desc: 'Draft, schedule or publish SEO guides', tabId: 'content' as TabId, badge: 'CMS' },
+                  { title: 'Listing SEO & About', desc: 'Edit title, meta, about & FAQs per URL', tabId: 'landing-pages' as TabId, badge: 'SEO' },
+                ].map((q) => (
+                  <button
+                    key={q.title}
+                    type="button"
+                    onClick={() => setTab(q.tabId)}
+                    className="text-left rounded-2xl border border-purple-100 bg-[#faf7fd] hover:bg-purple-50 hover:border-primary/30 p-4 transition-all hover:-translate-y-0.5 cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-sm font-bold text-[#35115c] group-hover:text-[#fc7129] transition-colors">{q.title}</span>
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-100 text-[#430d6e]">{q.badge}</span>
+                    </div>
+                    <p className="text-xs text-slate-600">{q.desc}</p>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -1192,7 +1318,6 @@ export const SuperAdminDashboard: React.FC = () => {
                     schools.map((b) => (
                       <div key={`b-${b.id}`} className="flex justify-between items-center bg-white p-3.5 rounded-xl border border-slate-200 text-sm">
                         <div className="flex items-center gap-3">
-          <NotificationBell darkHeader />
                           <input
                             type="checkbox"
                             checked={selectedSchoolIds.includes(b.id)}

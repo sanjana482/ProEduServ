@@ -161,14 +161,23 @@ export const NotificationBell: React.FC<{ darkHeader?: boolean }> = ({ darkHeade
             {items.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-500">No notifications yet.</p>
             ) : (
-              items.slice(0, 8).map((n) => (
+              items.slice(0, 8).map((n) => {
+                let targetHref = n.link || '/notifications';
+                try {
+                  const raw = typeof window !== 'undefined' ? (localStorage.getItem('vv_portal_user') || localStorage.getItem('proeduserv_portal_user')) : null;
+                  const role = raw ? JSON.parse(raw)?.role : null;
+                  if (targetHref.startsWith('/super-admin') && role !== 'admin') {
+                    targetHref = role === 'school' ? '/school' : role === 'parent' ? '/parent' : '/notifications';
+                  }
+                } catch {}
+                return (
                 <div
                   key={n.id}
                   className={`flex items-start justify-between gap-2 rounded-xl p-2.5 text-xs ${
                     n.is_read ? 'bg-slate-50' : 'bg-surface-container-low border border-primary/15'
                   }`}
                 >
-                  <Link href={n.link || '/notifications'} onClick={() => setOpen(false)} className="flex-1 min-w-0">
+                  <Link href={targetHref} onClick={() => setOpen(false)} className="flex-1 min-w-0">
                     <p className="font-bold text-primary truncate">{n.title}</p>
                     {n.body && <p className="text-[11px] text-slate-600 line-clamp-2">{n.body}</p>}
                   </Link>
@@ -176,7 +185,8 @@ export const NotificationBell: React.FC<{ darkHeader?: boolean }> = ({ darkHeade
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
 

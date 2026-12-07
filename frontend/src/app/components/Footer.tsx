@@ -1,7 +1,30 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
+import { API_URL } from "../lib/api";
 
 export default function Footer() {
+  const [contact, setContact] = useState<{ support_phone?: string; support_email?: string }>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_URL}/site-config/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data?.contact_settings) {
+          setContact(data.contact_settings);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const supportPhone = contact.support_phone || "1800-202-EDU";
+  const supportEmail = contact.support_email || "counselor@proeduserv.com";
   return (
     <footer className="w-full bg-[#0d091b] text-slate-200 border-t border-purple-900/40 relative">
       <div className="max-w-7xl mx-auto px-4 md:px-6 pt-16 pb-12">
@@ -22,13 +45,13 @@ export default function Footer() {
                 <div className="flex items-center gap-3 text-slate-200 text-xs font-semibold bg-purple-950/40 px-3.5 py-2.5 rounded-xl border border-purple-800/40">
                   <span className="material-symbols-outlined text-amber-400 text-lg leading-none">call</span>
                   <span>
-                    Helpline: <strong className="text-white font-bold tracking-wide">1800-202-EDU</strong>
+                    Helpline: <strong className="text-white font-bold tracking-wide">{supportPhone}</strong>
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-slate-200 text-xs font-semibold bg-purple-950/40 px-3.5 py-2.5 rounded-xl border border-purple-800/40">
                   <span className="material-symbols-outlined text-amber-400 text-lg leading-none">mail</span>
                   <span>
-                    Admissions: <strong className="text-white font-bold tracking-wide">counselor@proeduserv.com</strong>
+                    Admissions: <strong className="text-white font-bold tracking-wide">{supportEmail}</strong>
                   </span>
                 </div>
               </div>

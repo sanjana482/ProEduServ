@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
@@ -9,6 +10,10 @@ import { CounsellorModal } from "./portal/CounsellorModal";
 
 export default function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+  }, [pathname]);
   const isFullScreenRoute =
     pathname?.startsWith("/super-admin") ||
     pathname?.startsWith("/login") ||

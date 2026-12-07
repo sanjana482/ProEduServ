@@ -213,6 +213,8 @@ def portal_school_dashboard(request):
         return Response({"error": "School account not found."}, status=404)
 
     linked_col = College.objects.filter(id=acc.linked_school_id).first() if acc.linked_school_id else None
+    linked_bs = BoardingSchool.objects.filter(id=acc.linked_school_id).first() if (acc.linked_school_id and not linked_col) else None
+    linked_obj = linked_col or linked_bs
     sub = Subscription.objects.filter(owner_email__iexact=acc.email, status="active").order_by("-created_at").first()
     leads_total = sub.leads_allocated if sub else 0
     leads_used = sub.leads_used if sub else 0
@@ -273,14 +275,15 @@ def portal_school_dashboard(request):
                 "checklist": [],
             },
             "school": {
-                "id": linked_col.id if linked_col else acc.linked_school_id,
-                "schoolId": linked_col.id if linked_col else acc.linked_school_id,
-                "name": linked_col.name if linked_col else acc.institution_name,
-                "slug": linked_col.slug if linked_col else "",
-                "city": linked_col.city if linked_col else acc.city,
-                "state": linked_col.state if linked_col else acc.state,
-                "board": linked_col.institution_type if linked_col else "CBSE",
-                "rating": linked_col.rating if linked_col else 4.5,
+                "id": linked_obj.id if linked_obj else acc.linked_school_id,
+                "schoolId": linked_obj.id if linked_obj else acc.linked_school_id,
+                "kind": "boarding_school" if linked_bs and not linked_col else "college",
+                "name": linked_obj.name if linked_obj else acc.institution_name,
+                "slug": linked_obj.slug if linked_obj else "",
+                "city": linked_obj.city if linked_obj else acc.city,
+                "state": linked_obj.state if linked_obj else acc.state,
+                "board": (linked_col.institution_type if linked_col else ", ".join(linked_bs.boards or [])) if linked_obj else "CBSE",
+                "rating": linked_obj.rating if linked_obj else 4.5,
                 "reviews": [],
             },
             "credits": {

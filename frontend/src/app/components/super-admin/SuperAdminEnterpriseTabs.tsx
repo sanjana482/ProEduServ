@@ -69,15 +69,31 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [plansData, setPlansData] = useState<any>({ plans: [], subscriptions: [], invoices: [], coupons: [] });
   const [newPlan, setNewPlan] = useState({ name: '', price: '9999', leads_included: '100', validity_days: '365', grants_featured: true, grants_recommended: false });
 
-  // Content CRUD
+  // Content / Blog CMS
   const [contentList, setContentList] = useState<any[]>([]);
   const [contentType, setContentType] = useState('blog');
-  const [newContent, setNewContent] = useState({ title: '', category: '', body: '', seo_title: '', status: 'published', scheduled_at: '' });
+  const [editingContentId, setEditingContentId] = useState<number | null>(null);
+  const [contentEditorMode, setContentEditorMode] = useState<'toolbar' | 'html' | 'preview'>('toolbar');
+  const [selectedContentIds, setSelectedContentIds] = useState<number[]>([]);
+  const [bulkPublishDate, setBulkPublishDate] = useState('');
+  const [inlinePhotoUrl, setInlinePhotoUrl] = useState('');
+  const [newContent, setNewContent] = useState({
+    title: '',
+    category: '',
+    author_name: 'ProEduServ Editorial',
+    excerpt: '',
+    image_url: '',
+    body: '',
+    seo_title: '',
+    seo_description: '',
+    status: 'published',
+    scheduled_at: '',
+  });
 
   // Landing Pages & Redirects
   const [landingPages, setLandingPages] = useState<any[]>([]);
   const [redirects, setRedirects] = useState<any[]>([]);
-  const [newLp, setNewLp] = useState({ urlPath: '/engineering-colleges/maharashtra/pune', h1: '', city: 'Pune', state: 'Maharashtra', metaTitle: '', metaDescription: '', rankingMode: 'weighted' });
+  const [newLp, setNewLp] = useState({ urlPath: '/engineering-colleges', h1: '', introText: '', overviewText: '', whyPopularText: '', faqsText: '', city: '', state: '', metaTitle: '', metaDescription: '', rankingMode: 'weighted' });
   const [newRedirect, setNewRedirect] = useState({ source_path: '', target_url: '', status_code: 301 });
 
   // Site Control & Email
@@ -803,55 +819,257 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         </div>
       )}
 
-      {/* 6. CONTENT CRUD */}
+      {/* 6. RICH BLOG & HTML CONTENT MANAGER */}
       {tab === 'content' && (
-        <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4">
-          <div className="flex flex-wrap justify-between items-center gap-2">
-            <h2 className="text-xl font-bold text-primary">Content Manager (Blogs, News, Guides, FAQs, Pages)</h2>
-            <select value={contentType} onChange={(e) => setContentType(e.target.value)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">
-              {['blog', 'news', 'guide', 'video', 'story', 'faq', 'why_us', 'our_story', 'career', 'top_list', 'custom_page', 'static_page'].map((t) => (
-                <option key={t} value={t}>{t.toUpperCase()}</option>
-              ))}
-            </select>
+        <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-5 animate-fadeIn">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-primary">Blogs, Articles &amp; Rich HTML Editor</h2>
+              <p className="text-xs text-slate-500">
+                Create or edit blogs with Hero Title, Excerpt, Cover Photo, SEO Meta, Headings (H1–H3), Tables, Colors, Raw HTML, Drafts &amp; Scheduled Dates.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {editingContentId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingContentId(null);
+                    setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '' });
+                  }}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
+                >
+                  + New Post
+                </button>
+              )}
+              <select value={contentType} onChange={(e) => setContentType(e.target.value)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">
+                {['blog', 'news', 'guide', 'video', 'story', 'faq', 'why_us', 'our_story', 'career', 'top_list', 'custom_page', 'static_page'].map((t) => (
+                  <option key={t} value={t}>{t.toUpperCase()}</option>
+                ))}
+              </select>
+            </div>
           </div>
+
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-              await api.post('/superadmin/content/', {
+              const payload = {
                 ...newContent,
                 content_type: contentType,
                 scheduled_at: newContent.scheduled_at || null,
-              });
-              setNewContent({ title: '', category: '', body: '', seo_title: '', status: 'published', scheduled_at: '' });
-              onNotify('Content saved.');
+              };
+              if (editingContentId) {
+                await api.put(`/superadmin/content/${editingContentId}/`, payload);
+                onNotify('Blog updated successfully!');
+              } else {
+                await api.post('/superadmin/content/', payload);
+                onNotify('Blog saved successfully!');
+              }
+              setEditingContentId(null);
+              setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '' });
               loadTab();
             }}
-            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+            className="space-y-4"
           >
-            <input required value={newContent.title} onChange={(e) => setNewContent({ ...newContent, title: e.target.value })} placeholder="Title" className="rounded-lg border px-3 py-2 text-xs" />
-            <input value={newContent.category} onChange={(e) => setNewContent({ ...newContent, category: e.target.value })} placeholder="Category" className="rounded-lg border px-3 py-2 text-xs" />
-            <input value={newContent.seo_title} onChange={(e) => setNewContent({ ...newContent, seo_title: e.target.value })} placeholder="SEO Title" className="rounded-lg border px-3 py-2 text-xs" />
-            <select value={newContent.status} onChange={(e) => setNewContent({ ...newContent, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs">
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
-              <option value="scheduled">Scheduled</option>
-            </select>
-            {newContent.status === 'scheduled' && (
-              <input
-                type="datetime-local"
-                value={newContent.scheduled_at}
-                onChange={(e) => setNewContent({ ...newContent, scheduled_at: e.target.value })}
-                className="md:col-span-2 rounded-lg border px-3 py-2 text-xs"
-              />
-            )}
-            <textarea value={newContent.body} onChange={(e) => setNewContent({ ...newContent, body: e.target.value })} placeholder="Content body / rich HTML..." rows={3} className="md:col-span-2 rounded-lg border px-3 py-2 text-xs" />
-            <button type="submit" className="w-fit rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white"><Plus className="w-3.5 h-3.5 inline mr-1" />Publish {contentType}</button>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input required value={newContent.title} onChange={(e) => setNewContent({ ...newContent, title: e.target.value })} placeholder="Blog / Hero Title *" className="md:col-span-2 rounded-lg border px-3 py-2 text-xs font-semibold" />
+              <input value={newContent.category} onChange={(e) => setNewContent({ ...newContent, category: e.target.value })} placeholder="Category (e.g. Engineering, MBA, Boarding)" className="rounded-lg border px-3 py-2 text-xs" />
+              <input value={newContent.author_name} onChange={(e) => setNewContent({ ...newContent, author_name: e.target.value })} placeholder="Author Name" className="rounded-lg border px-3 py-2 text-xs" />
+              <input value={newContent.image_url} onChange={(e) => setNewContent({ ...newContent, image_url: e.target.value })} placeholder="Cover Photo URL (https://...)" className="md:col-span-2 rounded-lg border px-3 py-2 text-xs" />
+              <textarea value={newContent.excerpt} onChange={(e) => setNewContent({ ...newContent, excerpt: e.target.value })} placeholder="Hero Description / Short Excerpt..." rows={2} className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" />
+              <input value={newContent.seo_title} onChange={(e) => setNewContent({ ...newContent, seo_title: e.target.value })} placeholder="SEO Title (Google Search Title)" className="rounded-lg border px-3 py-2 text-xs" />
+              <input value={newContent.seo_description} onChange={(e) => setNewContent({ ...newContent, seo_description: e.target.value })} placeholder="SEO Meta Description" className="md:col-span-2 rounded-lg border px-3 py-2 text-xs" />
+              <select value={newContent.status} onChange={(e) => setNewContent({ ...newContent, status: e.target.value })} className="rounded-lg border px-3 py-2 text-xs font-bold">
+                <option value="published">Published (Live Now)</option>
+                <option value="draft">Save as Draft</option>
+                <option value="scheduled">Scheduled (Future / Custom Date)</option>
+              </select>
+              <div className="md:col-span-2 flex items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Publish / Schedule Date:</span>
+                <input
+                  type="datetime-local"
+                  value={newContent.scheduled_at}
+                  onChange={(e) => setNewContent({ ...newContent, scheduled_at: e.target.value })}
+                  className="flex-1 rounded-lg border px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Rich Editor Mode + Formatting Toolbar */}
+            <div className="rounded-2xl border border-purple-200 overflow-hidden">
+              <div className="bg-surface-container-low px-3 py-2 border-b border-purple-100 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {[
+                    { label: 'H1', snip: '\n<h1>Main Heading</h1>\n' },
+                    { label: 'H2', snip: '\n<h2>Section Heading</h2>\n' },
+                    { label: 'H3', snip: '\n<h3>Subheading</h3>\n' },
+                    { label: 'P', snip: '\n<p>Write paragraph text here...</p>\n' },
+                    { label: 'Bold', snip: '<strong>Bold Text</strong>' },
+                    { label: 'Purple Text', snip: '<p style="color:#430d6e;font-weight:600;">Highlighted purple text</p>' },
+                    { label: 'Orange Text', snip: '<p style="color:#fc7129;font-weight:600;">Highlighted orange text</p>' },
+                    { label: 'Green Text', snip: '<p style="color:#059669;font-weight:600;">Highlighted green text</p>' },
+                    { label: 'List', snip: '\n<ul>\n  <li>Point 1</li>\n  <li>Point 2</li>\n</ul>\n' },
+                    {
+                      label: '+ Table',
+                      snip: '\n<table>\n  <thead><tr><th>College / School</th><th>Fees</th><th>Cutoff / Board</th></tr></thead>\n  <tbody>\n    <tr><td>Institute Name</td><td>₹2.5 Lakhs</td><td>95%</td></tr>\n    <tr><td>Institute Name 2</td><td>₹3.1 Lakhs</td><td>90%</td></tr>\n  </tbody>\n</table>\n',
+                    },
+                  ].map((btn) => (
+                    <button
+                      key={btn.label}
+                      type="button"
+                      onClick={() => setNewContent({ ...newContent, body: (newContent.body || '') + btn.snip })}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-purple-200 font-bold text-primary hover:bg-purple-50 cursor-pointer"
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                  <div className="flex items-center gap-1 ml-1">
+                    <input
+                      value={inlinePhotoUrl}
+                      onChange={(e) => setInlinePhotoUrl(e.target.value)}
+                      placeholder="Photo URL..."
+                      className="w-32 rounded-lg border bg-white px-2 py-1 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!inlinePhotoUrl.trim()) return;
+                        setNewContent({
+                          ...newContent,
+                          body: `${newContent.body || ''}\n<img src="${inlinePhotoUrl.trim()}" alt="Campus photo" />\n`,
+                        });
+                        setInlinePhotoUrl('');
+                      }}
+                      className="px-2 py-1 rounded-lg bg-secondary-container text-white font-bold cursor-pointer"
+                    >
+                      + Photo
+                    </button>
+                  </div>
+                </div>
+                <div className="flex rounded-lg border border-purple-200 bg-white p-0.5 text-[11px] font-bold">
+                  {(['toolbar', 'html', 'preview'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setContentEditorMode(m)}
+                      className={`px-2.5 py-1 rounded-md capitalize cursor-pointer ${
+                        contentEditorMode === m ? 'bg-primary text-white' : 'text-slate-600'
+                      }`}
+                    >
+                      {m === 'toolbar' ? 'Editor' : m === 'html' ? 'Raw HTML' : 'Preview'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {contentEditorMode === 'preview' ? (
+                <div
+                  className="p-5 min-h-[200px] bg-white text-sm space-y-3 [&_h1]:font-serif [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-primary [&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-primary [&_h3]:font-bold [&_h3]:text-primary [&_ul]:list-disc [&_ul]:pl-6 [&_img]:rounded-xl [&_img]:max-h-64 [&_table]:w-full [&_table]:border-collapse [&_th]:bg-primary [&_th]:text-white [&_th]:p-2 [&_td]:border [&_td]:p-2"
+                  dangerouslySetInnerHTML={{ __html: newContent.body || '<p class="text-slate-400">Nothing to preview yet...</p>' }}
+                />
+              ) : (
+                <textarea
+                  value={newContent.body}
+                  onChange={(e) => setNewContent({ ...newContent, body: e.target.value })}
+                  placeholder={contentEditorMode === 'html' ? 'Paste or write full HTML (<h1>, <h2>, <p>, <table>, <img>, inline colors)...' : 'Write your article or use the toolbar above to insert H1, H2, Tables, Colors & Photos...'}
+                  rows={8}
+                  className={`w-full p-3 text-xs focus:outline-none ${contentEditorMode === 'html' ? 'font-mono bg-slate-950 text-emerald-300' : 'bg-white'}`}
+                />
+              )}
+            </div>
+
+            <button type="submit" className="w-fit rounded-xl bg-primary hover:bg-primary-container px-5 py-2.5 text-xs font-bold text-white cursor-pointer">
+              <Plus className="w-3.5 h-3.5 inline mr-1" />
+              {editingContentId ? 'Update Blog Post' : `Save ${newContent.status === 'draft' ? 'Draft' : newContent.status === 'scheduled' ? 'Scheduled Post' : ' & Publish'}`}
+            </button>
           </form>
+
+          {/* Bulk Publish Bar */}
+          {contentList.length > 0 && (
+            <div className="rounded-xl bg-surface-container-low border border-purple-100 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={selectedContentIds.length === contentList.length && contentList.length > 0}
+                  onChange={(e) => setSelectedContentIds(e.target.checked ? contentList.map((c) => c.id) : [])}
+                />
+                <span className="font-bold text-primary">Select All ({selectedContentIds.length} selected)</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="datetime-local"
+                  value={bulkPublishDate}
+                  onChange={(e) => setBulkPublishDate(e.target.value)}
+                  className="rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={selectedContentIds.length === 0}
+                  onClick={async () => {
+                    await api.post('/superadmin/content/', {
+                      action: 'bulk_publish',
+                      ids: selectedContentIds,
+                      scheduled_at: bulkPublishDate || null,
+                    });
+                    setSelectedContentIds([]);
+                    onNotify('Bulk published selected posts!');
+                    loadTab();
+                  }}
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  Bulk Publish Selected {bulkPublishDate ? 'with Date' : 'Now'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="divide-y">
             {contentList.map((c) => (
-              <div key={c.id} className="py-2.5 flex justify-between items-center text-xs">
-                <div><strong>{c.title}</strong> <span className="text-slate-500">({c.status})</span></div>
-                <button onClick={async () => { await api.delete(`/superadmin/content/${c.id}/`); loadTab(); }} className="text-rose-600 font-bold"><Trash2 className="w-3.5 h-3.5" /></button>
+              <div key={c.id} className="py-3 flex flex-wrap justify-between items-center gap-2 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={selectedContentIds.includes(c.id)}
+                    onChange={(e) =>
+                      setSelectedContentIds(
+                        e.target.checked ? [...selectedContentIds, c.id] : selectedContentIds.filter((x) => x !== c.id)
+                      )
+                    }
+                  />
+                  <div>
+                    <strong className="text-primary">{c.title}</strong>{' '}
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                      c.status === 'published' ? 'bg-emerald-100 text-emerald-800' : c.status === 'scheduled' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                    }`}>
+                      {c.status}
+                    </span>
+                    {c.scheduled_at && <span className="ml-2 text-slate-500">({new Date(c.scheduled_at).toLocaleString('en-IN')})</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingContentId(c.id);
+                      setNewContent({
+                        title: c.title || '',
+                        category: c.category || '',
+                        author_name: c.author_name || 'ProEduServ Editorial',
+                        excerpt: c.excerpt || '',
+                        image_url: c.image_url || '',
+                        body: c.body || '',
+                        seo_title: c.seo_title || '',
+                        seo_description: c.seo_description || '',
+                        status: c.status || 'published',
+                        scheduled_at: c.scheduled_at ? String(c.scheduled_at).slice(0, 16) : '',
+                      });
+                    }}
+                    className="rounded bg-primary/10 px-2.5 py-1 font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                  <button onClick={async () => { await api.delete(`/superadmin/content/${c.id}/`); loadTab(); }} className="text-rose-600 font-bold cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
               </div>
             ))}
           </div>
@@ -862,27 +1080,69 @@ export const SuperAdminEnterpriseTabs: React.FC<{
       {tab === 'landing-pages' && (
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4">
-            <h2 className="text-xl font-bold text-primary">Listing &amp; Below-Listing SEO Landing Pages</h2>
+            <div>
+              <h2 className="text-xl font-bold text-primary">Listing &amp; Below-Listing SEO Landing Pages</h2>
+              <p className="text-xs text-slate-500">
+                Customize Hero Title (H1), Hero Description, Meta Title/Description, and About text for any Category, State, or City URL.
+              </p>
+            </div>
+
+            {/* Quick Category / State / City Preset Pills */}
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-bold text-slate-500 uppercase">Quick Select URL:</span>
+              {[
+                { label: 'All Engineering (India)', path: '/engineering-colleges' },
+                { label: 'All Management (India)', path: '/management-colleges' },
+                { label: 'All Boarding (India)', path: '/boarding-schools' },
+                { label: 'Engineering Maharashtra', path: '/engineering-colleges/maharashtra' },
+                { label: 'Engineering Karnataka', path: '/engineering-colleges/karnataka' },
+                { label: 'Boarding Uttarakhand', path: '/boarding-schools/uttarakhand' },
+              ].map((preset) => (
+                <button
+                  key={preset.path}
+                  type="button"
+                  onClick={() => setNewLp({ ...newLp, urlPath: preset.path })}
+                  className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
+                    newLp.urlPath === preset.path ? 'bg-primary text-white border-primary' : 'bg-surface-container-low text-primary border-purple-200 hover:bg-purple-50'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                await api.post('/superadmin/landing-pages/', newLp);
-                onNotify('Landing page saved with VersionSnapshot.');
+                const parsedFaqs = String(newLp.faqsText || '')
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter((line) => line.includes('|'))
+                  .map((line) => {
+                    const [q, ...rest] = line.split('|');
+                    return { q: q.trim(), a: rest.join('|').trim() };
+                  });
+                await api.post('/superadmin/landing-pages/', { ...newLp, customFaqs: parsedFaqs });
+                onNotify(`Saved listing page SEO, Highlights & FAQs for ${newLp.urlPath}!`);
                 loadTab();
               }}
               className="grid grid-cols-1 md:grid-cols-3 gap-3"
             >
-              <input required value={newLp.urlPath} onChange={(e) => setNewLp({ ...newLp, urlPath: e.target.value })} placeholder="URL Path (/engineering-colleges/maharashtra/pune)" className="rounded-lg border px-3 py-2 text-xs" />
-              <input value={newLp.h1} onChange={(e) => setNewLp({ ...newLp, h1: e.target.value })} placeholder="H1 Heading" className="rounded-lg border px-3 py-2 text-xs" />
+              <input required value={newLp.urlPath} onChange={(e) => setNewLp({ ...newLp, urlPath: e.target.value })} placeholder="URL Path (e.g. /engineering-colleges or /engineering-colleges/karnataka/bengaluru)" className="rounded-lg border px-3 py-2 text-xs" />
+              <input value={newLp.h1} onChange={(e) => setNewLp({ ...newLp, h1: e.target.value })} placeholder="Hero Title (H1 Heading)" className="rounded-lg border px-3 py-2 text-xs" />
               <select value={newLp.rankingMode} onChange={(e) => setNewLp({ ...newLp, rankingMode: e.target.value })} className="rounded-lg border px-3 py-2 text-xs">
                 <option value="weighted">weighted</option>
                 <option value="rating_desc">rating_desc</option>
                 <option value="fee_asc">fee_asc</option>
                 <option value="manual_rank">manual_rank</option>
               </select>
-              <input value={newLp.metaTitle} onChange={(e) => setNewLp({ ...newLp, metaTitle: e.target.value })} placeholder="Meta Title" className="rounded-lg border px-3 py-2 text-xs" />
-              <input value={newLp.metaDescription} onChange={(e) => setNewLp({ ...newLp, metaDescription: e.target.value })} placeholder="Meta Description" className="md:col-span-2 rounded-lg border px-3 py-2 text-xs" />
-              <button type="submit" className="w-fit rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">Save Landing Page</button>
+              <input value={newLp.metaTitle} onChange={(e) => setNewLp({ ...newLp, metaTitle: e.target.value })} placeholder="SEO Meta Title (Browser Tab)" className="rounded-lg border px-3 py-2 text-xs" />
+              <input value={newLp.metaDescription} onChange={(e) => setNewLp({ ...newLp, metaDescription: e.target.value })} placeholder="SEO Meta Description" className="md:col-span-2 rounded-lg border px-3 py-2 text-xs" />
+              <textarea value={newLp.introText} onChange={(e) => setNewLp({ ...newLp, introText: e.target.value })} placeholder="Hero Description (shown right under H1 in purple banner)..." className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={2} />
+              <textarea value={newLp.overviewText} onChange={(e) => setNewLp({ ...newLp, overviewText: e.target.value })} placeholder="About Section (shown below the institution cards)..." className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={2} />
+              <textarea value={newLp.whyPopularText} onChange={(e) => setNewLp({ ...newLp, whyPopularText: e.target.value })} placeholder="Key Highlights (format: Label | Value, one per line, e.g. Verified Campuses | 335+)" className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={3} />
+              <textarea value={newLp.faqsText} onChange={(e) => setNewLp({ ...newLp, faqsText: e.target.value })} placeholder="Custom FAQs (format: Question | Answer, one per line)" className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={3} />
+              <button type="submit" className="w-fit rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer">Save &amp; Publish Page SEO</button>
             </form>
 
             <div className="divide-y">
@@ -891,9 +1151,30 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                   <div>
                     <strong className="text-primary">{lp.urlPath}</strong> &middot; {lp.h1 || 'No H1'} &middot; Mode: <code>{lp.rankingMode}</code> &middot; Count: <b>{lp.institutionCount}</b>
                   </div>
-                  <button onClick={async () => { await api.post(`/superadmin/landing-pages/${lp.id}/recalculate/`, {}); onNotify('Recalculated from DB.'); loadTab(); }} className="rounded bg-surface-container px-3 py-1 font-bold text-primary">
-                    Recalculate from DB
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNewLp({
+                        urlPath: lp.urlPath || '',
+                        h1: lp.h1 || '',
+                        introText: lp.introText || '',
+                        overviewText: lp.overviewText || '',
+                        whyPopularText: lp.whyPopularText || '',
+                        faqsText: Array.isArray(lp.customFaqs) ? lp.customFaqs.map((f: any) => `${f.q || ''} | ${f.a || ''}`).join('\n') : '',
+                        city: lp.city || '',
+                        state: lp.state || '',
+                        metaTitle: lp.metaTitle || '',
+                        metaDescription: lp.metaDescription || '',
+                        rankingMode: lp.rankingMode || 'weighted',
+                      })}
+                      className="rounded bg-primary/10 px-3 py-1 font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <button onClick={async () => { await api.post(`/superadmin/landing-pages/${lp.id}/recalculate/`, {}); onNotify('Recalculated from DB.'); loadTab(); }} className="rounded bg-surface-container px-3 py-1 font-bold text-primary cursor-pointer">
+                      Recalculate from DB
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -969,6 +1250,79 @@ export const SuperAdminEnterpriseTabs: React.FC<{
               />
             </div>
             <button onClick={async () => { await api.post('/superadmin/site-config/', { key: 'popup_config', value: siteConfigs.popup_config }); onNotify('Popup settings saved (snapshot stored).'); }} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">Save Popup Settings</button>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4">
+            <h3 className="text-lg font-bold text-primary">Support Contact &amp; Homepage SEO / FAQs</h3>
+            <p className="text-xs text-slate-500">Update live Helpline Phone, Support Email, Homepage Meta Title/Description, About, Highlights &amp; FAQs.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <input
+                value={siteConfigs.contact_settings?.support_phone || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, contact_settings: { ...(siteConfigs.contact_settings || {}), support_phone: e.target.value } })}
+                placeholder="Support Helpline Number (e.g. +91 98765 43210)"
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                value={siteConfigs.contact_settings?.support_email || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, contact_settings: { ...(siteConfigs.contact_settings || {}), support_email: e.target.value } })}
+                placeholder="Support Email (e.g. counselor@proeduserv.com)"
+                className="rounded-lg border px-3 py-2"
+              />
+            </div>
+            <button
+              onClick={async () => {
+                await api.post('/superadmin/site-config/', { key: 'contact_settings', value: siteConfigs.contact_settings || {} });
+                onNotify('Support contact phone & email updated live!');
+              }}
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white"
+            >
+              Save Support Contact
+            </button>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100">
+              <input
+                value={siteConfigs.home_seo?.seo_title || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, home_seo: { ...(siteConfigs.home_seo || {}), seo_title: e.target.value } })}
+                placeholder="Homepage SEO Title"
+                className="rounded-lg border px-3 py-2"
+              />
+              <input
+                value={siteConfigs.home_seo?.seo_description || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, home_seo: { ...(siteConfigs.home_seo || {}), seo_description: e.target.value } })}
+                placeholder="Homepage Meta Description"
+                className="rounded-lg border px-3 py-2"
+              />
+              <textarea
+                value={siteConfigs.home_seo?.about_text || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, home_seo: { ...(siteConfigs.home_seo || {}), about_text: e.target.value } })}
+                placeholder="Homepage About / Overview text..."
+                className="rounded-lg border px-3 py-2"
+                rows={2}
+              />
+              <textarea
+                value={siteConfigs.home_seo?.highlights_text || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, home_seo: { ...(siteConfigs.home_seo || {}), highlights_text: e.target.value } })}
+                placeholder="Homepage Highlights (one per line)..."
+                className="rounded-lg border px-3 py-2"
+                rows={2}
+              />
+              <textarea
+                value={siteConfigs.home_seo?.faqs_text || ''}
+                onChange={(e) => setSiteConfigs({ ...siteConfigs, home_seo: { ...(siteConfigs.home_seo || {}), faqs_text: e.target.value } })}
+                placeholder="Homepage FAQs (format: Question | Answer, one per line)"
+                className="md:col-span-2 rounded-lg border px-3 py-2"
+                rows={3}
+              />
+            </div>
+            <button
+              onClick={async () => {
+                await api.post('/superadmin/site-config/', { key: 'home_seo', value: siteConfigs.home_seo || {} });
+                onNotify('Homepage SEO, About, Highlights & FAQs saved!');
+              }}
+              className="rounded-lg bg-secondary-container px-4 py-2 text-xs font-bold text-white"
+            >
+              Save Homepage SEO &amp; FAQs
+            </button>
           </div>
 
           <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-3">

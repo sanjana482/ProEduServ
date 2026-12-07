@@ -31,6 +31,7 @@ export default function HomeAdditionalSections() {
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
   const [recommendedItems, setRecommendedItems] = useState<ShowcaseItem[]>([]);
   const [liveBlogs, setLiveBlogs] = useState<BlogItem[]>([]);
+  const [customHomeFaqs, setCustomHomeFaqs] = useState<Array<{ q: string; a: string; accent: string }>>([]);
 
   useEffect(() => {
     const syncPref = () => {
@@ -62,6 +63,22 @@ export default function HomeAdditionalSections() {
         } else if (active && data && Array.isArray(data.results)) {
           setLiveBlogs(data.results.slice(0, 3));
         }
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/site-config/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!active || !cfg?.home_seo?.faqs_text) return;
+        const parsed = String(cfg.home_seo.faqs_text)
+          .split(/\r?\n/)
+          .map((line: string) => line.trim())
+          .filter((line: string) => line.includes("|"))
+          .map((line: string, i: number) => {
+            const [q, ...rest] = line.split("|");
+            return { q: q.trim(), a: rest.join("|").trim(), accent: i % 2 === 0 ? "primary" : "secondary" };
+          });
+        if (parsed.length > 0) setCustomHomeFaqs(parsed);
       })
       .catch(() => {});
 
@@ -888,7 +905,7 @@ export default function HomeAdditionalSections() {
           </div>
 
           <div className="flex flex-col gap-4">
-            {faqs.map((faq, idx) => {
+            {(customHomeFaqs.length > 0 ? customHomeFaqs : faqs).map((faq, idx) => {
               const isOpen = openFaq === idx;
               const isPrimary = faq.accent === "primary";
               return (

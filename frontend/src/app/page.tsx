@@ -25,6 +25,7 @@ export default function HomePage() {
     kind: "college" | "boarding_school";
   }>>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [homeHero, setHomeHero] = useState<{ badge?: string; title?: string; subtitle?: string }>({});
 
   useEffect(() => {
     const syncFromCookie = () => {
@@ -51,6 +52,38 @@ export default function HomePage() {
       .then((data) => {
         if (active && data && Array.isArray(data.featured)) {
           setFeaturedItems(data.featured);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/site-config/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (!active || !cfg?.home_seo) return;
+        if (cfg.home_seo.seo_title) document.title = cfg.home_seo.seo_title;
+        if (cfg.home_seo.seo_description) {
+          let meta = document.querySelector('meta[name="description"]');
+          if (!meta) {
+            meta = document.createElement('meta');
+            meta.setAttribute('name', 'description');
+            document.head.appendChild(meta);
+          }
+          meta.setAttribute('content', cfg.home_seo.seo_description);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`${apiBase}/sections/content/`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        const c = res?.content || res?.results?.[0] || res;
+        if (active && c) {
+          const clean = (v?: string) => (v ? String(v).replace(/^"+|"+$/g, "").trim() : undefined);
+          setHomeHero({
+            badge: clean(c.hero_tag || c.hero_badge),
+            title: clean(c.hero_title),
+            subtitle: clean(c.hero_subtitle),
+          });
         }
       })
       .catch(() => {});
@@ -93,7 +126,7 @@ export default function HomePage() {
                 <span className="material-symbols-outlined text-secondary-container text-base">
                   verified
                 </span>
-                <span>All-India Admissions Portal 2025–26</span>
+                <span>{homeHero.badge || "All-India Admissions Portal 2025–26"}</span>
               </div>
 
               {/* Main Serif Headline */}
@@ -101,19 +134,26 @@ export default function HomePage() {
                 className="animate-fade-in-up font-serif text-4xl sm:text-5xl md:text-6xl text-on-surface mb-6 tracking-tight leading-[1.15]"
                 style={{ animationDelay: "150ms" }}
               >
-                Where the right campus{" "}
-                <span className="italic text-primary-container font-serif relative inline-block">
-                  finds
-                  <span className="absolute left-0 bottom-1 w-full h-1 bg-secondary-container/40 rounded-full -z-10" />
-                </span>{" "}
-                the right student.
+                {homeHero.title ? (
+                  homeHero.title
+                ) : (
+                  <>
+                    Where the right campus{" "}
+                    <span className="italic text-primary-container font-serif relative inline-block">
+                      finds
+                      <span className="absolute left-0 bottom-1 w-full h-1 bg-secondary-container/40 rounded-full -z-10" />
+                    </span>{" "}
+                    the right student.
+                  </>
+                )}
               </h1>
 
               <p
                 className="animate-fade-in-up font-sans text-base md:text-lg text-on-surface-variant max-w-xl mb-10 leading-relaxed"
                 style={{ animationDelay: "250ms" }}
               >
-                India&apos;s most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state.
+                {homeHero.subtitle ||
+                  "India's most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state."}
               </p>
 
               {/* Search Bar Box with Live College & School Autocomplete + Location Trigger */}
