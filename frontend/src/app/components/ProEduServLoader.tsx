@@ -28,20 +28,23 @@ export function ProEduServLoader({
           className="absolute -inset-6 rounded-full bg-gradient-to-tr from-[#35115c]/20 via-[#fc6a1f]/20 to-[#5b2a86]/20 blur-2xl animate-pulse pointer-events-none"
         />
 
-        {/* Emblem-Only Animated Loader (Cap + Book + Spinning Outer Circle) */}
-        <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+        {/* Emblem-Only Animated Loader (Cap + Book + Dual Orbital Rings) */}
+        <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center animate-fadeIn">
+          {/* Outer Soft Track */}
+          <div className="absolute inset-1 rounded-full border-2 border-[#430d6e]/10" />
+
           {/* Spinning Outer Ring */}
           <svg
             viewBox="0 0 120 120"
             className="absolute inset-0 w-full h-full animate-spin"
-            style={{ animationDuration: "1.4s" }}
+            style={{ animationDuration: "1.15s" }}
             aria-hidden="true"
           >
             <defs>
               <linearGradient id="loader-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fc6a1f" />
                 <stop offset="55%" stopColor="#ff9a55" />
-                <stop offset="100%" stopColor="#430d6e" stopOpacity="0.15" />
+                <stop offset="100%" stopColor="#430d6e" stopOpacity="0.1" />
               </linearGradient>
             </defs>
             <circle
@@ -50,17 +53,17 @@ export function ProEduServLoader({
               r="54"
               fill="none"
               stroke="url(#loader-ring-grad)"
-              strokeWidth="4"
+              strokeWidth="4.5"
               strokeLinecap="round"
-              strokeDasharray="240 100"
+              strokeDasharray="210 130"
             />
           </svg>
 
-          {/* Counter-Rotating Inner Dashed Accent */}
+          {/* Counter-Rotating Inner Accent Ring */}
           <svg
             viewBox="0 0 120 120"
-            className="absolute inset-1.5 w-[calc(100%-12px)] h-[calc(100%-12px)] animate-spin"
-            style={{ animationDuration: "2.4s", animationDirection: "reverse" }}
+            className="absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)] animate-spin"
+            style={{ animationDuration: "1.9s", animationDirection: "reverse" }}
             aria-hidden="true"
           >
             <circle
@@ -68,11 +71,11 @@ export function ProEduServLoader({
               cy="60"
               r="50"
               fill="none"
-              stroke="#430d6e"
-              strokeOpacity="0.25"
+              stroke="#5b2a86"
+              strokeOpacity="0.35"
               strokeWidth="2.5"
               strokeLinecap="round"
-              strokeDasharray="65 180"
+              strokeDasharray="85 160"
             />
           </svg>
 
@@ -80,7 +83,7 @@ export function ProEduServLoader({
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="38 36 152 152"
-            className="relative w-16 h-16 sm:w-20 sm:h-20"
+            className="relative w-16 h-16 sm:w-20 sm:h-20 transition-transform duration-700 animate-pulse"
             aria-hidden="true"
           >
             <defs>
@@ -129,10 +132,15 @@ export function ProEduServLoader({
           </svg>
         </div>
 
-        {/* Clean Loading Text */}
-        <p className="font-serif text-base sm:text-lg font-bold tracking-wide text-[#35115c]">
-          {label}
-        </p>
+        {/* Clean Loading Text + Progress Shimmer */}
+        <div className="flex flex-col items-center gap-2">
+          <p className="font-serif text-base sm:text-lg font-bold tracking-wide text-[#35115c]">
+            {label}
+          </p>
+          <div className="h-1 w-32 rounded-full bg-[#430d6e]/10 overflow-hidden">
+            <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#430d6e] via-[#fc6a1f] to-[#430d6e] animate-pulse" />
+          </div>
+        </div>
       </div>
     </div>
   );

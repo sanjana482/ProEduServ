@@ -793,4 +793,21 @@
     opacity: 0.96;
     pointer-events: none;
   }
+  .pes-mobile-intro .st {
+    opacity: 1;
+    translate: none;
+  }
+  .pes-mobile-intro .pes-art {
+    width: min(370px, 92vw);
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 92px;
+    z-index: 2;
+  }
+  .pes-mobile-intro .pes-doodle {
+    bottom: 84px;
+    height: 310px;
+    opacity: 0.9;
+    z-index: 1;
+  }
 }

@@ -40,7 +40,7 @@ function getStrength(v: string): { score: number; label: string } {
   return { score: s, label: ["", "Weak", "Fair", "Good", "Strong"][s] || "" };
 }
 
-function OverlayArtwork() {
+function OverlayArtwork({ idSuffix = "" }: { idSuffix?: string }) {
   return (
     <>
       <svg className="pes-doodle st" style={{ ["--s" as any]: 3 }} viewBox="0 0 490 380" aria-hidden="true">
@@ -87,13 +87,13 @@ function OverlayArtwork() {
 
       <svg className="pes-art st" style={{ ["--s" as any]: 4 }} viewBox="0 0 420 330" aria-hidden="true">
         <defs>
-          <linearGradient id="pesSunG" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`pesSunG${idSuffix}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#fdba74" />
             <stop offset="1" stopColor="#ea580c" />
           </linearGradient>
         </defs>
         <ellipse cx="210" cy="306" rx="190" ry="8" fill="#000" opacity=".18" />
-        <circle className="pes-sun" cx="210" cy="116" r="98" fill="url(#pesSunG)" opacity=".95" />
+        <circle className="pes-sun" cx="210" cy="116" r="98" fill={`url(#pesSunG${idSuffix})`} opacity=".95" />
         <g fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2" strokeLinecap="round" className="pes-wig">
           <path d="M318 52q6-8 12 0q6-8 12 0" />
           <path d="M92 74q5-7 10 0q5-7 10 0" />
@@ -579,22 +579,24 @@ export default function PortalAuthCard({
 
   return (
     <div className="pes-auth-root">
-      {/* Mobile Full-Screen Purple Welcome Curtain with Curved Slide-Up Animation */}
+      {/* Mobile Full-Screen Purple Welcome Curtain with Laptop-Style Campus Animation & Curved Slide-Up */}
       <div className={`pes-mobile-intro${mobileIntroDismissed ? " dismissed" : ""}`}>
-        <div className="flex items-center justify-between">
+        <span className="pes-orb" />
+        <span className="pes-ring" style={{ width: 170, height: 170, left: -55, bottom: 30 }} />
+        <span className="pes-ring" style={{ width: 90, height: 90, right: -25, top: 60, borderWidth: 14 }} />
+        <OverlayArtwork idSuffix="-m" />
+
+        <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm" aria-label="Back">
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
+          <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-sm">
             {role === "school" ? "Institution Portal" : "Parent Portal"}
           </span>
         </div>
 
-        <div className="text-center space-y-4 my-auto px-2">
-          <div className="mx-auto w-24 h-24 rounded-3xl bg-white/15 backdrop-blur-md flex items-center justify-center shadow-2xl border border-white/20 animate-bounce">
-            {role === "school" ? <Building2 className="h-11 w-11 text-amber-300" /> : <UserRound className="h-11 w-11 text-amber-300" />}
-          </div>
-          <h2 className="font-serif text-3xl font-bold leading-tight">
+        <div className="relative z-10 text-center space-y-2.5 mt-4 px-2">
+          <h2 className="font-serif text-3xl font-bold leading-tight drop-shadow-sm">
             {role === "school" ? "Institution Owner Portal" : "Welcome to ProEduServ"}
           </h2>
           <p className="text-sm text-purple-100 leading-relaxed max-w-xs mx-auto">
@@ -604,7 +606,7 @@ export default function PortalAuthCard({
           </p>
         </div>
 
-        <div className="space-y-3">
+        <div className="relative z-10 mt-auto pt-4 space-y-2.5">
           <button
             type="button"
             onClick={() => setMobileIntroDismissed(true)}
