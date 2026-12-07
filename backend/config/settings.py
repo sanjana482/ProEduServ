@@ -102,9 +102,14 @@ CORS_ALLOWED_ORIGINS = [
     o.strip().rstrip("/")
     for o in os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000",
+        "http://localhost:3000,http://localhost:3001,http://127.0.0.1:3000,https://pro-edu-serv.vercel.app",
     ).split(",")
     if o.strip()
+]
+if "https://pro-edu-serv.vercel.app" not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append("https://pro-edu-serv.vercel.app")
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://pro-edu-serv.*\.vercel\.app$",
 ]
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)

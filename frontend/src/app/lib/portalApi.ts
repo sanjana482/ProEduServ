@@ -165,9 +165,21 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
     }
     return data as T;
   } catch (err: any) {
-    // Network / CORS / backend-not-wired fallback to clean mock data
+    // Network / CORS / backend-not-wired fallback to clean mock data (local dev only)
     if (err?.status && err.status !== 404) {
       throw err;
+    }
+    const isProdSite =
+      typeof window !== "undefined" &&
+      !["localhost", "127.0.0.1"].includes(window.location.hostname);
+    const pointsToLocalhost =
+      API_URL.includes("127.0.0.1") || API_URL.includes("localhost");
+    if (isProdSite) {
+      throw new Error(
+        pointsToLocalhost
+          ? "Backend API URL (NEXT_PUBLIC_API_URL) is not configured in Vercel Environment Variables."
+          : "Unable to reach the ProEduServ server. Please wait 20 seconds (server waking up) and try again."
+      );
     }
     return (await handleMockPortalRequest(path, options)) as T;
   }
