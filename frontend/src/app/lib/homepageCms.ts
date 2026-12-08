@@ -36,6 +36,97 @@ export interface PickedInstitutionCard {
   link?: string;
 }
 
+export interface FooterRowItem {
+  name: string;
+  slug: string;
+  visible: boolean;
+}
+
+export interface FooterRowGroup {
+  label: string;
+  tag: string;
+  visible: boolean;
+  pattern: string;
+  source: "auto" | "manual";
+  autoKind?: "city" | "state" | "manual";
+  categoryRoute?: string;
+  items: FooterRowItem[];
+}
+
+export interface FooterExpandableRow {
+  icon: string;
+  title: string;
+  subtitle: string;
+  visible: boolean;
+  defaultOpen: boolean;
+  groups: FooterRowGroup[];
+}
+
+export interface CounsellingModalField {
+  key: string;
+  label: string;
+  placeholder: string;
+  required: boolean;
+  visible: boolean;
+  type: "text" | "tel" | "email" | "select" | "textarea" | "city_select";
+  options?: string[];
+  errorMessage?: string;
+}
+
+export interface CookieCategoryConfig {
+  key: string;
+  title: string;
+  description: string;
+  locked: boolean;
+  defaultOn: boolean;
+}
+
+export interface ExamExplorerItem {
+  code: string;
+  name: string;
+  tab: string;
+  conductedBy: string;
+  acceptedBy: string;
+  subjects: string;
+  eligibility: string;
+  count: string;
+  auto: boolean;
+  color: string;
+  colorTo?: string;
+  links: { text: string; url: string }[];
+  visible: boolean;
+}
+
+export interface ExamExplorerCategory {
+  key: string;
+  label: string;
+  headingText: string;
+  headingHighlight: string;
+  subtext: string;
+  tabs: string[];
+  detailLabels: {
+    acceptedBy: string;
+    subjects: string;
+    eligibility: string;
+    countSuffix: string;
+  };
+  exams: ExamExplorerItem[];
+}
+
+export interface MasterLocationItem {
+  city: string;
+  state: string;
+  slug: string;
+  image: string;
+  showIn: string[];
+  showOn: string[];
+  featured: boolean;
+  order: number;
+  count: string;
+  auto: boolean;
+  active: boolean;
+}
+
 export interface InfoPageContent {
   slug: string;
   title: string;
@@ -248,12 +339,58 @@ export interface HomepageCmsData {
     helpline: string;
     email: string;
     badges: { icon: string; text: string }[];
+    rows: FooterExpandableRow[];
     columns: { title: string; links: { label: string; url: string }[] }[];
+    bottomBar: {
+      copyright: string;
+      backToTop: string;
+      cookieSettingsLabel: string;
+    };
     copyright: string;
     disclaimer: string;
     bottomBadges: { icon: string; text: string }[];
     style: SectionStyle;
   };
+  counsellingModal: {
+    badge: { text: string; icon: string; visible: boolean };
+    title: string;
+    subtitle: string;
+    colors: [string, string];
+    fields: CounsellingModalField[];
+    defaultCategory: string;
+    buttonText: string;
+    buttonColor: string;
+    privacyNote: string;
+    privacyLink: string;
+    consentText: string;
+    success: { title: string; message: string; autoCloseSeconds: number };
+    errorMessage: string;
+    notifyEmail: string;
+    whatsappNumber: string;
+    saveToEnquiries: boolean;
+    honeypotEnabled: boolean;
+    duplicateWarning: boolean;
+    leadSource: boolean;
+    autoOpenSeconds: number;
+  };
+  cookieBanner: {
+    enabled: boolean;
+    icon: string;
+    title: string;
+    description: string;
+    buttons: { acceptAll: string; essentialOnly: string; customize: string };
+    closeButton: { visible: boolean; onCloseAction: "essential" | "ask_later" };
+    privacyText: string;
+    privacyLink: string;
+    position: "bottom-left" | "bottom-center" | "bottom-right";
+    reappearDays: number;
+    categories: CookieCategoryConfig[];
+    colors: { bg: string; text: string; button: string; buttonText: string; secondaryButton: string };
+  };
+  examExplorer: {
+    categories: ExamExplorerCategory[];
+  };
+  locations: MasterLocationItem[];
   seo: {
     title: string;
     description: string;
@@ -770,6 +907,107 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
     copyright: `© ${currentYear} ProEduServ.com. All rights reserved. Registered Indian Educational Search & Verification Portal.`,
     disclaimer:
       "ProEduServ is an independent educational discovery network. All rankings, seat matrices, and fee data are verified against official AISHE/NIRF and statutory council disclosures.",
+    rows: [
+      {
+        icon: "business_center",
+        title: "Management Colleges (MBA / PGDM)",
+        subtitle: "Explore top B-Schools by city, state, UG/PG programs",
+        visible: true,
+        defaultOpen: false,
+        groups: [
+          { label: "By city", tag: "PG", visible: true, pattern: "MBA Colleges in {item}", source: "auto", autoKind: "city", categoryRoute: "/management-colleges", items: [] },
+          { label: "By state", tag: "PG", visible: true, pattern: "MBA Colleges in {item}", source: "auto", autoKind: "state", categoryRoute: "/management-colleges", items: [] },
+          {
+            label: "By degree",
+            tag: "UG / PG",
+            visible: true,
+            pattern: "{item}",
+            source: "manual",
+            items: [
+              { name: "MBA / PGDM", slug: "/management-colleges", visible: true },
+              { name: "Executive MBA", slug: "/management-colleges?filter=executive", visible: true },
+              { name: "BBA / BMS", slug: "/management-colleges?stream=BBA", visible: true },
+            ],
+          },
+        ],
+      },
+      {
+        icon: "memory",
+        title: "Engineering Colleges (B.Tech / M.Tech)",
+        subtitle: "Browse IITs, NITs, and autonomous tech institutes",
+        visible: true,
+        defaultOpen: false,
+        groups: [
+          { label: "By city", tag: "UG", visible: true, pattern: "Engineering Colleges in {item}", source: "auto", autoKind: "city", categoryRoute: "/engineering-colleges", items: [] },
+          { label: "By state", tag: "UG", visible: true, pattern: "Engineering Colleges in {item}", source: "auto", autoKind: "state", categoryRoute: "/engineering-colleges", items: [] },
+          {
+            label: "By branch",
+            tag: "UG / PG",
+            visible: true,
+            pattern: "{item} Colleges",
+            source: "manual",
+            items: [
+              { name: "Computer Science", slug: "/engineering-colleges?stream=Computer+Science", visible: true },
+              { name: "AI & Data Science", slug: "/engineering-colleges?stream=AI", visible: true },
+              { name: "Electronics & ECE", slug: "/engineering-colleges?stream=Electronics", visible: true },
+            ],
+          },
+        ],
+      },
+      {
+        icon: "school",
+        title: "Boarding Schools in India",
+        subtitle: "Residential CBSE, ICSE, IB & Cambridge campuses",
+        visible: true,
+        defaultOpen: false,
+        groups: [
+          { label: "By city", tag: "", visible: true, pattern: "Boarding Schools in {item}", source: "auto", autoKind: "city", categoryRoute: "/boarding-schools", items: [] },
+          { label: "By state", tag: "", visible: true, pattern: "Boarding Schools in {item}", source: "auto", autoKind: "state", categoryRoute: "/boarding-schools", items: [] },
+          {
+            label: "By board & gender",
+            tag: "",
+            visible: true,
+            pattern: "{item} Boarding Schools",
+            source: "manual",
+            items: [
+              { name: "CBSE", slug: "/boarding-schools?board=CBSE", visible: true },
+              { name: "ICSE / ISC", slug: "/boarding-schools?board=ICSE", visible: true },
+              { name: "IB / Cambridge", slug: "/boarding-schools?board=IB", visible: true },
+              { name: "Co-ed", slug: "/boarding-schools?gender=Co-ed", visible: true },
+              { name: "Girls", slug: "/boarding-schools?gender=Girls", visible: true },
+              { name: "Boys", slug: "/boarding-schools?gender=Boys", visible: true },
+            ],
+          },
+        ],
+      },
+      {
+        icon: "quiz",
+        title: "Entrance Exams Directory",
+        subtitle: "CAT, JEE Main, MHT-CET, AISSEE, RIMC & cutoff guides",
+        visible: true,
+        defaultOpen: false,
+        groups: [
+          {
+            label: "Popular exams",
+            tag: "",
+            visible: true,
+            pattern: "{item}",
+            source: "manual",
+            items: [
+              { name: "JEE Main", slug: "/engineering-colleges", visible: true },
+              { name: "CAT & XAT", slug: "/management-colleges", visible: true },
+              { name: "MHT-CET", slug: "/engineering-colleges/maharashtra", visible: true },
+              { name: "AISSEE & RIMC", slug: "/boarding-schools", visible: true },
+            ],
+          },
+        ],
+      },
+    ],
+    bottomBar: {
+      copyright: `© ${currentYear} ProEduServ.com. All rights reserved.`,
+      backToTop: "Back to top",
+      cookieSettingsLabel: "Cookie settings",
+    },
     bottomBadges: [
       { icon: "verified_user", text: "AISHE Audited Data" },
       { icon: "security", text: "256-Bit SSL Secured" },
@@ -931,6 +1169,326 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       ctaLink: "/contact",
     },
   },
+  counsellingModal: {
+    badge: { text: "FREE ADMISSION COUNSELLING", icon: "headphones", visible: true },
+    title: "Talk to a Counselor",
+    subtitle: "Separate from institution enquiry — 1-on-1 expert advice.",
+    colors: ["#2a0f6b", "#5b2a86"],
+    defaultCategory: "Boarding Schools",
+    fields: [
+      { key: "name", label: "Full Name", placeholder: "Your Full Name *", required: true, visible: true, type: "text", errorMessage: "Please enter your full name." },
+      { key: "phone", label: "Mobile Number", placeholder: "10-Digit Mobile *", required: true, visible: true, type: "tel", errorMessage: "Enter a valid 10-digit mobile number." },
+      { key: "city", label: "Preferred City", placeholder: "Preferred City", required: false, visible: true, type: "city_select" },
+      { key: "email", label: "Email Address", placeholder: "Email Address (Optional)", required: false, visible: true, type: "email" },
+      {
+        key: "category",
+        label: "Category",
+        placeholder: "Select Category",
+        required: true,
+        visible: true,
+        type: "select",
+        options: ["Boarding Schools", "Management Colleges", "Engineering Colleges"],
+      },
+      { key: "message", label: "Specific Guidance", placeholder: "Any specific guidance needed...", required: false, visible: true, type: "textarea" },
+    ],
+    buttonText: "Request Free Callback →",
+    buttonColor: "#fc6a1f",
+    privacyNote: "I agree to be contacted by ProEduServ academic advisors regarding admissions.",
+    privacyLink: "/privacy-policy",
+    consentText: "Read Privacy Policy",
+    success: {
+      title: "Callback Requested!",
+      message: "Our senior academic counselor will call you shortly.",
+      autoCloseSeconds: 6,
+    },
+    errorMessage: "Could not submit counselling request. Please try again.",
+    notifyEmail: "counselor@proeduserv.com",
+    whatsappNumber: "",
+    saveToEnquiries: true,
+    honeypotEnabled: true,
+    duplicateWarning: true,
+    leadSource: true,
+    autoOpenSeconds: 0,
+  },
+  cookieBanner: {
+    enabled: true,
+    icon: "cookie",
+    title: "We use cookies",
+    description: "For secure login sessions, saved location preferences, and better campus recommendations.",
+    buttons: { acceptAll: "Accept All", essentialOnly: "Essential Only", customize: "Customize" },
+    closeButton: { visible: true, onCloseAction: "essential" },
+    privacyText: "Privacy Policy",
+    privacyLink: "/privacy-policy",
+    position: "bottom-left",
+    reappearDays: 180,
+    categories: [
+      { key: "essential", title: "Essential (Login & Security)", description: "Required for OTP login, security CAPTCHA, and session protection. Always active.", locked: true, defaultOn: true },
+      { key: "preferences", title: "Preferences (Saved City & Category)", description: "Remembers your preferred state, city, and stream across visits.", locked: false, defaultOn: true },
+      { key: "analytics", title: "Analytics & Search Quality", description: "Helps us understand popular searches and improve campus discovery.", locked: false, defaultOn: false },
+      { key: "marketing", title: "Marketing & Personalization", description: "Shows relevant admission deadlines and scholarship alerts.", locked: false, defaultOn: false },
+    ],
+    colors: { bg: "#1f0a38", text: "#ffffff", button: "#fc6a1f", buttonText: "#ffffff", secondaryButton: "rgba(255,255,255,0.12)" },
+  },
+  examExplorer: {
+    categories: [
+      {
+        key: "management",
+        label: "Management",
+        headingText: "Explore {category} Colleges",
+        headingHighlight: "By Entrance Exam",
+        subtext: "Pick the MBA / PGDM exam you are preparing for and instantly view accepting B-Schools, eligibility, and cutoff trends.",
+        tabs: ["All", "National", "State"],
+        detailLabels: { acceptedBy: "Accepted By", subjects: "Exam Sections", eligibility: "Eligibility", countSuffix: "B-Schools accept" },
+        exams: [
+          {
+            code: "CAT",
+            name: "Common Admission Test",
+            tab: "National",
+            conductedBy: "Indian Institutes of Management (IIMs)",
+            acceptedBy: "21 IIMs, FMS Delhi, MDI Gurgaon, SPJIMR, IIT DoMs",
+            subjects: "VARC · DILR · Quantitative Ability",
+            eligibility: "Bachelor's degree with 50% marks (45% reserved)",
+            count: "1,150",
+            auto: true,
+            color: "#5b2a86",
+            colorTo: "#8f5de8",
+            links: [
+              { text: "View colleges", url: "/management-colleges?exam=CAT" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/management-colleges?exam=CAT" },
+            ],
+            visible: true,
+          },
+          {
+            code: "XAT",
+            name: "Xavier Aptitude Test",
+            tab: "National",
+            conductedBy: "XLRI Jamshedpur",
+            acceptedBy: "XLRI, XIMB, IMT Ghaziabad, TAPMI, Great Lakes",
+            subjects: "Verbal & Logical · Decision Making · QA & DI · GK",
+            eligibility: "Recognized Bachelor's degree (final year eligible)",
+            count: "820",
+            auto: true,
+            color: "#1e56a0",
+            colorTo: "#4a8fe7",
+            links: [
+              { text: "View colleges", url: "/management-colleges?exam=XAT" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/management-colleges?exam=XAT" },
+            ],
+            visible: true,
+          },
+          {
+            code: "SNAP",
+            name: "Symbiosis National Aptitude Test",
+            tab: "National",
+            conductedBy: "Symbiosis International (Deemed University)",
+            acceptedBy: "SIBM Pune, SCMHRD, SIIB, SIBM Bengaluru & 16 SIU Institutes",
+            subjects: "General English · A-LR · Quantitative, DI & DS",
+            eligibility: "Graduate with 50% marks (45% SC/ST)",
+            count: "16",
+            auto: true,
+            color: "#b83b5e",
+            colorTo: "#f08a5d",
+            links: [
+              { text: "View colleges", url: "/management-colleges?exam=SNAP" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/management-colleges?exam=SNAP" },
+            ],
+            visible: true,
+          },
+          {
+            code: "MAH-CET",
+            name: "Maharashtra MBA Common Entrance Test",
+            tab: "State",
+            conductedBy: "State CET Cell, Maharashtra",
+            acceptedBy: "JBIMS, SIMSREE, PUMBA, Welingkar & Maharashtra B-Schools",
+            subjects: "Logical · Abstract · Quantitative · Verbal Ability",
+            eligibility: "Graduation with 50% aggregate (45% Maharashtra reserved)",
+            count: "330",
+            auto: true,
+            color: "#1c9a5a",
+            colorTo: "#65d69b",
+            links: [
+              { text: "View colleges", url: "/management-colleges/maharashtra" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/management-colleges/maharashtra" },
+            ],
+            visible: true,
+          },
+        ],
+      },
+      {
+        key: "engineering",
+        label: "Engineering",
+        headingText: "Explore {category} Colleges",
+        headingHighlight: "By Entrance Exam",
+        subtext: "Pick the B.Tech entrance exam you are preparing for and check accepting campuses, subjects, and cutoff trends.",
+        tabs: ["All", "National", "State", "University"],
+        detailLabels: { acceptedBy: "Accepted By", subjects: "Subjects", eligibility: "Eligibility", countSuffix: "colleges accept" },
+        exams: [
+          {
+            code: "JEE Main",
+            name: "Joint Entrance Examination (Main)",
+            tab: "National",
+            conductedBy: "National Testing Agency (NTA)",
+            acceptedBy: "NITs, IIITs, GFTIs & 1,200+ Engineering Colleges",
+            subjects: "Physics · Chemistry · Mathematics",
+            eligibility: "Class 12 PCM or equivalent",
+            count: "1,240",
+            auto: true,
+            color: "#6a3fb5",
+            colorTo: "#9b7bf0",
+            links: [
+              { text: "View colleges", url: "/engineering-colleges?exam=JEE+Main" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/engineering-colleges?exam=JEE+Main" },
+            ],
+            visible: true,
+          },
+          {
+            code: "MHT-CET",
+            name: "Maharashtra Common Entrance Test",
+            tab: "State",
+            conductedBy: "State CET Cell, Maharashtra",
+            acceptedBy: "COEP, VJTI, PICT & 350+ Maharashtra Institutes",
+            subjects: "Physics · Chemistry · Mathematics",
+            eligibility: "Class 12 PCM (45% General / 40% Reserved)",
+            count: "350",
+            auto: true,
+            color: "#2a7b9b",
+            colorTo: "#57c785",
+            links: [
+              { text: "View colleges", url: "/engineering-colleges/maharashtra" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/engineering-colleges/maharashtra" },
+            ],
+            visible: true,
+          },
+          {
+            code: "KCET",
+            name: "Karnataka Common Entrance Test",
+            tab: "State",
+            conductedBy: "Karnataka Examinations Authority (KEA)",
+            acceptedBy: "RVCE, BMSCE, MSRIT & Karnataka Government Quota Seats",
+            subjects: "Physics · Chemistry · Mathematics",
+            eligibility: "Class 12 PCM with Karnataka domicile criteria",
+            count: "240",
+            auto: true,
+            color: "#e8a317",
+            colorTo: "#f9d56e",
+            links: [
+              { text: "View colleges", url: "/engineering-colleges/karnataka" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/engineering-colleges/karnataka" },
+            ],
+            visible: true,
+          },
+          {
+            code: "VITEEE",
+            name: "VIT Engineering Entrance Exam",
+            tab: "University",
+            conductedBy: "Vellore Institute of Technology",
+            acceptedBy: "VIT Vellore, Chennai, AP & Bhopal Campuses",
+            subjects: "Physics · Chemistry · Maths / Biology · English · Aptitude",
+            eligibility: "Class 12 PCM/PCB with 60% aggregate",
+            count: "4",
+            auto: true,
+            color: "#0f8f8f",
+            colorTo: "#5dd6c0",
+            links: [
+              { text: "View colleges", url: "/engineering-colleges?exam=VITEEE" },
+              { text: "Syllabus & pattern", url: "/blog" },
+              { text: "Cutoff trends", url: "/engineering-colleges?exam=VITEEE" },
+            ],
+            visible: true,
+          },
+        ],
+      },
+      {
+        key: "boarding",
+        label: "Boarding Schools",
+        headingText: "Explore {category}",
+        headingHighlight: "By Entrance & Scholarship",
+        subtext: "Compare verified residential school entrance exams, test patterns, and class/age eligibility across India.",
+        tabs: ["All", "National", "Scholarship"],
+        detailLabels: { acceptedBy: "Participating Schools", subjects: "Test Pattern", eligibility: "Class & Age Eligibility", countSuffix: "schools accept" },
+        exams: [
+          {
+            code: "AISSEE",
+            name: "All India Sainik Schools Entrance Examination",
+            tab: "National",
+            conductedBy: "National Testing Agency (NTA)",
+            acceptedBy: "33+ Sainik Schools & Approved New Sainik Schools across India",
+            subjects: "Mathematics · Intelligence · Language · General Knowledge / Science",
+            eligibility: "Class VI (Age 10–12 yrs) & Class IX (Age 13–15 yrs)",
+            count: "33+",
+            auto: false,
+            color: "#35115c",
+            colorTo: "#6e2ca8",
+            links: [
+              { text: "View schools", url: "/boarding-schools" },
+              { text: "Test pattern", url: "/blog" },
+              { text: "Admission guide", url: "/parent-handbook" },
+            ],
+            visible: true,
+          },
+          {
+            code: "RIMC",
+            name: "Rashtriya Indian Military College Entrance Exam",
+            tab: "National",
+            conductedBy: "RIMC Dehradun (Ministry of Defence)",
+            acceptedBy: "Rashtriya Indian Military College, Dehradun",
+            subjects: "English · Mathematics · General Knowledge + Viva-Voce",
+            eligibility: "Class VIII Admission (Age 11.5–13 yrs; Studying in Class VII)",
+            count: "1",
+            auto: false,
+            color: "#b83b5e",
+            colorTo: "#fc6a1f",
+            links: [
+              { text: "View schools", url: "/boarding-schools/uttarakhand/dehradun" },
+              { text: "Test pattern", url: "/blog" },
+              { text: "Admission guide", url: "/parent-handbook" },
+            ],
+            visible: true,
+          },
+          {
+            code: "RMS CET",
+            name: "Rashtriya Military Schools Common Entrance Test",
+            tab: "National",
+            conductedBy: "Ministry of Defence, Govt. of India",
+            acceptedBy: "5 Rashtriya Military Schools (Chail, Ajmer, Belgaum, Bengaluru, Dholpur)",
+            subjects: "Intelligence · General Knowledge · Mathematics · English",
+            eligibility: "Class VI (Age 10–12 yrs) & Class IX (Age 13–15 yrs)",
+            count: "5",
+            auto: false,
+            color: "#0f8f8f",
+            colorTo: "#3ec1d3",
+            links: [
+              { text: "View schools", url: "/boarding-schools" },
+              { text: "Test pattern", url: "/blog" },
+              { text: "Admission guide", url: "/parent-handbook" },
+            ],
+            visible: true,
+          },
+        ],
+      },
+    ],
+  },
+  locations: [
+    { city: "Dehradun", state: "Uttarakhand", slug: "dehradun", image: "", showIn: ["boarding", "engineering", "management"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 1, count: "45+", auto: true, active: true },
+    { city: "Mussoorie", state: "Uttarakhand", slug: "mussoorie", image: "", showIn: ["boarding"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 2, count: "18+", auto: true, active: true },
+    { city: "Pune", state: "Maharashtra", slug: "pune", image: "", showIn: ["boarding", "management", "engineering"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 3, count: "320+", auto: true, active: true },
+    { city: "Mumbai", state: "Maharashtra", slug: "mumbai", image: "", showIn: ["management", "engineering"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 4, count: "280+", auto: true, active: true },
+    { city: "Bengaluru", state: "Karnataka", slug: "bangalore", image: "", showIn: ["boarding", "management", "engineering"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 5, count: "410+", auto: true, active: true },
+    { city: "Ooty", state: "Tamil Nadu", slug: "ooty", image: "", showIn: ["boarding"], showOn: ["footer", "homepage", "modal"], featured: false, order: 6, count: "15+", auto: true, active: true },
+    { city: "Panchgani", state: "Maharashtra", slug: "panchgani", image: "", showIn: ["boarding"], showOn: ["footer", "homepage", "modal"], featured: false, order: 7, count: "14+", auto: true, active: true },
+    { city: "Ajmer", state: "Rajasthan", slug: "ajmer", image: "", showIn: ["boarding"], showOn: ["footer", "homepage", "modal"], featured: false, order: 8, count: "12+", auto: true, active: true },
+    { city: "New Delhi", state: "Delhi NCR", slug: "delhi", image: "", showIn: ["management", "engineering"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 9, count: "260+", auto: true, active: true },
+    { city: "Hyderabad", state: "Telangana", slug: "hyderabad", image: "", showIn: ["management", "engineering"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 10, count: "230+", auto: true, active: true },
+    { city: "Chennai", state: "Tamil Nadu", slug: "chennai", image: "", showIn: ["management", "engineering"], showOn: ["footer", "homepage", "modal"], featured: false, order: 11, count: "210+", auto: true, active: true },
+    { city: "Nainital", state: "Uttarakhand", slug: "nainital", image: "", showIn: ["boarding"], showOn: ["footer", "modal"], featured: false, order: 12, count: "10+", auto: true, active: true },
+  ],
 };
 
 export function deepMergeCms<T>(base: T, override: any): T {

@@ -546,3 +546,16 @@ class ParentReview(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class CookieConsentRecord(models.Model):
+    user_email = models.EmailField(blank=True, default="", db_index=True)
+    essential = models.BooleanField(default=True)
+    preferences = models.BooleanField(default=False)
+    analytics = models.BooleanField(default=False)
+    marketing = models.BooleanField(default=False)
+    user_agent = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

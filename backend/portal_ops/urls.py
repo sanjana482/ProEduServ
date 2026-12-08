@@ -61,6 +61,7 @@ urlpatterns = [
     path("site-config/", views.public_site_config),
     path("recommendations/", views.recommendations_api),
     path("portal/enquiries/", views.portal_enquiries_create),
+    path("portal/cookie-consent/", views.portal_cookie_consent),
     path("portal/schools-search", pv.portal_schools_search),
     path("portal/coupons/check", pv.portal_coupons_check),
     path("portal/parent/dashboard", pv.portal_parent_dashboard),

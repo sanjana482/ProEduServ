@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
 import { useHomepageCms } from "../lib/useHomepageCms";
@@ -9,20 +9,119 @@ import { styleToCss } from "../lib/homepageCms";
 export default function Footer() {
   const { cms, contact } = useHomepageCms();
   const f = cms.footer;
+  const [openRows, setOpenRows] = useState<Record<number, boolean>>({});
+
   if (f?.style?.visible === false) return null;
 
   const supportPhone = contact?.support_phone || f.helpline || "1800-202-EDU";
   const supportEmail = contact?.support_email || f.email || "counselor@proeduserv.com";
   const currentYear = new Date().getFullYear();
-  const copyrightText = (f.copyright || `© ${currentYear} ProEduServ.com. All rights reserved.`).replace(/2025/g, String(currentYear));
+  const copyrightText = (f.bottomBar?.copyright || f.copyright || `© ${currentYear} ProEduServ.com. All rights reserved.`).replace(
+    /2025/g,
+    String(currentYear)
+  );
+
+  const masterLocs = (cms.locations || []).filter((l) => l.active && (l.showOn || []).includes("footer"));
+
+  const getGroupItems = (grp: any, rowTitle: string) => {
+    if (grp.source === "manual") {
+      return (grp.items || []).filter((it: any) => it.visible !== false);
+    }
+    const routeBase = grp.categoryRoute || (rowTitle.toLowerCase().includes("management") ? "/management-colleges" : rowTitle.toLowerCase().includes("engineering") ? "/engineering-colleges" : "/boarding-schools");
+    const catKey = rowTitle.toLowerCase().includes("management") ? "management" : rowTitle.toLowerCase().includes("engineering") ? "engineering" : "boarding";
+
+    if (grp.autoKind === "state") {
+      const uniqueStates = Array.from(new Set(masterLocs.filter((l) => (l.showIn || []).includes(catKey)).map((l) => l.state).filter(Boolean)));
+      return uniqueStates.slice(0, 12).map((st) => {
+        const slug = st.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+        return {
+          name: (grp.pattern || "{item}").replace("{item}", st).replace("{category}", rowTitle.split(" ")[0]),
+          slug: `${routeBase}/${slug}`,
+        };
+      });
+    }
+
+    return masterLocs
+      .filter((l) => (l.showIn || []).includes(catKey))
+      .slice(0, 12)
+      .map((l) => ({
+        name: (grp.pattern || "{item}").replace("{item}", l.city).replace("{category}", rowTitle.split(" ")[0]),
+        slug: `/city/${l.slug}`,
+      }));
+  };
 
   return (
     <footer
       className="w-full bg-[#0d091b] text-slate-200 border-t border-purple-900/40 relative"
       style={styleToCss(f.style)}
     >
-      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-16 pb-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 mb-16">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-12 pb-12">
+        {/* Option A: Unlimited Expandable Directory Rows */}
+        {Array.isArray(f.rows) && f.rows.some((r) => r.visible !== false) && (
+          <div className="mb-12 rounded-2xl border border-purple-800/40 bg-slate-900/60 divide-y divide-purple-900/40 overflow-hidden">
+            {f.rows
+              .filter((r) => r.visible !== false)
+              .map((row, idx) => {
+                const isOpen = openRows[idx] ?? row.defaultOpen;
+                return (
+                  <div key={idx}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenRows((prev) => ({ ...prev, [idx]: !isOpen }))}
+                      className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-purple-950/30 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-9 h-9 rounded-xl bg-purple-950/70 border border-purple-700/40 text-amber-400 flex items-center justify-center shrink-0">
+                          <span className="material-symbols-outlined text-lg">{row.icon || "school"}</span>
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-white truncate">{row.title}</div>
+                          {row.subtitle && <div className="text-xs text-slate-400 truncate">{row.subtitle}</div>}
+                        </div>
+                      </div>
+                      <span className={`material-symbols-outlined text-slate-300 transition-transform ${isOpen ? "rotate-180" : ""}`}>
+                        expand_more
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="px-5 pb-5 pt-2 grid grid-cols-1 md:grid-cols-3 gap-5 bg-[#0a0616]/70">
+                        {row.groups
+                          .filter((g) => g.visible !== false)
+                          .map((grp, gIdx) => {
+                            const items = getGroupItems(grp, row.title);
+                            return (
+                              <div key={gIdx} className="space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">{grp.label}</span>
+                                  {grp.tag && (
+                                    <span className="rounded-full bg-purple-900/70 px-2 py-0.5 text-[10px] font-bold text-purple-200">
+                                      {grp.tag}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {items.map((it: any, iIdx: number) => (
+                                    <Link
+                                      key={iIdx}
+                                      href={it.slug || "/"}
+                                      className="rounded-lg bg-slate-800/80 hover:bg-purple-900/70 border border-purple-900/40 px-2.5 py-1 text-[11px] text-slate-200 hover:text-amber-300 transition"
+                                    >
+                                      {it.name}
+                                    </Link>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 mb-14">
           {/* Left Brand Info Dark Card */}
           <div className="lg:col-span-4 pr-0 lg:pr-8 flex flex-col items-start">
             <div className="w-full bg-slate-900/90 border border-purple-950 p-6 rounded-2xl shadow-xl mb-6">
@@ -83,7 +182,21 @@ export default function Footer() {
             <p>{copyrightText}</p>
             <p className="text-slate-500">{f.disclaimer}</p>
           </div>
-          <div className="flex items-center gap-5 text-xs flex-shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-4 text-xs flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent("proeduserv-open-cookie-settings"))}
+              className="text-amber-300 hover:text-amber-200 underline font-semibold cursor-pointer"
+            >
+              {f.bottomBar?.cookieSettingsLabel || "Cookie settings"}
+            </button>
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-1.5 font-semibold text-slate-200 cursor-pointer"
+            >
+              {f.bottomBar?.backToTop || "Back to top"} &uarr;
+            </button>
             {f.bottomBadges.map((bb, i) => (
               <span key={i} className="flex items-center gap-1.5 font-semibold text-slate-300">
                 <span className="material-symbols-outlined text-sm text-amber-400 leading-none">{bb.icon || "verified_user"}</span> {bb.text}

@@ -19,6 +19,7 @@ from colleges.models import BoardingSchool, College, CounsellingLead
 from .models import (
     AuditLog,
     ContentItem,
+    CookieConsentRecord,
     Coupon,
     EmailConfig,
     EmailLog,
@@ -1169,9 +1170,31 @@ def public_site_config(request):
             if k:
                 state_counts[k] = state_counts.get(k, 0) + 1
 
-        col_cities = set(str(c).strip().lower() for c in col_qs.exclude(city="").values_list("city", flat=True) if str(c).strip())
-        bs_cities = set(str(c).strip().lower() for c in bs_qs.exclude(city="").values_list("city", flat=True) if str(c).strip())
-        all_cities = col_cities | bs_cities
+        col_cities_raw = list(col_qs.exclude(city="").values_list("city", flat=True))
+        bs_cities_raw = list(bs_qs.exclude(city="").values_list("city", flat=True))
+        city_counts = {}
+        boarding_city_counts = {}
+        college_city_counts = {}
+        for c in col_cities_raw:
+            k = str(c).strip()
+            if k:
+                kl = k.lower()
+                city_counts[kl] = city_counts.get(kl, 0) + 1
+                college_city_counts[kl] = college_city_counts.get(kl, 0) + 1
+        for c in bs_cities_raw:
+            k = str(c).strip()
+            if k:
+                kl = k.lower()
+                city_counts[kl] = city_counts.get(kl, 0) + 1
+                boarding_city_counts[kl] = boarding_city_counts.get(kl, 0) + 1
+
+        exam_counts = {}
+        for ex_list in col_qs.values_list("exams", flat=True):
+            if isinstance(ex_list, list):
+                for ex in ex_list:
+                    ek = str(ex).strip().upper()
+                    if ek:
+                        exam_counts[ek] = exam_counts.get(ek, 0) + 1
 
         out["db_stats"] = {
             "totalInstitutes": total_institutes,
@@ -1179,8 +1202,12 @@ def public_site_config(request):
             "totalBoarding": total_boarding,
             "totalStates": max(len(state_counts), 28) if state_counts else 28,
             "actualStates": len(state_counts),
-            "totalCities": len(all_cities),
+            "totalCities": len(city_counts),
             "stateCounts": state_counts,
+            "cityCounts": city_counts,
+            "boardingCityCounts": boarding_city_counts,
+            "collegeCityCounts": college_city_counts,
+            "examCounts": exam_counts,
         }
     except Exception:
         out["db_stats"] = {
@@ -1191,8 +1218,28 @@ def public_site_config(request):
             "actualStates": 0,
             "totalCities": 0,
             "stateCounts": {},
+            "cityCounts": {},
+            "boardingCityCounts": {},
+            "collegeCityCounts": {},
+            "examCounts": {},
         }
     return Response(out)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def portal_cookie_consent(request):
+    d = request.data or {}
+    email = request.user.email if request.user and request.user.is_authenticated else (d.get("email") or "")
+    rec = CookieConsentRecord.objects.create(
+        user_email=str(email)[:254],
+        essential=True,
+        preferences=bool(d.get("preferences", False)),
+        analytics=bool(d.get("analytics", False)),
+        marketing=bool(d.get("marketing", False)),
+        user_agent=str(request.META.get("HTTP_USER_AGENT", ""))[:300],
+    )
+    return Response({"ok": True, "id": rec.id})
 
 
 @api_view(["GET", "POST"])

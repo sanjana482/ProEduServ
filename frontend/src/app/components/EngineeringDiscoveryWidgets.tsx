@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useHomepageCms } from "../lib/useHomepageCms";
 
 interface BranchItem {
   name: string;
@@ -175,17 +176,51 @@ const BOARDING_HUBS: ExamItem[] = [
 const BOARDING_HUB_TABS = ["All", "North", "South", "West"];
 
 export default function EngineeringDiscoveryWidgets({ category = "Engineering" }: { category?: string }) {
+  const { cms, dbStats } = useHomepageCms();
   const mode = category.toLowerCase().includes("boarding")
     ? "boarding"
     : category.toLowerCase().includes("management") || category.toLowerCase().includes("mba")
     ? "management"
     : "engineering";
 
+  const examCats = cms.examExplorer?.categories || [];
+  const [selectedExamCatKey, setSelectedExamCatKey] = useState<string>(mode);
+
+  useEffect(() => {
+    setSelectedExamCatKey(mode);
+  }, [mode]);
+
+  const activeExamCat = examCats.find((c) => c.key === selectedExamCatKey) || examCats[0];
+
   const activeBranches = mode === "boarding" ? SCHOOL_BOARDS : mode === "management" ? MBA_BRANCHES : BRANCHES;
   const activeBranchTabs = mode === "boarding" ? BOARD_TABS : mode === "management" ? MBA_TABS : BRANCH_TABS;
-  const activeExams = mode === "boarding" ? BOARDING_HUBS : mode === "management" ? MBA_EXAMS : ENTRANCE_EXAMS;
-  const activeExamTabs = mode === "boarding" ? BOARDING_HUB_TABS : mode === "management" ? MBA_EXAM_TABS : EXAM_TABS;
+  const activeExamTabs = activeExamCat?.tabs?.length ? activeExamCat.tabs : ["All", "National", "State"];
   const categoryRoute = mode === "boarding" ? "/boarding-schools" : mode === "management" ? "/management-colleges" : "/engineering-colleges";
+
+  const resolveExamCount = (code: string, fallbackCount: string, isAuto: boolean) => {
+    if (isAuto && dbStats?.examCounts) {
+      const key = code.trim().toUpperCase();
+      const dbHit = dbStats.examCounts[key];
+      if (typeof dbHit === "number" && dbHit > 0) return dbHit.toLocaleString("en-IN");
+    }
+    return fallbackCount;
+  };
+
+  const activeExams: ExamItem[] = (activeExamCat?.exams || [])
+    .filter((ex) => ex.visible !== false)
+    .map((ex) => ({
+      short: ex.code,
+      full: ex.name,
+      by: ex.conductedBy,
+      levels: [ex.tab],
+      acceptedBy: ex.acceptedBy,
+      subjects: ex.subjects,
+      eligibility: ex.eligibility,
+      count: Number(String(ex.count).replace(/[^\d]/g, "")) || 0,
+      displayCount: resolveExamCount(ex.code, ex.count, ex.auto),
+      colors: [ex.color || "#5b2a86", ex.colorTo || "#8f5de8"] as [string, string],
+      links: ex.links || [],
+    })) as any[];
 
   // Widget 1: Branch/Board Explorer state
   const [activeTab, setActiveTab] = useState("All");
@@ -592,30 +627,50 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 3: EXPLORE ENGINEERING COLLEGES BY ENTRANCE EXAM          */}
+      {/* SECTION 3: CATEGORY-WISE ENTRANCE EXAM EXPLORER                   */}
       {/* ================================================================= */}
       <section className="w-full py-20 md:py-28 bg-white border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-6">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                {mode === "boarding" ? "Top Residential Cities & Heritage Clusters" : "National, State & University Exams"}
+                {activeExamCat?.label || "Entrance"} Exams &amp; Admissions
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                {mode === "boarding" ? "Explore Boarding Schools " : mode === "management" ? "Explore Management Colleges " : "Explore Engineering Colleges "}
+                {(activeExamCat?.headingText || "Explore {category} Colleges").replace("{category}", activeExamCat?.label || "Management")}{" "}
                 <span className="italic text-primary-container">
-                  {mode === "boarding" ? "By Heritage City" : "By Entrance Exam"}
+                  {activeExamCat?.headingHighlight || "By Entrance Exam"}
                 </span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                {mode === "boarding"
-                  ? "Choose India's premier boarding school destinations to compare pastoral care, climate, curricula, and heritage campuses."
-                  : "Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body."}
+                {activeExamCat?.subtext ||
+                  "Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body."}
               </p>
+            </div>
+            {/* Category Tabs */}
+            <div className="flex flex-wrap gap-2">
+              {examCats.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => {
+                    setSelectedExamCatKey(c.key);
+                    setExamTab("All");
+                    setSelectedExamIdx(0);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                    (activeExamCat?.key || "") === c.key
+                      ? "bg-[#fc6a1f] text-white shadow-sm"
+                      : "bg-purple-50 text-primary border border-purple-200 hover:bg-purple-100"
+                  }`}
+                >
+                  {c.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Exam Level / Region Filter Tabs */}
+          {/* Exam Level Filter Tabs */}
           <div className="flex items-center gap-2.5 flex-wrap mb-8">
             {activeExamTabs.map((t) => {
               const active = examTab === t;
@@ -642,8 +697,8 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
           {/* Split Box: Exam List + Detail Panel */}
           <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-7 items-start">
             {/* Left Exam Selector List */}
-            <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pb-3 lg:pb-1 lg:pr-1.5 no-scrollbar">
-              {filteredExams.map((ex, i) => {
+            <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pt-2 pb-3 px-1 lg:pr-2 no-scrollbar">
+              {filteredExams.map((ex: any, i) => {
                 const isSelected = i === selectedExamIdx;
                 return (
                   <button
@@ -652,27 +707,27 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                     onClick={() => setSelectedExamIdx(i)}
                     className={`flex items-center gap-3.5 rounded-2xl p-3.5 text-left transition-all duration-200 cursor-pointer flex-[0_0_235px] lg:flex-none border ${
                       isSelected
-                        ? "border-transparent text-white shadow-lg lg:translate-x-1.5"
+                        ? "border-transparent text-white shadow-lg lg:translate-x-1"
                         : "border-purple-100 bg-white text-on-surface hover:border-primary/40 lg:hover:translate-x-1"
                     }`}
                     style={
                       isSelected
                         ? {
                             background: `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
-                            boxShadow: `0 14px 26px -8px ${ex.colors[0]}`,
+                            boxShadow: `0 12px 24px -8px ${ex.colors[0]}`,
                           }
                         : undefined
                     }
                   >
                     <span
-                      className="w-12 h-12 rounded-xl grid place-items-center font-bold text-xs leading-tight text-center text-white flex-shrink-0 px-1"
+                      className="w-14 h-12 rounded-xl grid place-items-center font-bold text-[10px] leading-none whitespace-nowrap text-center text-white flex-shrink-0 px-1.5"
                       style={{
                         background: isSelected
                           ? "rgba(255,255,255,0.22)"
                           : `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
                       }}
                     >
-                      {ex.short.length > 6 ? ex.short.slice(0, 5) : ex.short}
+                      {ex.short.slice(0, 7)}
                     </span>
                     <div className="min-w-0">
                       <b className="block text-sm font-bold truncate">{ex.short}</b>
@@ -681,7 +736,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                           isSelected ? "text-white/85" : "text-on-surface-variant"
                         }`}
                       >
-                        {ex.levels[0]} · {ex.count} colleges
+                        {ex.levels[0]} · {ex.displayCount || ex.count} {activeExamCat?.detailLabels?.countSuffix?.includes("school") ? "schools" : "colleges"}
                       </small>
                     </div>
                   </button>
@@ -730,7 +785,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                       <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        Accepted By
+                        {activeExamCat?.detailLabels?.acceptedBy || "Accepted By"}
                       </small>
                       <b className="text-sm text-on-surface font-semibold leading-snug block">
                         {activeExam.acceptedBy}
@@ -738,7 +793,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                     </div>
                     <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                       <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        Subjects
+                        {activeExamCat?.detailLabels?.subjects || "Subjects"}
                       </small>
                       <b className="text-sm text-on-surface font-semibold leading-snug block">
                         {activeExam.subjects}
@@ -746,7 +801,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                     </div>
                     <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                       <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        Eligibility
+                        {activeExamCat?.detailLabels?.eligibility || "Eligibility"}
                       </small>
                       <b className="text-sm text-on-surface font-semibold leading-snug block">
                         {activeExam.eligibility}
@@ -756,32 +811,27 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
 
                   <div className="flex items-center gap-3.5 mt-6 flex-wrap">
                     <strong className="font-serif text-4xl font-bold text-primary">
-                      {activeExam.count.toLocaleString()}
+                      {(activeExam as any).displayCount || activeExam.count.toLocaleString()}
                     </strong>
                     <span className="text-sm text-on-surface-variant font-medium">
-                      colleges accept {activeExam.short} scores
+                      {activeExamCat?.detailLabels?.countSuffix || "colleges accept"} {activeExam.short}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap gap-3 mt-6">
-                    <Link
-                      href="/engineering-colleges"
-                      className="px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all"
-                    >
-                      View colleges
-                    </Link>
-                    <Link
-                      href="/engineering-colleges"
-                      className="px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all"
-                    >
-                      Syllabus &amp; pattern
-                    </Link>
-                    <Link
-                      href="/engineering-colleges"
-                      className="px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all"
-                    >
-                      Cutoff trends
-                    </Link>
+                    {((activeExam as any).links?.length ? (activeExam as any).links : [{ text: "View colleges", url: categoryRoute }]).map((lk: any, idx: number) => (
+                      <Link
+                        key={idx}
+                        href={lk.url || categoryRoute}
+                        className={
+                          idx === 0
+                            ? "px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                            : "px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all"
+                        }
+                      >
+                        {lk.text}
+                      </Link>
+                    ))}
                   </div>
                 </div>
               </div>

@@ -21,9 +21,10 @@ import { InstitutionRepeaterEditor } from './InstitutionRepeaterEditor';
 import { AddInstitutionWizard } from './AddInstitutionWizard';
 import { SuperAdminEnterpriseTabs, type EnterpriseTabId } from './SuperAdminEnterpriseTabs';
 import { HomepageControlEditor } from './HomepageControlEditor';
+import { WebsiteCmsSections, type WebsiteBuilderTab } from './WebsiteCmsSections';
 import { NotificationBell } from '../portal/NotificationBell';
 
-type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | EnterpriseTabId;
+type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | WebsiteBuilderTab | EnterpriseTabId;
 type ImportMode = 'form' | 'excel' | 'csv' | 'json';
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -511,9 +512,14 @@ export const SuperAdminDashboard: React.FC = () => {
                 ],
               },
               {
-                group: 'Content, Blogs & SEO',
+                group: 'Website & Builders',
                 items: [
-                  { id: 'cms', icon: <Home className="w-4 h-4" />, label: 'Homepage Control' },
+                  { id: 'cms', icon: <Home className="w-4 h-4" />, label: 'Edit Homepage Content' },
+                  { id: 'footer-builder', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Footer Builder' },
+                  { id: 'counselling-modal', icon: <MessageSquare className="w-4 h-4" />, label: 'Counselling Modal' },
+                  { id: 'cookie-banner', icon: <AlertTriangle className="w-4 h-4" />, label: 'Cookie Banner & Consent' },
+                  { id: 'entrance-exams', icon: <SearchCheck className="w-4 h-4" />, label: 'Entrance Exams' },
+                  { id: 'master-locations', icon: <Building2 className="w-4 h-4" />, label: 'Locations (Master)' },
                   { id: 'content', icon: <Home className="w-4 h-4" />, label: 'Blogs & Articles' },
                   { id: 'landing-pages', icon: <SearchCheck className="w-4 h-4" />, label: 'Listing SEO & About' },
                   { id: 'seo', icon: <SearchCheck className="w-4 h-4" />, label: 'SEO & URLs Manager' },
@@ -1434,6 +1440,13 @@ export const SuperAdminDashboard: React.FC = () => {
         )}
         </>
         )}
+        {!initialLoading &&
+          (['footer-builder', 'counselling-modal', 'cookie-banner', 'entrance-exams', 'master-locations'] as string[]).includes(tab) && (
+            <WebsiteCmsSections
+              tab={tab as WebsiteBuilderTab}
+              onNotify={(m) => setMsg(m)}
+            />
+          )}
         {!initialLoading &&
           (['institution-enquiries', 'approvals', 'registered-parents', 'reviews-activity', 'duplicates', 'tickets', 'team', 'plans', 'content', 'landing-pages', 'site-control', 'master-data', 'rankings', 'logs'] as string[]).includes(tab) && (
             <SuperAdminEnterpriseTabs

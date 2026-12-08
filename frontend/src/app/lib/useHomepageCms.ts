@@ -12,6 +12,10 @@ export interface DbStats {
   actualStates: number;
   totalCities: number;
   stateCounts: Record<string, number>;
+  cityCounts?: Record<string, number>;
+  boardingCityCounts?: Record<string, number>;
+  collegeCityCounts?: Record<string, number>;
+  examCounts?: Record<string, number>;
 }
 
 let cachedData: { cms: HomepageCmsData; dbStats: DbStats | null; contact: any; homeSeo: any } | null = null;
