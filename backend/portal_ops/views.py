@@ -1463,6 +1463,93 @@ def superadmin_export(request, kind):
     return resp
 
 
+DEFAULT_PROEDUSERV_EMAIL_TEMPLATES = {
+    "institution_registration": {
+        "name": "Institution Registration",
+        "event": "Triggered when an Institution Owner registers",
+        "recipient": "Registered Owner",
+        "subject": "Welcome to ProEduServ, {name}!",
+        "body": "<p>Hello <b>{name}</b>,</p><p>Thank you for registering your institution on ProEduServ. Our team is reviewing your profile.</p>",
+        "enabled": True,
+    },
+    "student_registration": {
+        "name": "Student / Parent Registration",
+        "event": "Triggered when a Student/Parent registers",
+        "recipient": "Registered Student/Parent",
+        "subject": "Welcome to ProEduServ, {name}!",
+        "body": "<p>Hello <b>{name}</b>,</p><p>Your ProEduServ account is ready. Compare colleges, fees, and admissions across India.</p>",
+        "enabled": True,
+    },
+    "approval": {
+        "name": "Account / Profile Approval",
+        "event": "Triggered when Admin approves an Owner or Student",
+        "recipient": "Institution / Student",
+        "subject": "Approved on ProEduServ!",
+        "body": "<p>Congratulations <b>{name}</b>,</p><p>Your ProEduServ profile has been approved and is now live.</p>",
+        "enabled": True,
+    },
+    "rejection": {
+        "name": "Account / Profile Rejection",
+        "event": "Triggered when Admin rejects an application",
+        "recipient": "Institution / Student",
+        "subject": "Update on your ProEduServ application",
+        "body": "<p>Hello <b>{name}</b>,</p><p>Your application could not be approved at this time. Please contact support for details.</p>",
+        "enabled": True,
+    },
+    "plan_purchase": {
+        "name": "Plan Purchase",
+        "event": "Triggered when an Institution purchases a plan",
+        "recipient": "Institution",
+        "subject": "Plan Activated on ProEduServ",
+        "body": "<p>Hello <b>{name}</b>,</p><p>Thank you for purchasing your ProEduServ membership plan. Your benefits are now active.</p>",
+        "enabled": True,
+    },
+    "enquiry_received": {
+        "name": "New Enquiry Notification (Privacy-Safe)",
+        "event": "Triggered when an enquiry form is submitted",
+        "recipient": "Institution",
+        "subject": "New Admission Enquiry on ProEduServ",
+        "body": "<p>Hello Team,</p><p>A new admission enquiry has arrived in your ProEduServ dashboard. Parent phone and email are protected for privacy.</p>",
+        "enabled": True,
+    },
+    "broadcast_promo": {
+        "name": "Admission Season Promotion",
+        "event": "Broadcast / Promotion template",
+        "recipient": "Owners / Students / Both",
+        "subject": "Admissions 2027-28 Open on ProEduServ!",
+        "body": "<p>Hello <b>{name}</b>,</p><p>Explore top colleges, verified fees, and admission dates on ProEduServ today!</p>",
+        "enabled": True,
+    },
+}
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_email_templates(request):
+    ensure_defaults()
+    cfg, _ = SiteConfig.objects.get_or_create(
+        key="email_templates",
+        defaults={"value": DEFAULT_PROEDUSERV_EMAIL_TEMPLATES},
+    )
+    templates = dict(DEFAULT_PROEDUSERV_EMAIL_TEMPLATES)
+    if isinstance(cfg.value, dict):
+        templates.update(cfg.value)
+
+    if request.method == "GET":
+        return Response({"ok": True, "templates": templates})
+
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    new_tpls = request.data.get("templates")
+    if not isinstance(new_tpls, dict):
+        return Response({"error": "Invalid templates payload"}, status=400)
+    cfg.value = new_tpls
+    cfg.save()
+    return Response({"ok": True, "templates": new_tpls})
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def superadmin_broadcast(request):
@@ -1470,21 +1557,42 @@ def superadmin_broadcast(request):
     if denied:
         return denied
     segment = request.data.get("segment") or "all"
+    state_filter = (request.data.get("state") or "").strip()
+    city_filter = (request.data.get("city") or "").strip()
+    template_key = (request.data.get("template_key") or "").strip()
     title = (request.data.get("title") or "").strip()
     body = (request.data.get("body") or "").strip()
+
+    if template_key:
+        cfg = SiteConfig.objects.filter(key="email_templates").first()
+        tpls = dict(DEFAULT_PROEDUSERV_EMAIL_TEMPLATES)
+        if cfg and isinstance(cfg.value, dict):
+            tpls.update(cfg.value)
+        tpl = tpls.get(template_key)
+        if tpl:
+            title = title or tpl.get("subject", "")
+            body = body or tpl.get("body", "")
+
     if not title or not body:
-        return Response({"error": "Title and message body required."}, status=400)
+        return Response({"error": "Select a template or provide title & message body."}, status=400)
     qs = PortalAccount.objects.all()
     if segment == "parents":
         qs = qs.filter(role="parent")
     elif segment == "owners":
         qs = qs.filter(role="school")
+    if state_filter:
+        qs = qs.filter(Q(city__icontains=state_filter) | Q(institution__state__icontains=state_filter))
+    if city_filter:
+        qs = qs.filter(Q(city__icontains=city_filter) | Q(institution__city__icontains=city_filter))
     count = 0
-    for acc in qs[:200]:
-        notify_user(acc.email, title, body, "broadcast", "/")
-        send_portal_email(acc.email, title, f"<p>{body}</p>", "broadcast")
+    for acc in qs[:300]:
+        rendered_subj = title.replace("{name}", acc.full_name or "User")
+        rendered_body = body.replace("{name}", acc.full_name or "User")
+        html_payload = rendered_body if "<" in rendered_body else f"<p>{rendered_body}</p>"
+        notify_user(acc.email, rendered_subj, rendered_body, "broadcast", "/")
+        send_portal_email(acc.email, rendered_subj, html_payload, "broadcast")
         count += 1
-    log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": count})
+    log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": count, "state": state_filter, "city": city_filter})
     return Response({"ok": True, "sent": count})
 
 

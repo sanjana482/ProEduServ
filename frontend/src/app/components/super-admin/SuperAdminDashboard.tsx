@@ -22,9 +22,10 @@ import { AddInstitutionWizard } from './AddInstitutionWizard';
 import { SuperAdminEnterpriseTabs, type EnterpriseTabId } from './SuperAdminEnterpriseTabs';
 import { HomepageControlEditor } from './HomepageControlEditor';
 import { WebsiteCmsSections, type WebsiteBuilderTab } from './WebsiteCmsSections';
+import { OneShotAndCommStudio } from './OneShotAndCommStudio';
 import { NotificationBell } from '../portal/NotificationBell';
 
-type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | WebsiteBuilderTab | EnterpriseTabId;
+type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | 'one-shot-seo' | 'email-broadcast' | WebsiteBuilderTab | EnterpriseTabId;
 type ImportMode = 'form' | 'excel' | 'csv' | 'json';
 
 export const SuperAdminDashboard: React.FC = () => {
@@ -522,6 +523,8 @@ export const SuperAdminDashboard: React.FC = () => {
                   { id: 'master-locations', icon: <Building2 className="w-4 h-4" />, label: 'Locations (Master)' },
                   { id: 'content', icon: <Home className="w-4 h-4" />, label: 'Blogs & Articles' },
                   { id: 'landing-pages', icon: <SearchCheck className="w-4 h-4" />, label: 'Listing SEO & About' },
+                  { id: 'one-shot-seo', icon: <SearchCheck className="w-4 h-4" />, label: 'One-Shot SEO & Helplines' },
+                  { id: 'email-broadcast', icon: <MessageSquare className="w-4 h-4" />, label: 'Email Templates & Broadcast' },
                   { id: 'seo', icon: <SearchCheck className="w-4 h-4" />, label: 'SEO & URLs Manager' },
                   { id: 'rankings', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Rankings Control' },
                 ],
@@ -1444,6 +1447,13 @@ export const SuperAdminDashboard: React.FC = () => {
           (['footer-builder', 'counselling-modal', 'cookie-banner', 'entrance-exams', 'master-locations'] as string[]).includes(tab) && (
             <WebsiteCmsSections
               tab={tab as WebsiteBuilderTab}
+              onNotify={(m) => setMsg(m)}
+            />
+          )}
+        {!initialLoading &&
+          (tab === 'one-shot-seo' || tab === 'email-broadcast') && (
+            <OneShotAndCommStudio
+              mode={tab}
               onNotify={(m) => setMsg(m)}
             />
           )}

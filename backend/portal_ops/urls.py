@@ -43,6 +43,7 @@ urlpatterns = [
     path("superadmin/master-data/", views.superadmin_master_data),
     path("superadmin/master-data/<int:item_id>/", views.superadmin_master_data),
     path("superadmin/email-settings/", views.superadmin_email_settings),
+    path("superadmin/email-templates/", views.superadmin_email_templates),
     path("superadmin/send-test-email/", views.superadmin_send_test_email),
     path("superadmin/rankings/", views.superadmin_rankings),
 
