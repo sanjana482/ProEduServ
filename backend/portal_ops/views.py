@@ -1898,6 +1898,63 @@ def portal_check_email(request):
     return Response({"exists": exists})
 
 
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_coupons(request):
+    if request.method == "GET":
+        coupons = [
+            {
+                "id": c.id,
+                "code": c.code,
+                "discount_percent": c.discount_percent,
+                "max_discount_inr": c.max_discount_inr,
+                "is_active": c.is_active,
+                "expires_at": c.expires_at.isoformat() if c.expires_at else None,
+            }
+            for c in Coupon.objects.all().order_by("-id")
+        ]
+        return Response({"ok": True, "coupons": coupons})
+
+    denied = _require_admin_perm(request, "plans", "edit")
+    if denied:
+        return denied
+    code = (request.data.get("code") or "").strip().upper()
+    if not code:
+        return Response({"error": "Coupon code required."}, status=400)
+    if Coupon.objects.filter(code__iexact=code).exists():
+        return Response({"error": "Coupon code already exists."}, status=400)
+    c = Coupon.objects.create(
+        code=code,
+        discount_percent=int(request.data.get("discount_percent") or 10),
+        max_discount_inr=int(request.data.get("max_discount_inr") or 5000),
+        is_active=bool(request.data.get("is_active", True)),
+        expires_at=request.data.get("expires_at") or None,
+    )
+    return Response({"ok": True, "id": c.id, "code": c.code}, status=201)
+
+
+@api_view(["PUT", "PATCH", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_coupon_detail(request, coupon_id):
+    denied = _require_admin_perm(request, "plans", "edit")
+    if denied:
+        return denied
+    c = Coupon.objects.filter(id=coupon_id).first()
+    if not c:
+        return Response({"error": "Coupon not found."}, status=404)
+    if request.method == "DELETE":
+        c.delete()
+        return Response({"ok": True})
+    if "is_active" in request.data:
+        c.is_active = bool(request.data.get("is_active"))
+    if "discount_percent" in request.data:
+        c.discount_percent = int(request.data.get("discount_percent"))
+    if "max_discount_inr" in request.data:
+        c.max_discount_inr = int(request.data.get("max_discount_inr"))
+    c.save()
+    return Response({"ok": True})
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def superadmin_portal_users(request):
@@ -1908,6 +1965,9 @@ def superadmin_portal_users(request):
     qs = PortalAccount.objects.select_related("user").order_by("-created_at")
     if role_filter in ("school", "parent"):
         qs = qs.filter(role=role_filter)
+
+    vault_cfg = SiteConfig.objects.filter(key="portal_password_vault").first()
+    pw_vault = vault_cfg.value if vault_cfg and isinstance(vault_cfg.value, dict) else {}
 
     rows = []
     for acc in qs[:300]:
@@ -1939,6 +1999,7 @@ def superadmin_portal_users(request):
                 "looking_for_class": acc.looking_for_class,
                 "status": acc.status,
                 "school_link_status": acc.school_link_status,
+                "current_password": pw_vault.get((acc.email or "").strip().lower(), ""),
                 "created_at": acc.created_at,
                 "requests": reqs,
             }
@@ -1960,6 +2021,11 @@ def superadmin_portal_user_reset_password(request, acc_id):
         return Response({"error": "Password must be at least 6 characters."}, status=400)
     acc.user.set_password(new_pw)
     acc.user.save()
+    vault_cfg, _ = SiteConfig.objects.get_or_create(key="portal_password_vault", defaults={"value": {}})
+    vault = dict(vault_cfg.value) if isinstance(vault_cfg.value, dict) else {}
+    vault[(acc.email or "").strip().lower()] = new_pw
+    vault_cfg.value = vault
+    vault_cfg.save()
     log_audit(request, "users", "reset_password", acc.id, acc.email)
     return Response({"ok": True, "email": acc.email, "password": new_pw})
 

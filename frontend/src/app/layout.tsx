@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import LayoutShell from "./components/LayoutShell";
+import DynamicThemeVars from "./components/DynamicThemeVars";
 
 export const metadata: Metadata = {
   title: "ProEduServ - India's Trusted Academic Search Platform",
@@ -41,6 +42,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-background font-sans text-on-surface antialiased min-h-screen">
+        <DynamicThemeVars />
         <LayoutShell>{children}</LayoutShell>
       </body>
     </html>

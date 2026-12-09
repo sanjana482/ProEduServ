@@ -49,6 +49,8 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [approvals, setApprovals] = useState<any[]>([]);
   const [portalOwners, setPortalOwners] = useState<any[]>([]);
   const [portalParents, setPortalParents] = useState<any[]>([]);
+  const [couponsList, setCouponsList] = useState<any[]>([]);
+  const [newCoupon, setNewCoupon] = useState({ code: '', discount_percent: '10', max_discount_inr: '5000' });
   const [selectedOwner, setSelectedOwner] = useState<any | null>(null);
   const [selectedParent, setSelectedParent] = useState<any | null>(null);
   const [pwResetInput, setPwResetInput] = useState<Record<number, string>>({});
@@ -154,8 +156,12 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         setTeam(tRes.data.results || []);
         setPermRequests(prRes.data.results || []);
       } else if (tab === 'plans') {
-        const res = await api.get('/superadmin/plans/');
+        const [res, cRes] = await Promise.all([
+          api.get('/superadmin/plans/'),
+          api.get('/superadmin/coupons/').catch(() => ({ data: { coupons: [] } })),
+        ]);
         setPlansData(res.data);
+        setCouponsList(cRes.data?.coupons || []);
       } else if (tab === 'content') {
         const res = await api.get(`/superadmin/content/?type=${contentType}`);
         setContentList(res.data.results || []);
@@ -347,6 +353,9 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                           }`}>
                             {owner.status}
                           </span>
+                          {owner.current_password && (
+                            <p className="mt-1 text-[10px] font-mono font-bold text-slate-600">PW: {owner.current_password}</p>
+                          )}
                         </td>
                         <td className="py-3 pr-3">
                           {pendingCount > 0 ? (
@@ -554,6 +563,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                       <td className="py-3 pr-3">
                         <p className="font-semibold">{p.email}</p>
                         <p className="text-slate-500">{p.mobile || '—'}</p>
+                        {p.current_password && <p className="text-[10px] font-mono font-bold text-slate-600">PW: {p.current_password}</p>}
                       </td>
                       <td className="py-3 pr-3">
                         <span className="font-semibold text-primary">{p.admission_type || 'Engineering'}</span>
@@ -827,6 +837,77 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* School / Institution Memberships */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <h3 className="text-base font-extrabold text-primary">School / Institution Memberships ({(plansData.subscriptions || []).length})</h3>
+            {(plansData.subscriptions || []).length === 0 ? (
+              <p className="text-xs text-slate-500">No active memberships purchased yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b text-slate-500 uppercase">
+                      <th className="py-2 pr-3">School / Institution</th>
+                      <th className="py-2 pr-3">Owner</th>
+                      <th className="py-2 pr-3">Plan Purchased</th>
+                      <th className="py-2 pr-3">Leads (Used / Total)</th>
+                      <th className="py-2 pr-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {(plansData.subscriptions || []).map((s: any) => (
+                      <tr key={s.id}>
+                        <td className="py-2.5 pr-3 font-bold text-slate-800">{s.institution_name}</td>
+                        <td className="py-2.5 pr-3">{s.owner_name} ({s.owner_email})</td>
+                        <td className="py-2.5 pr-3 font-semibold text-primary">{s.plan_name}</td>
+                        <td className="py-2.5 pr-3">{s.leads_used} / {s.leads_allocated}</td>
+                        <td className="py-2.5 pr-3"><span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-bold uppercase text-[10px]">{s.status}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Coupons CRUD */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <h3 className="text-base font-extrabold text-primary">Coupons ({couponsList.length})</h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await api.post('/superadmin/coupons/', newCoupon);
+                setNewCoupon({ code: '', discount_percent: '10', max_discount_inr: '5000' });
+                onNotify('Coupon created!');
+                loadTab();
+              }}
+              className="grid grid-cols-1 sm:grid-cols-4 gap-2"
+            >
+              <input required value={newCoupon.code} onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })} placeholder="Coupon Code (e.g. SAVE20)" className="rounded-lg border px-3 py-2 text-xs uppercase font-bold" />
+              <input required type="number" min="1" max="100" value={newCoupon.discount_percent} onChange={(e) => setNewCoupon({ ...newCoupon, discount_percent: e.target.value })} placeholder="Discount %" className="rounded-lg border px-3 py-2 text-xs" />
+              <input required type="number" min="0" value={newCoupon.max_discount_inr} onChange={(e) => setNewCoupon({ ...newCoupon, max_discount_inr: e.target.value })} placeholder="Max Discount (INR)" className="rounded-lg border px-3 py-2 text-xs" />
+              <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white">+ Add Coupon</button>
+            </form>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {couponsList.map((cp: any) => (
+                <div key={cp.id} className="rounded-xl border p-3 flex items-center justify-between text-xs bg-slate-50">
+                  <div>
+                    <div className="font-extrabold text-primary">{cp.code}</div>
+                    <div className="text-slate-500">{cp.discount_percent}% off (up to Rs. {cp.max_discount_inr})</div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button type="button" onClick={async () => { await api.put(`/superadmin/coupons/${cp.id}/`, { is_active: !cp.is_active }); loadTab(); }} className="rounded border bg-white px-2 py-1 font-bold">
+                      {cp.is_active ? 'Active' : 'Off'}
+                    </button>
+                    <button type="button" onClick={async () => { await api.delete(`/superadmin/coupons/${cp.id}/`); onNotify('Coupon deleted.'); loadTab(); }} className="rounded bg-rose-50 text-rose-600 px-2 py-1 font-bold">
+                      Del
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

@@ -29,6 +29,8 @@ urlpatterns = [
     # Plans, Subscriptions, Invoices
     path("superadmin/plans/", views.superadmin_plans),
     path("superadmin/plans/<int:plan_id>/", views.superadmin_plan_detail),
+    path("superadmin/coupons/", views.superadmin_coupons),
+    path("superadmin/coupons/<int:coupon_id>/", views.superadmin_coupon_detail),
     path("superadmin/subscriptions/", views.superadmin_subscription_manage),
     path("superadmin/subscriptions/<int:sub_id>/", views.superadmin_subscription_manage),
 

@@ -33,6 +33,17 @@ export const OneShotAndCommStudio: React.FC<{
     leadEmail: 'leads@proeduserv.in',
   });
 
+  const [palette, setPalette] = useState({
+    primary: '#4F1D85',
+    secondary: '#0A5C91',
+    accent: '#EC0E58',
+    navbarBg: '#FFFFFF',
+    footerBg: '#0B2A47',
+    buttonBg: '#4F1D85',
+    buttonText: '#FFFFFF',
+    pageBg: '#FFFFFF',
+  });
+
   // Email Templates + Broadcast
   const [templates, setTemplates] = useState<Record<string, any>>({});
   const [activeTplKey, setActiveTplKey] = useState('institution_registration');
@@ -45,6 +56,7 @@ export const OneShotAndCommStudio: React.FC<{
     api.get('/superadmin/site-config/').then((res: any) => {
       if (res?.one_shot_seo) setSeoTpl((p) => ({ ...p, ...res.one_shot_seo }));
       if (res?.category_contacts) setCatContacts((p) => ({ ...p, ...res.category_contacts }));
+      if (res?.color_palette) setPalette((p) => ({ ...p, ...res.color_palette }));
     }).catch(() => {});
     api.get('/superadmin/email-templates/').then((res: any) => {
       if (res?.templates) {
@@ -60,7 +72,8 @@ export const OneShotAndCommStudio: React.FC<{
     try {
       await api.post('/superadmin/site-config/', { key: 'one_shot_seo', value: seoTpl });
       await api.post('/superadmin/site-config/', { key: 'category_contacts', value: catContacts });
-      onNotify('One-Shot SEO Templates & Category Helpline Numbers saved!');
+      await api.post('/superadmin/site-config/', { key: 'color_palette', value: palette });
+      onNotify('One-Shot SEO, Category Helplines & Website Colour Palette saved!');
     } catch (e: any) {
       onNotify(e?.message || 'Save failed');
     } finally {
@@ -169,6 +182,49 @@ export const OneShotAndCommStudio: React.FC<{
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Tax / GST (%)</label>
               <input type="number" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={catContacts.gstPercent}
                 onChange={(e) => setCatContacts({ ...catContacts, gstPercent: Number(e.target.value) })} />
+            </div>
+          </div>
+
+          <div className="mt-6 pt-5 border-t border-slate-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Website Colour Palette</h3>
+                <p className="text-xs text-slate-500">Change live brand, navbar, footer, button &amp; background colours across ProEduServ.</p>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {[
+                  ['Royal Purple', { primary: '#4F1D85', secondary: '#0A5C91', accent: '#EC0E58', navbarBg: '#FFFFFF', footerBg: '#0B2A47', buttonBg: '#4F1D85', buttonText: '#FFFFFF', pageBg: '#FFFFFF' }],
+                  ['Ocean Blue', { primary: '#0A5C91', secondary: '#0795DC', accent: '#EC0E58', navbarBg: '#FFFFFF', footerBg: '#0B2A47', buttonBg: '#0A5C91', buttonText: '#FFFFFF', pageBg: '#FFFFFF' }],
+                  ['Emerald Academic', { primary: '#065F46', secondary: '#047857', accent: '#D97706', navbarBg: '#FFFFFF', footerBg: '#064E3B', buttonBg: '#065F46', buttonText: '#FFFFFF', pageBg: '#F8FAFC' }],
+                ].map(([name, preset]: any) => (
+                  <button key={name} type="button" onClick={() => setPalette(preset)}
+                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-bold hover:bg-slate-100">
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-4">
+              {[
+                ['Primary Colour', 'primary'],
+                ['Secondary Colour', 'secondary'],
+                ['Accent Colour', 'accent'],
+                ['Navbar Bg', 'navbarBg'],
+                ['Footer Bg', 'footerBg'],
+                ['Button Bg', 'buttonBg'],
+                ['Button Text', 'buttonText'],
+                ['Page Bg', 'pageBg'],
+              ].map(([lbl, k]) => (
+                <div key={k} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2">
+                  <input type="color" value={(palette as any)[k]} onChange={(e) => setPalette({ ...palette, [k]: e.target.value })}
+                    className="h-8 w-8 rounded border cursor-pointer" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase text-slate-500">{lbl}</div>
+                    <input className="w-full text-xs font-mono outline-none" value={(palette as any)[k]}
+                      onChange={(e) => setPalette({ ...palette, [k]: e.target.value })} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
           <div className="mt-5 flex justify-end">
