@@ -382,14 +382,24 @@ export const InstitutionRepeaterEditor: React.FC<{
             </>
           ) : (
             <>
-              <input value={item.boarding_type || ''} onChange={(e) => onChange({ ...item, boarding_type: e.target.value })} placeholder="Boarding Type" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-              <input value={item.gender_type || ''} onChange={(e) => onChange({ ...item, gender_type: e.target.value })} placeholder="Gender Type" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-              <input value={item.grades_offered || ''} onChange={(e) => onChange({ ...item, grades_offered: e.target.value })} placeholder="Grades Offered" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input
+                value={Array.isArray(item.boards) ? item.boards.join(', ') : item.boards || ''}
+                onChange={(e) => onChange({ ...item, boards: e.target.value.split(',').map((s: string) => s.trim()).filter(Boolean) })}
+                placeholder="Boards (CBSE, ICSE, IB)"
+                className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+              <input value={item.boarding_type || ''} onChange={(e) => onChange({ ...item, boarding_type: e.target.value })} placeholder="Boarding Type (Full Residential / Day Boarding)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.gender_type || ''} onChange={(e) => onChange({ ...item, gender_type: e.target.value })} placeholder="Gender Type (Co-ed / Boys / Girls)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.grades_offered || ''} onChange={(e) => onChange({ ...item, grades_offered: e.target.value })} placeholder="Grades Offered (Class 1 - Class 12)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={item.min_grade || ''} onChange={(e) => onChange({ ...item, min_grade: e.target.value })} placeholder="Min Grade" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={item.max_grade || ''} onChange={(e) => onChange({ ...item, max_grade: e.target.value })} placeholder="Max Grade" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={item.medium_of_instruction || 'English'} onChange={(e) => onChange({ ...item, medium_of_instruction: e.target.value })} placeholder="Medium of Instruction" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.campus_area_acres || ''} onChange={(e) => onChange({ ...item, campus_area_acres: e.target.value })} placeholder="Campus Area (Acres)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.student_teacher_ratio || ''} onChange={(e) => onChange({ ...item, student_teacher_ratio: e.target.value })} placeholder="Student-Teacher Ratio (e.g. 12:1)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.total_students || ''} onChange={(e) => onChange({ ...item, total_students: e.target.value })} placeholder="Total Students" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={item.annual_fee_min_inr || ''} onChange={(e) => onChange({ ...item, annual_fee_min_inr: e.target.value })} placeholder="Annual Fee Min (INR)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               <input value={item.annual_fee_max_inr || ''} onChange={(e) => onChange({ ...item, annual_fee_max_inr: e.target.value })} placeholder="Annual Fee Max (INR)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <input value={item.admission_fee_inr || ''} onChange={(e) => onChange({ ...item, admission_fee_inr: e.target.value })} placeholder="Admission Fee (INR)" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
             </>
           )}
           <input value={item.logo_url || ''} onChange={(e) => onChange({ ...item, logo_url: e.target.value })} placeholder="Logo URL" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />

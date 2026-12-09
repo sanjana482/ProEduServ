@@ -58,6 +58,7 @@ from .services import (
     log_audit,
     notify_user,
     send_otp_code,
+    send_email,
     send_portal_email,
     verify_captcha_challenge,
     verify_otp_code,
@@ -159,7 +160,8 @@ def portal_parent_register(request):
     )
     access, refresh = _jwt_for_user(user)
     log_audit(request, "auth", "register", acc.id, f"Parent: {parent_name}")
-    send_portal_email(email, "Welcome to ProEduServ!", f"<p>Welcome {parent_name}! Your parent portal account is active.</p>", "welcome")
+    send_email("user_registration", "parent", {"name": parent_name, "email": email, "institution": "ProEduServ"})
+    send_email("user_registration", "admin", {"name": parent_name, "email": email, "institution": "Parent Registration"})
     return Response(
         {
             "token": access,
@@ -226,6 +228,8 @@ def portal_school_register(request):
         "/school",
     )
     log_audit(request, "auth", "register", acc.id, f"School Owner: {institution_name}")
+    send_email("user_registration", "school", {"name": contact_person, "email": email, "institution": institution_name})
+    send_email("user_registration", "admin", {"name": contact_person, "email": email, "institution": institution_name})
     access, refresh = _jwt_for_user(user)
     return Response(
         {
@@ -628,6 +632,11 @@ def superadmin_approval_decide(request, req_id):
         request.user.username,
     )
     log_audit(request, "approvals", req_obj.status, req_obj.id, req_obj.title, before_snap, {"status": req_obj.status}, reason)
+    send_email(
+        "admin_approval" if req_obj.status == "approved" else "admin_rejection",
+        "school",
+        {"name": req_obj.owner.full_name, "email": req_obj.owner.email, "institution": req_obj.owner.institution_name or req_obj.title, "reason": reason},
+    )
     notify_user(req_obj.owner.email, f"Submission {req_obj.status.title()}: {req_obj.title}", reason, "approval", "/school")
     send_portal_email(
         req_obj.owner.email,
@@ -1308,7 +1317,8 @@ def superadmin_email_settings(request):
                     "from_name": cfg.from_name,
                     "from_email": cfg.from_email,
                 },
-                "templates": list(EmailTemplate.objects.values("id", "slug", "name", "subject", "body_html", "variables")),
+                "templates": list(EmailTemplate.objects.values("id", "slug", "event", "receiver_type", "name", "subject", "body_html", "variables")),
+                "logs": list(EmailLog.objects.values("id", "recipient", "subject", "template_slug", "status", "error_message", "created_at")[:100]),
             }
         )
 
@@ -1320,7 +1330,13 @@ def superadmin_email_settings(request):
         t = d["template"]
         EmailTemplate.objects.update_or_create(
             slug=t["slug"],
-            defaults={"name": t.get("name", t["slug"]), "subject": t.get("subject", ""), "body_html": t.get("body_html", "")},
+            defaults={
+                "event": t.get("event", ""),
+                "receiver_type": t.get("receiver_type", ""),
+                "name": t.get("name", t["slug"]),
+                "subject": t.get("subject", ""),
+                "body_html": t.get("body_html", ""),
+            },
         )
         return Response({"ok": True})
 
@@ -1825,6 +1841,8 @@ def portal_enquiries_create(request):
     )
     notify_user("", f"New Institution Enquiry: {inst_name}", f"{parent_name} ({child_name} - {class_name})", "enquiry", "/super-admin")
     log_audit(request, "enquiries", "create", enq.id, f"{parent_name} -> {inst_name}")
+    send_email("user_registration", "lead", {"name": parent_name, "email": enq.email, "institution": inst_name})
+    send_email("user_registration", "admin", {"name": parent_name, "email": enq.email or mobile, "institution": f"Lead: {inst_name}"})
     return Response({"ok": True, "id": enq.id, "message": "Enquiry submitted successfully!"})
 
 

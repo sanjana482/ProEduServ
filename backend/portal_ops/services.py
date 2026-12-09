@@ -99,13 +99,45 @@ def decode_secret(enc: str) -> str:
         return enc
 
 
-def send_portal_email(recipient: str, subject: str, body_html: str, template_slug: str = "", extra_console_note: str = "") -> tuple[bool, str]:
+def get_superadmin_email_addresses() -> dict:
+    """Read configurable From / To / Lead emails from Super Admin SiteConfig & EmailConfig."""
+    cfg = EmailConfig.objects.first()
+    sc = SiteConfig.objects.filter(key="site_settings").first()
+    val = sc.value if sc and isinstance(sc.value, dict) else {}
+    comm = val.get("emailSettings") if isinstance(val.get("emailSettings"), dict) else val
+    from_email = (
+        (comm.get("fromEmail") or comm.get("from_email") or "")
+        or (cfg.from_email if cfg else "")
+        or os.getenv("DEFAULT_FROM_EMAIL", "noreply@proeduserv.com")
+    ).strip()
+    to_email = (
+        (comm.get("toEmail") or comm.get("to_email") or "")
+        or os.getenv("ADMIN_NOTIFICATION_EMAIL", "")
+        or from_email
+    ).strip()
+    lead_email = (
+        (comm.get("leadEmail") or comm.get("lead_email") or "")
+        or to_email
+    ).strip()
+    return {"from_email": from_email, "to_email": to_email, "lead_email": lead_email}
+
+
+def _render_placeholders(text: str, data: dict) -> str:
+    out = str(text or "")
+    for k, v in (data or {}).items():
+        val = "" if v is None else str(v)
+        out = out.replace(f"{{{{{k}}}}}", val).replace(f"{{{k}}}", val)
+    return out
+
+
+def send_portal_email(recipient: str, subject: str, body_html: str, template_slug: str = "", extra_console_note: str = "", from_email_override: str = "") -> tuple[bool, str]:
     """
     Single provider-agnostic email service built on Django SMTP (django.core.mail).
-    Reads DB EmailConfig first, falling back to .env variables.
+    Reads DB EmailConfig & Super Admin SiteConfig first, falling back to .env variables.
     If SMTP is not configured, prints to console (local testing) and logs it.
     """
     cfg = EmailConfig.objects.first()
+    addrs = get_superadmin_email_addresses()
     env_user = os.getenv("EMAIL_HOST_USER", "").strip()
     host = (cfg.host if cfg and cfg.host else os.getenv("EMAIL_HOST", "smtp.gmail.com" if env_user else "")).strip()
     port = cfg.port if cfg and cfg.port else int(os.getenv("EMAIL_PORT", "587"))
@@ -114,8 +146,12 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
     use_tls = cfg.use_tls if cfg else os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
     use_ssl = cfg.use_ssl if cfg else False
     from_name = (cfg.from_name if cfg and cfg.from_name else "ProEduServ").strip()
-    from_email = (cfg.from_email if cfg and cfg.from_email else os.getenv("DEFAULT_FROM_EMAIL", "noreply@proeduserv.com")).strip()
+    from_email = (from_email_override or addrs["from_email"] or "noreply@proeduserv.com").strip()
     formatted_from = f"{from_name} <{from_email}>" if "<" not in from_email else from_email
+
+    if not recipient:
+        EmailLog.objects.create(recipient="unknown@missing.local", subject=subject, template_slug=template_slug, status="failed", error_message="Missing recipient email")
+        return False, "Missing recipient email"
 
     if not host or not username:
         # Localhost / unconfigured SMTP console fallback
@@ -222,14 +258,68 @@ def send_otp_code(email: str, purpose: str = "register") -> tuple[bool, str, str
         expires_at=timezone.now() + timedelta(minutes=10),
     )
     tpl = EmailTemplate.objects.filter(slug="otp").first()
-    subject = tpl.subject.replace("{otp}", code) if tpl else f"ProEduServ Verification Code: {code}"
-    body = (
-        tpl.body_html.replace("{otp}", code).replace("{email}", email)
-        if tpl
-        else f"<p>Your ProEduServ 6-digit verification code is <strong>{code}</strong>. Valid for 10 minutes.</p>"
+    subject = _render_placeholders(tpl.subject if tpl else "ProEduServ Verification Code: {{otp}}", {"otp": code, "email": email})
+    body = _render_placeholders(
+        tpl.body_html if tpl else "<p>Your ProEduServ 6-digit verification code is <strong>{{otp}}</strong>. Valid for 10 minutes.</p>",
+        {"otp": code, "email": email},
     )
     ok, mode = send_portal_email(email, subject, body, template_slug="otp", extra_console_note=f"OTP={code}")
     return True, f"Verification code sent to {email}." + (f" (Console/Test OTP: {code})" if mode == "console" else ""), mode
+
+
+def send_email(event: str, receiver_type: str, data: dict | None = None) -> tuple[bool, str]:
+    """
+    Common template-wise email dispatcher:
+    1) Looks up EmailTemplate by (event, receiver_type) or slug fallback.
+    2) Replaces {{placeholder}} / {placeholder} tokens from data.
+    3) Reads From / To / Lead emails from Super Admin settings.
+    4) Sends via SMTP & records EmailLog (sent / failed / console).
+    """
+    ensure_defaults()
+    payload = dict(data or {})
+    ev = (event or "").strip().lower()
+    rt = (receiver_type or "").strip().lower()
+    addrs = get_superadmin_email_addresses()
+
+    tpl = (
+        EmailTemplate.objects.filter(event=ev, receiver_type=rt).first()
+        or EmailTemplate.objects.filter(slug=f"{ev}_{rt}").first()
+        or EmailTemplate.objects.filter(slug=ev).first()
+    )
+    subject = _render_placeholders(tpl.subject if tpl else f"ProEduServ Notification: {ev.replace('_', ' ').title()}", payload)
+    body = _render_placeholders(
+        tpl.body_html if tpl else f"<p>Hello {{{{name}}}}, update regarding {ev.replace('_', ' ')}.</p>",
+        payload,
+    )
+
+    if rt == "admin":
+        recipient = (payload.get("email") or addrs["to_email"]).strip()
+    elif rt == "lead":
+        recipient = (payload.get("email") or addrs["lead_email"]).strip()
+    else:
+        recipient = (payload.get("email") or "").strip()
+
+    slug_used = tpl.slug if tpl else f"{ev}_{rt}"
+    ok, info = send_portal_email(
+        recipient=recipient,
+        subject=subject,
+        body_html=body,
+        template_slug=slug_used,
+        from_email_override=addrs["from_email"],
+    )
+    # Also notify configured Lead Email when a lead event happens to an external lead
+    if rt == "lead" and addrs["lead_email"] and addrs["lead_email"].lower() != recipient.lower():
+        send_portal_email(
+            recipient=addrs["lead_email"],
+            subject=f"[Lead Copy] {subject}",
+            body_html=body,
+            template_slug=f"{slug_used}_copy",
+            from_email_override=addrs["from_email"],
+        )
+    return ok, info
+
+
+sendEmail = send_email
 
 
 def verify_otp_code(email: str, code: str) -> tuple[bool, str]:
@@ -295,14 +385,35 @@ def ensure_defaults():
         Coupon.objects.create(code="PRO20", discount_percent=20, max_discount_inr=6000)
         Coupon.objects.create(code="SAVE10", discount_percent=10, max_discount_inr=3000)
 
+    event_templates = [
+        ("otp", "otp", "parent", "Email OTP Verification", "ProEduServ Verification Code: {{otp}}", "<p>Your ProEduServ OTP is <b>{{otp}}</b>. Valid for 10 minutes.</p>", ["otp", "email"]),
+        ("user_registration_parent", "user_registration", "parent", "Parent Registration Confirmed", "Welcome to ProEduServ, {{name}}!", "<p>Hello {{name}}, your parent account is now active on ProEduServ.</p>", ["name", "email"]),
+        ("user_registration_lead", "user_registration", "lead", "Lead Enquiry Confirmation", "Thank you for your enquiry, {{name}}", "<p>Hello {{name}}, we received your enquiry for <b>{{institution}}</b>. Our team will contact you shortly.</p>", ["name", "institution", "email"]),
+        ("user_registration_school", "user_registration", "school", "School Registration Received", "ProEduServ Registration Pending Approval — {{institution}}", "<p>Hello {{name}}, your school registration for <b>{{institution}}</b> is received and pending Super Admin approval.</p>", ["name", "institution", "email"]),
+        ("user_registration_admin", "user_registration", "admin", "New Registration Alert (Admin)", "New Registration Requires Review: {{institution}}", "<p>New registration submitted by <b>{{name}}</b> ({{email}}) for <b>{{institution}}</b>.</p>", ["name", "institution", "email"]),
+        ("admin_approval_parent", "admin_approval", "parent", "Parent Request Approved", "Your ProEduServ Request is Approved", "<p>Hello {{name}}, your request on ProEduServ has been approved.</p>", ["name", "reason"]),
+        ("admin_approval_lead", "admin_approval", "lead", "Lead Status Approved", "Your Counselling / Admission Lead is Approved", "<p>Hello {{name}}, your enquiry for {{institution}} has been approved. {{reason}}</p>", ["name", "institution", "reason"]),
+        ("admin_approval_school", "admin_approval", "school", "School Approved by Admin", "Congratulations! {{institution}} is Approved on ProEduServ", "<p>Hello {{name}}, your changes/registration for <b>{{institution}}</b> are now live. Note: {{reason}}</p>", ["name", "institution", "reason"]),
+        ("admin_rejection_parent", "admin_rejection", "parent", "Parent Request Rejected", "Update on Your ProEduServ Request", "<p>Hello {{name}}, your request could not be approved. Reason: {{reason}}</p>", ["name", "reason"]),
+        ("admin_rejection_lead", "admin_rejection", "lead", "Lead Status Rejected", "Update on Your Enquiry for {{institution}}", "<p>Hello {{name}}, update on your enquiry for {{institution}}: {{reason}}</p>", ["name", "institution", "reason"]),
+        ("admin_rejection_school", "admin_rejection", "school", "School Rejected by Admin", "Action Required: {{institution}} Submission Update", "<p>Hello {{name}}, your submission for {{institution}} was not approved. Reason: {{reason}}</p>", ["name", "institution", "reason"]),
+        ("plan_purchase_parent", "plan_purchase", "parent", "Parent Plan Activated", "Plan Activated: {{plan_name}}", "<p>Hello {{name}}, your plan <b>{{plan_name}}</b> is now active.</p>", ["name", "plan_name"]),
+        ("plan_purchase_lead", "plan_purchase", "lead", "Lead Plan Activated", "Plan Activated: {{plan_name}}", "<p>Hello {{name}}, plan <b>{{plan_name}}</b> has been activated.</p>", ["name", "plan_name"]),
+        ("plan_purchase_school", "plan_purchase", "school", "School Plan Activated", "ProEduServ Plan Activated: {{plan_name}}", "<p>Hello {{name}}, your plan <b>{{plan_name}}</b> for <b>{{institution}}</b> is now active!</p>", ["name", "institution", "plan_name"]),
+    ]
+    for slug, ev, rt, name, subj, body, vars_list in event_templates:
+        EmailTemplate.objects.update_or_create(
+            slug=slug,
+            defaults={"event": ev, "receiver_type": rt, "name": name, "subject": subj, "body_html": body, "variables": vars_list},
+        )
+
     default_templates = [
-        ("otp", "Email OTP Verification", "ProEduServ Verification Code: {otp}", "<p>Your ProEduServ OTP is <b>{otp}</b>. Valid for 10 minutes.</p>", ["otp", "email"]),
-        ("popup_verify", "Entry Popup Verification", "Verify your ProEduServ Counselling Request", "<p>Your verification code is <b>{otp}</b>.</p>", ["otp", "name"]),
-        ("approval", "Owner Change Approved", "Your ProEduServ Profile Update is Approved", "<p>Congratulations {name}, your changes for {institution} are now live.</p>", ["name", "institution"]),
-        ("rejection", "Owner Change Rejected", "Action Required: ProEduServ Submission Update", "<p>Hello {name}, your request was not approved. Reason: {reason}</p>", ["name", "reason"]),
-        ("ticket_reply", "Support Ticket Reply", "Update on Ticket #{ticket_no}", "<p>Hello {name}, our team replied: {reply}</p>", ["name", "ticket_no", "reply"]),
-        ("welcome", "Welcome to ProEduServ", "Welcome to ProEduServ!", "<p>Welcome {name}! Your account is ready.</p>", ["name"]),
-        ("password_reset", "Password Reset", "ProEduServ Password Reset Code", "<p>Use code <b>{otp}</b> to reset your password.</p>", ["otp"]),
+        ("popup_verify", "Entry Popup Verification", "Verify your ProEduServ Counselling Request", "<p>Your verification code is <b>{{otp}}</b>.</p>", ["otp", "name"]),
+        ("approval", "Owner Change Approved", "Your ProEduServ Profile Update is Approved", "<p>Congratulations {{name}}, your changes for {{institution}} are now live.</p>", ["name", "institution"]),
+        ("rejection", "Owner Change Rejected", "Action Required: ProEduServ Submission Update", "<p>Hello {{name}}, your request was not approved. Reason: {{reason}}</p>", ["name", "reason"]),
+        ("ticket_reply", "Support Ticket Reply", "Update on Ticket #{{ticket_no}}", "<p>Hello {{name}}, our team replied: {{reply}}</p>", ["name", "ticket_no", "reply"]),
+        ("welcome", "Welcome to ProEduServ", "Welcome to ProEduServ!", "<p>Welcome {{name}}! Your account is ready.</p>", ["name"]),
+        ("password_reset", "Password Reset", "ProEduServ Password Reset Code", "<p>Use code <b>{{otp}}</b> to reset your password.</p>", ["otp"]),
     ]
     for slug, name, subj, body, vars_list in default_templates:
         EmailTemplate.objects.get_or_create(

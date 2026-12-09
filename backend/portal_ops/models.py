@@ -369,6 +369,8 @@ class EmailConfig(models.Model):
 
 class EmailTemplate(models.Model):
     slug = models.CharField(max_length=64, unique=True)  # otp, popup_verify, approval, rejection, ticket_reply, welcome, password_reset
+    event = models.CharField(max_length=64, blank=True, default="", db_index=True)  # user_registration | admin_approval | admin_rejection | plan_purchase | otp
+    receiver_type = models.CharField(max_length=32, blank=True, default="", db_index=True)  # parent | lead | school | admin
     name = models.CharField(max_length=150)
     subject = models.CharField(max_length=255)
     body_html = models.TextField()

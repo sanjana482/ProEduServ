@@ -210,7 +210,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
 
   const schemaItems = filteredInstitutions.map((i) => ({
     name: i.name,
-    url: `/institution/${i.slug}`,
+    url: `/boarding-school/${i.slug}`,
     description: i.shortDescription,
     image: i.image,
     rating: i.rating,
@@ -683,7 +683,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
 
                         {/* Title & Location */}
                         <h2 className="font-serif text-xl sm:text-2xl font-bold text-primary hover:text-secondary transition-colors">
-                          <Link href={`/institution/${school.slug}`}>{school.name}</Link>
+                          <Link href={`/boarding-school/${school.slug}`}>{school.name}</Link>
                         </h2>
                         <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-1">
                           <span className="material-symbols-outlined text-xs text-secondary">location_on</span>
@@ -737,13 +737,13 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
                         </div>
                         <div className="flex items-center gap-2">
                           <Link
-                            href={`/institution/${school.slug}`}
+                            href={`/boarding-school/${school.slug}`}
                             className="px-4 py-2 rounded-xl text-xs font-bold text-primary bg-primary-container/15 hover:bg-primary hover:text-on-primary transition-all"
                           >
                             View Fees &amp; Cutoffs
                           </Link>
                           <Link
-                            href={`/institution/${school.slug}#enquiry`}
+                            href={`/boarding-school/${school.slug}#enquiry`}
                             className="px-4 py-2 rounded-xl text-xs font-bold text-on-secondary bg-secondary hover:bg-secondary/90 transition-all shadow-sm"
                           >
                             Apply / Enquire

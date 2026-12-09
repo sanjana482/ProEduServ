@@ -21,7 +21,7 @@ from .models import (
     PortalAccount,
     Subscription,
 )
-from .services import ensure_defaults, log_audit, notify_user
+from .services import ensure_defaults, log_audit, notify_user, send_email
 
 
 def _mask_phone(p: str) -> str:
@@ -575,6 +575,16 @@ def portal_school_subscribe(request):
                 RecommendedInstitution.objects.get_or_create(college=col, defaults={"section": sec, "badge": "Recommended"})
 
     notify_user(acc.email, f"Plan Activated: {plan.name}", f"+{plan.leads_included} leads added to your account.", "billing", "/school")
+    send_email(
+        "plan_purchase",
+        "school",
+        {"name": acc.full_name, "email": acc.email, "institution": acc.institution_name, "plan_name": plan.name},
+    )
+    send_email(
+        "plan_purchase",
+        "admin",
+        {"name": acc.full_name, "institution": acc.institution_name, "plan_name": plan.name},
+    )
     return Response({"ok": True, "message": f"{plan.name} activated! +{plan.leads_included} leads added."})
 
 
