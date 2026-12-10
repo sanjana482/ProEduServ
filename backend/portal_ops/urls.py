@@ -81,6 +81,7 @@ urlpatterns = [
     path("blogs/", pv.public_blogs_list),
     path("blogs/<slug:slug>/", pv.public_blog_detail),
     path("landing-page/", pv.public_landing_page_by_path),
+    path("listing-seo/", pv.public_listing_seo),
     path("featured-showcase/", pv.public_featured_showcase),
 
     path("superadmin/enquiries/", views.superadmin_enquiries_list),
@@ -90,4 +91,5 @@ urlpatterns = [
     path("superadmin/reviews-activity/", views.superadmin_reviews_activity),
     path("superadmin/reviews/<int:review_id>/decide/", views.superadmin_review_decide),
     path("superadmin/institutions-picker/", views.superadmin_institutions_picker),
+    path("superadmin/listing-override/", views.superadmin_listing_overrides),
 ]

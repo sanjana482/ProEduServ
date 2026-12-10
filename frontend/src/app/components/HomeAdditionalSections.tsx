@@ -33,6 +33,7 @@ export default function HomeAdditionalSections() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
   const [recommendedItems, setRecommendedItems] = useState<ShowcaseItem[]>([]);
+  const [highestRatedLive, setHighestRatedLive] = useState<any[]>([]);
   const [liveBlogs, setLiveBlogs] = useState<BlogItem[]>([]);
   const [customHomeFaqs, setCustomHomeFaqs] = useState<Array<{ q: string; a: string; accent: string }>>([]);
 
@@ -55,6 +56,24 @@ export default function HomeAdditionalSections() {
         if (active && data && Array.isArray(data.recommended)) {
           setRecommendedItems(data.recommended);
         }
+      })
+      .catch(() => {});
+
+    Promise.all([
+      fetch(`${apiBase}/colleges/?ordering=-effective_rating,-extra_reviews&page_size=4`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/boarding-schools/?ordering=-effective_rating,-extra_reviews&page_size=4`).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([colJson, bsJson]) => {
+        if (!active) return;
+        const cols = (colJson?.results || []).map((c: any) => ({ ...c, _kind: "college" }));
+        const bss = (bsJson?.results || []).map((b: any) => ({ ...b, _kind: "boarding_school" }));
+        const combined = [...cols, ...bss].sort((a: any, b: any) => {
+          const ra = Number(a.effective_rating ?? a.manual_rating ?? a.rating ?? 0);
+          const rb = Number(b.effective_rating ?? b.manual_rating ?? b.rating ?? 0);
+          if (rb !== ra) return rb - ra;
+          return Number(b.extra_reviews || 0) - Number(a.extra_reviews || 0);
+        });
+        if (combined.length > 0) setHighestRatedLive(combined.slice(0, 3));
       })
       .catch(() => {});
 
@@ -736,6 +755,50 @@ export default function HomeAdditionalSections() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {highestRatedLive.length > 0 ? (
+              highestRatedLive.map((item: any, idx: number) => {
+                const isSchool = item._kind === "boarding_school";
+                const effRating = Number(item.effective_rating ?? item.manual_rating ?? item.rating ?? 4.5).toFixed(1);
+                const revs = Number(item.effective_reviews_count ?? item.extra_reviews ?? 0);
+                const href = isSchool ? `/boarding-school/${item.slug}` : `/college/${item.slug}`;
+                const badgeText = isSchool
+                  ? "Boarding School"
+                  : Array.isArray(item.sections) && item.sections.includes("management")
+                  ? "Management (MBA)"
+                  : "Engineering (B.Tech)";
+                return (
+                  <div key={item.slug || idx} className="bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+                    <div className="p-6 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-primary">
+                          {badgeText}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+                          {effRating} ★ {revs > 0 ? `(${revs})` : ""}
+                        </span>
+                      </div>
+                      <div>
+                        <h3 className="font-serif text-2xl font-bold text-primary line-clamp-2">{item.name}</h3>
+                        <p className="text-xs text-on-surface-variant mt-0.5">{[item.city, item.state].filter(Boolean).join(", ")}</p>
+                      </div>
+                      <p className="text-sm text-on-surface-variant leading-relaxed line-clamp-3">
+                        {item.short_description || `Verified ${badgeText.toLowerCase()} campus with transparent fees and admissions on ProEduServ.`}
+                      </p>
+                    </div>
+                    <div className="px-6 pb-6">
+                      <Link
+                        href={href}
+                        className="w-full bg-primary hover:bg-primary-container text-white py-3 rounded-xl transition-all text-xs font-bold shadow-sm flex items-center justify-center gap-1.5"
+                      >
+                        <span>View Profile</span>
+                        <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+            <>
             <div className="bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
               <div className="p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -852,6 +915,8 @@ export default function HomeAdditionalSections() {
                 </Link>
               </div>
             </div>
+            </>
+            )}
           </div>
         </div>
       </section>

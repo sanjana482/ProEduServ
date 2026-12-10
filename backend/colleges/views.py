@@ -1,5 +1,6 @@
 from django.core.cache import cache
 from django.db.models import Exists, F, OuterRef, Q
+from django.db.models.functions import Coalesce
 from rest_framework import viewsets, filters
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
@@ -59,7 +60,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
     queryset = College.objects.all()
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'popular_name', 'city', 'state', 'locality', 'affiliation']
-    ordering_fields = ['name', 'rating', 'established_year', 'highest_package_lpa', 'average_package_lpa', 'created_at']
+    ordering_fields = ['name', 'rating', 'effective_rating', 'extra_reviews', 'established_year', 'highest_package_lpa', 'average_package_lpa', 'created_at']
     ordering = ['name']
 
     def get_object(self):
@@ -83,7 +84,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         return CollegeDetailSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         if self.action == 'list':
             qs = qs.prefetch_related('courses', 'fees', 'scholarships', 'entrance_exams', 'rankings')
         else:
@@ -263,7 +264,7 @@ class CollegeCourseViewSet(BaseAdminOrReadViewSet):
     search_fields = ['degree', 'specialization', 'display_name', 'college__name']
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         cid = self.request.query_params.get('college')
         return qs.filter(college_id=cid) if cid else qs
 
@@ -273,7 +274,7 @@ class CourseFeeViewSet(BaseAdminOrReadViewSet):
     serializer_class = CourseFeeSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         cid = self.request.query_params.get('college')
         return qs.filter(college_id=cid) if cid else qs
 
@@ -352,7 +353,7 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
     queryset = BoardingSchool.objects.all()
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'popular_name', 'city', 'state', 'locality', 'boarding_type']
-    ordering_fields = ['name', 'rating', 'annual_fee_min_inr', 'established_year', 'created_at']
+    ordering_fields = ['name', 'rating', 'effective_rating', 'extra_reviews', 'annual_fee_min_inr', 'established_year', 'created_at']
     ordering = ['name']
 
     def get_object(self):
@@ -376,7 +377,7 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
         return BoardingSchoolDetailSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         params = self.request.query_params
         state = params.get('state')
         if state:

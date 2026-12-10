@@ -120,6 +120,8 @@ class CollegeListSerializer(serializers.ModelSerializer):
     min_fee_inr = serializers.SerializerMethodField()
     exams = serializers.SerializerMethodField()
     short_description = serializers.SerializerMethodField()
+    effective_rating = serializers.SerializerMethodField()
+    effective_reviews_count = serializers.SerializerMethodField()
 
     class Meta:
         model = College
@@ -129,10 +131,16 @@ class CollegeListSerializer(serializers.ModelSerializer):
             'sections', 'streams', 'established_year', 'affiliation',
             'accreditation', 'logo', 'logo_url', 'cover_image', 'cover_image_url',
             'highest_package_lpa', 'average_package_lpa', 'median_package_lpa',
-            'placement_percent', 'rating', 'is_verified', 'status', 'image_alt_text',
+            'placement_percent', 'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'is_verified', 'status', 'image_alt_text',
             'courses_count', 'scholarships_count', 'top_courses', 'best_rank',
             'min_fee_inr', 'exams', 'short_description', 'created_at', 'updated_at',
         ]
+
+    def get_effective_rating(self, obj):
+        return obj.manual_rating if obj.manual_rating is not None else obj.rating
+
+    def get_effective_reviews_count(self, obj):
+        return int(getattr(obj, 'extra_reviews', 0) or 0)
 
     def get_courses_count(self, obj):
         return len(obj.courses.all())
@@ -145,6 +153,12 @@ class CollegeListSerializer(serializers.ModelSerializer):
 
     def get_exams(self, obj):
         return list(dict.fromkeys(e.exam for e in obj.entrance_exams.all() if e.exam))[:3]
+
+    def get_effective_rating(self, obj):
+        return obj.manual_rating if obj.manual_rating is not None else obj.rating
+
+    def get_effective_reviews_count(self, obj):
+        return int(getattr(obj, 'extra_reviews', 0) or 0)
 
     def get_short_description(self, obj):
         desc = (obj.description or '').strip()
@@ -231,6 +245,8 @@ class BoardingSchoolImageSerializer(serializers.ModelSerializer):
 
 class BoardingSchoolListSerializer(serializers.ModelSerializer):
     short_description = serializers.SerializerMethodField()
+    effective_rating = serializers.SerializerMethodField()
+    effective_reviews_count = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardingSchool
@@ -240,8 +256,14 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
             'gender_type', 'grades_offered', 'medium_of_instruction', 'ownership',
             'established_year', 'annual_fee_min_inr', 'annual_fee_max_inr',
             'logo', 'logo_url', 'cover_image', 'cover_image_url', 'image_alt_text',
-            'rating', 'is_verified', 'status', 'short_description', 'created_at', 'updated_at',
+            'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'is_verified', 'status', 'short_description', 'created_at', 'updated_at',
         ]
+
+    def get_effective_rating(self, obj):
+        return obj.manual_rating if obj.manual_rating is not None else obj.rating
+
+    def get_effective_reviews_count(self, obj):
+        return int(getattr(obj, 'extra_reviews', 0) or 0)
 
     def get_short_description(self, obj):
         desc = (obj.description or '').strip()

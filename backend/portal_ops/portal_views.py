@@ -842,3 +842,80 @@ def portal_school_review_reply(request, review_id):
             "message": "Official reply submitted to Super Admin for approval. It will appear on the website once approved.",
         }
     )
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def public_listing_seo(request):
+    """Return merged Listing SEO (A2 State/City override -> A1 One-Shot Default) with placeholders replaced."""
+    from .models import SiteConfig
+
+    raw_path = (request.GET.get("path") or "").strip()
+    norm_path = ("/" + raw_path.strip("/")) if raw_path else "/"
+    cat = (request.GET.get("category") or "").strip()
+    state = (request.GET.get("state") or "").strip()
+    city = (request.GET.get("city") or "").strip()
+    count = (request.GET.get("count") or "100").strip()
+    location = ", ".join([x for x in (city, state) if x]) or "India"
+    year = str(timezone.now().year) + "-" + str((timezone.now().year + 1) % 100).zfill(2)
+
+    one_shot_cfg = SiteConfig.objects.filter(key="one_shot_seo").first()
+    one_shot = dict(one_shot_cfg.value) if one_shot_cfg and isinstance(one_shot_cfg.value, dict) else {}
+
+    ov_cfg = SiteConfig.objects.filter(key="listing_seo_overrides").first()
+    overrides = dict(ov_cfg.value) if ov_cfg and isinstance(ov_cfg.value, dict) else {}
+    ov = overrides.get(norm_path) or overrides.get(norm_path.rstrip("/")) or {}
+    if not isinstance(ov, dict):
+        ov = {}
+
+    def _sub(text: str) -> str:
+        s = str(text or "")
+        for k, v in {
+            "{category}": cat or "Institutions",
+            "{type}": cat or "Institutions",
+            "{location}": location,
+            "{state}": state or "India",
+            "{city}": city or location,
+            "{count}": str(count),
+            "{year}": year,
+        }.items():
+            s = s.replace(k, v)
+        return s
+
+    vis_default = one_shot.get("visibility") if isinstance(one_shot.get("visibility"), dict) else {}
+    vis_ov = ov.get("visibility") if isinstance(ov.get("visibility"), dict) else {}
+    visibility = {
+        "showTop": True,
+        "showAbout": True,
+        "showHighlights": True,
+        "showFaqs": True,
+        "showReviews": True,
+        "showFilters": True,
+        **vis_default,
+    }
+    for vk, vv in vis_ov.items():
+        if vv in ("show", True):
+            visibility[vk] = True
+        elif vv in ("hide", False):
+            visibility[vk] = False
+
+    raw_highlights = ov.get("highlights") if (isinstance(ov.get("highlights"), list) and len(ov.get("highlights"))) else (one_shot.get("highlights") or [])
+    raw_faqs = ov.get("faqs") if (isinstance(ov.get("faqs"), list) and len(ov.get("faqs"))) else (one_shot.get("faqs") or [])
+
+    return Response(
+        {
+            "ok": True,
+            "path": norm_path,
+            "hasOverride": bool(ov),
+            "h1": _sub(ov.get("h1") or one_shot.get("h1Template") or f"Top {cat or 'Institutions'} in {location}"),
+            "seoTitle": _sub(ov.get("metaTitle") or one_shot.get("listingTitleTemplate") or f"Best {cat or 'Institutions'} in {location} {year} | ProEduServ"),
+            "seoDescription": _sub(ov.get("metaDescription") or one_shot.get("listingDescTemplate") or f"Compare {count}+ verified {cat or 'institutions'} in {location} by fees, rankings and reviews."),
+            "aboutHeading": _sub(ov.get("aboutHeading") or one_shot.get("aboutHeading") or f"About {cat or 'Institutions'} in {location}"),
+            "aboutBody": _sub(ov.get("aboutBody") or one_shot.get("aboutBody") or ""),
+            "highlightsHeading": _sub(ov.get("highlightsHeading") or one_shot.get("highlightsHeading") or f"Key Highlights in {location}"),
+            "highlights": [_sub(h) for h in raw_highlights if str(h).strip()],
+            "faqHeading": _sub(ov.get("faqHeading") or one_shot.get("faqHeading") or f"FAQs about {cat or 'Institutions'} in {location}"),
+            "faqs": [{"q": _sub(f.get("q") or f.get("question") or ""), "a": _sub(f.get("a") or f.get("answer") or "")} for f in raw_faqs if isinstance(f, dict)],
+            "visibility": visibility,
+        }
+    )

@@ -404,6 +404,32 @@ export const InstitutionRepeaterEditor: React.FC<{
           )}
           <input value={item.logo_url || ''} onChange={(e) => onChange({ ...item, logo_url: e.target.value })} placeholder="Logo URL" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           <input value={item.cover_image_url || ''} onChange={(e) => onChange({ ...item, cover_image_url: e.target.value })} placeholder="Cover Image URL" className="md:col-span-2 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-amber-900 mb-1">Extra reviews (Admin boost)</label>
+              <input
+                type="number"
+                min={0}
+                value={item.extra_reviews ?? 0}
+                onChange={(e) => onChange({ ...item, extra_reviews: Number(e.target.value) || 0 })}
+                placeholder="e.g. 50"
+                className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-amber-900 mb-1">Manual rating (Admin, 0–5, blank = auto)</label>
+              <input
+                type="number"
+                min={0}
+                max={5}
+                step="0.1"
+                value={item.manual_rating ?? ''}
+                onChange={(e) => onChange({ ...item, manual_rating: e.target.value === '' ? null : Number(e.target.value) })}
+                placeholder={`Default: ${item.rating ?? 4.5}`}
+                className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
           <textarea value={item.description || ''} onChange={(e) => onChange({ ...item, description: e.target.value })} placeholder="Overview Description *" className="md:col-span-3 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm h-20" />
           {kind === 'college' && (
             <textarea value={item.campus_description || ''} onChange={(e) => onChange({ ...item, campus_description: e.target.value })} placeholder="Campus Description" className="md:col-span-3 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm h-16" />

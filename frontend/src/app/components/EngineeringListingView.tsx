@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { ListingSeoAndTopBlock } from "./ListingSeoAndTopBlock";
 import { Institution } from "../data/institutions";
 import JsonLd from "./JsonLd";
 import { readPreference, savePreference } from "../lib/preferences";
@@ -896,6 +897,13 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
           </div>
         </div>
       )}
+      <ListingSeoAndTopBlock
+        category="Engineering Colleges"
+        kind="engineering"
+        state={selectedStates[0] || ""}
+        city={selectedCities[0] || ""}
+        count={filteredColleges.length}
+      />
     </>
   );
 }

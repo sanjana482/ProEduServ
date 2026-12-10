@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { Institution } from "../data/institutions";
+import { ListingSeoAndTopBlock } from "./ListingSeoAndTopBlock";
 import JsonLd from "./JsonLd";
 import { readPreference, savePreference } from "../lib/preferences";
 
@@ -899,6 +900,13 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
           </div>
         </div>
       )}
+      <ListingSeoAndTopBlock
+        category="Boarding Schools"
+        kind="boarding_school"
+        state={selectedStates[0] || ""}
+        city={selectedCities[0] || ""}
+        count={filteredInstitutions.length}
+      />
     </>
   );
 }

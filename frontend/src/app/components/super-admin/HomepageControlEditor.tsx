@@ -28,6 +28,7 @@ import {
   type SectionStyle,
 } from "../../lib/homepageCms";
 import { invalidateHomepageCmsCache } from "../../lib/useHomepageCms";
+import { DefaultField } from "./DefaultField";
 
 const MATERIAL_ICONS = [
   "school",
@@ -568,9 +569,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Logo text, menu items, dropdown items, counselor button, and 4 mobile nav links",
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input value={data.navbar.logo} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, logo: e.target.value } })} placeholder="Logo Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.navbar.ctaText} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, ctaText: e.target.value } })} placeholder="Counselor Button Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.navbar.ctaLink} onChange={(e) => setData({ ...data, navbar: { ...data.navbar, ctaLink: e.target.value } })} placeholder="Counselor Button Link" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Logo Text" value={data.navbar.logo} defaultValue={DEFAULT_HOMEPAGE_CMS.navbar.logo} onChange={(v) => setData({ ...data, navbar: { ...data.navbar, logo: v } })} />
+            <DefaultField label="Counselor Button Text" value={data.navbar.ctaText} defaultValue={DEFAULT_HOMEPAGE_CMS.navbar.ctaText} onChange={(v) => setData({ ...data, navbar: { ...data.navbar, ctaText: v } })} />
+            <DefaultField label="Counselor Button Link" value={data.navbar.ctaLink} defaultValue={DEFAULT_HOMEPAGE_CMS.navbar.ctaLink} onChange={(v) => setData({ ...data, navbar: { ...data.navbar, ctaLink: v } })} />
           </div>
 
           <div className="space-y-2">
@@ -640,15 +641,17 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Hero badge, H1, subtitle, search placeholder, 4 hero stats (Auto DB / Manual), image upload & 3 floating badges",
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input value={data.hero.badge} onChange={(e) => setData({ ...data, hero: { ...data.hero, badge: e.target.value } })} placeholder="Hero Badge" className="rounded-lg border px-3 py-2" />
-            <input value={data.hero.title} onChange={(e) => setData({ ...data, hero: { ...data.hero, title: e.target.value } })} placeholder="Hero H1 Title" className="rounded-lg border px-3 py-2" />
-            <textarea value={data.hero.subtitle} onChange={(e) => setData({ ...data, hero: { ...data.hero, subtitle: e.target.value } })} placeholder="Hero Subtitle" rows={2} className="md:col-span-2 rounded-lg border px-3 py-2" />
-            <input value={data.hero.searchPlaceholder} onChange={(e) => setData({ ...data, hero: { ...data.hero, searchPlaceholder: e.target.value } })} placeholder="Search Placeholder" className="rounded-lg border px-3 py-2" />
-            <input value={data.hero.locationLabel} onChange={(e) => setData({ ...data, hero: { ...data.hero, locationLabel: e.target.value } })} placeholder="Location Button Label" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Hero Badge" value={data.hero.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.badge} onChange={(v) => setData({ ...data, hero: { ...data.hero, badge: v } })} />
+            <DefaultField label="Hero H1 Title" value={data.hero.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, title: v } })} />
+            <div className="md:col-span-2">
+              <DefaultField multiline rows={2} label="Hero Subtitle" value={data.hero.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, subtitle: v } })} />
+            </div>
+            <DefaultField label="Search Placeholder" value={data.hero.searchPlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.searchPlaceholder} onChange={(v) => setData({ ...data, hero: { ...data.hero, searchPlaceholder: v } })} />
+            <DefaultField label="Location Button Label" value={data.hero.locationLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.locationLabel} onChange={(v) => setData({ ...data, hero: { ...data.hero, locationLabel: v } })} />
             <IconOrImageField label="Hero Campus Image" value={data.hero.image} onChange={(v) => setData({ ...data, hero: { ...data.hero, image: v } })} />
             <div className="grid grid-cols-2 gap-2">
-              <input value={data.hero.tourCard.title} onChange={(e) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, title: e.target.value } } })} placeholder="Tour Card Title" className="rounded-lg border px-3 py-2" />
-              <input value={data.hero.tourCard.subtitle} onChange={(e) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, subtitle: e.target.value } } })} placeholder="Tour Card Subtitle" className="rounded-lg border px-3 py-2" />
+              <DefaultField label="Tour Card Title" value={data.hero.tourCard.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, title: v } } })} />
+              <DefaultField label="Tour Card Subtitle" value={data.hero.tourCard.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, subtitle: v } } })} />
             </div>
           </div>
 
@@ -690,9 +693,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "3 Sector cards (Boarding Schools, Management MBA, Engineering B.Tech) with tags, 3 chips & links",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.sectors.label} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, label: e.target.value } })} placeholder="Section Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.sectors.heading} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.sectors.subtext} onChange={(e) => setData({ ...data, sectors: { ...data.sectors, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Section Label" value={data.sectors.label} defaultValue={DEFAULT_HOMEPAGE_CMS.sectors.label} onChange={(v) => setData({ ...data, sectors: { ...data.sectors, label: v } })} />
+            <DefaultField label="Heading" value={data.sectors.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.sectors.heading} onChange={(v) => setData({ ...data, sectors: { ...data.sectors, heading: v } })} />
+            <DefaultField label="Subtext" value={data.sectors.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.sectors.subtext} onChange={(v) => setData({ ...data, sectors: { ...data.sectors, subtext: v } })} />
           </div>
           {data.sectors.cards.map((c, idx) => (
             <div key={idx} className="rounded-xl border p-3 bg-slate-50 space-y-2">
@@ -723,11 +726,13 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "State cards repeater (Auto DB counts or manual override), cities, slug, icon/image & directory button",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.states.label} onChange={(e) => setData({ ...data, states: { ...data.states, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.states.heading} onChange={(e) => setData({ ...data, states: { ...data.states, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.states.subtext} onChange={(e) => setData({ ...data, states: { ...data.states, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
-            <input value={data.states.buttonText} onChange={(e) => setData({ ...data, states: { ...data.states, buttonText: e.target.value } })} placeholder="Directory Button Text" className="md:col-span-2 rounded-lg border px-3 py-2" />
-            <input value={data.states.buttonLink} onChange={(e) => setData({ ...data, states: { ...data.states, buttonLink: e.target.value } })} placeholder="Directory Button Link" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.states.label} defaultValue={DEFAULT_HOMEPAGE_CMS.states.label} onChange={(v) => setData({ ...data, states: { ...data.states, label: v } })} />
+            <DefaultField label="Heading" value={data.states.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.states.heading} onChange={(v) => setData({ ...data, states: { ...data.states, heading: v } })} />
+            <DefaultField label="Subtext" value={data.states.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.states.subtext} onChange={(v) => setData({ ...data, states: { ...data.states, subtext: v } })} />
+            <div className="md:col-span-2">
+              <DefaultField label="Directory Button Text" value={data.states.buttonText} defaultValue={DEFAULT_HOMEPAGE_CMS.states.buttonText} onChange={(v) => setData({ ...data, states: { ...data.states, buttonText: v } })} />
+            </div>
+            <DefaultField label="Directory Button Link" value={data.states.buttonLink} defaultValue={DEFAULT_HOMEPAGE_CMS.states.buttonLink} onChange={(v) => setData({ ...data, states: { ...data.states, buttonLink: v } })} />
           </div>
           <div className="flex justify-end">
             <button
@@ -765,10 +770,10 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Feature any Boarding School, MBA, or Engineering college using the Category + Search + Add picker",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-            <input value={data.featured.label} onChange={(e) => setData({ ...data, featured: { ...data.featured, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.featured.heading} onChange={(e) => setData({ ...data, featured: { ...data.featured, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.featured.badge} onChange={(e) => setData({ ...data, featured: { ...data.featured, badge: e.target.value } })} placeholder="Badge" className="rounded-lg border px-3 py-2" />
-            <select value={data.featured.mode} onChange={(e) => setData({ ...data, featured: { ...data.featured, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+            <DefaultField label="Label" value={data.featured.label} defaultValue={DEFAULT_HOMEPAGE_CMS.featured.label} onChange={(v) => setData({ ...data, featured: { ...data.featured, label: v } })} />
+            <DefaultField label="Heading" value={data.featured.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.featured.heading} onChange={(v) => setData({ ...data, featured: { ...data.featured, heading: v } })} />
+            <DefaultField label="Badge" value={data.featured.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.featured.badge} onChange={(v) => setData({ ...data, featured: { ...data.featured, badge: v } })} />
+            <select value={data.featured.mode} onChange={(e) => setData({ ...data, featured: { ...data.featured, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold self-start mt-5">
               <option value="auto">Auto (Database Featured)</option>
               <option value="manual">Manual (Use Picked List Below)</option>
             </select>
@@ -784,13 +789,17 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Tag, heading, description, Button 1 + Button 2",
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <IconOrImageField label="CTA Icon" value={data.institutionCta.icon} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, icon: v } })} />
-          <input value={data.institutionCta.tag} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, tag: e.target.value } })} placeholder="Tag" className="rounded-lg border px-3 py-2" />
-          <input value={data.institutionCta.heading} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, heading: e.target.value } })} placeholder="Heading" className="md:col-span-2 rounded-lg border px-3 py-2" />
-          <textarea value={data.institutionCta.description} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, description: e.target.value } })} rows={2} placeholder="Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
-          <input value={data.institutionCta.button1.text} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, text: e.target.value } } })} placeholder="Button 1 Text" className="rounded-lg border px-3 py-2" />
-          <input value={data.institutionCta.button1.link} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, link: e.target.value } } })} placeholder="Button 1 Link" className="rounded-lg border px-3 py-2" />
-          <input value={data.institutionCta.button2.text} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, text: e.target.value } } })} placeholder="Button 2 Text" className="rounded-lg border px-3 py-2" />
-          <input value={data.institutionCta.button2.link} onChange={(e) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, link: e.target.value } } })} placeholder="Button 2 Link" className="rounded-lg border px-3 py-2" />
+          <DefaultField label="Tag" value={data.institutionCta.tag} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.tag} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, tag: v } })} />
+          <div className="md:col-span-2">
+            <DefaultField label="Heading" value={data.institutionCta.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.heading} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, heading: v } })} />
+          </div>
+          <div className="md:col-span-2">
+            <DefaultField multiline rows={2} label="Description" value={data.institutionCta.description} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.description} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, description: v } })} />
+          </div>
+          <DefaultField label="Button 1 Text" value={data.institutionCta.button1.text} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.button1.text} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, text: v } } })} />
+          <DefaultField label="Button 1 Link" value={data.institutionCta.button1.link} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.button1.link} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, button1: { ...data.institutionCta.button1, link: v } } })} />
+          <DefaultField label="Button 2 Text" value={data.institutionCta.button2.text} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.button2.text} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, text: v } } })} />
+          <DefaultField label="Button 2 Link" value={data.institutionCta.button2.link} defaultValue={DEFAULT_HOMEPAGE_CMS.institutionCta.button2.link} onChange={(v) => setData({ ...data, institutionCta: { ...data.institutionCta, button2: { ...data.institutionCta.button2, link: v } } })} />
         </div>
       )}
 
@@ -801,9 +810,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "4-step repeater (step label, icon, title, description, chip)",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.howItWorks.label} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.howItWorks.heading} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.howItWorks.subtext} onChange={(e) => setData({ ...data, howItWorks: { ...data.howItWorks, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.howItWorks.label} defaultValue={DEFAULT_HOMEPAGE_CMS.howItWorks.label} onChange={(v) => setData({ ...data, howItWorks: { ...data.howItWorks, label: v } })} />
+            <DefaultField label="Heading" value={data.howItWorks.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.howItWorks.heading} onChange={(v) => setData({ ...data, howItWorks: { ...data.howItWorks, heading: v } })} />
+            <DefaultField label="Subtext" value={data.howItWorks.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.howItWorks.subtext} onChange={(v) => setData({ ...data, howItWorks: { ...data.howItWorks, subtext: v } })} />
           </div>
           {data.howItWorks.steps.map((st, idx) => (
             <div key={idx} className="rounded-xl border p-3 bg-slate-50 grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -824,12 +833,12 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Text, button, and Boarding/Management/Engineering picker with direct profile links",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.recommended.label} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.recommended.heading} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.recommended.subtext} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
-            <input value={data.recommended.buttonText} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, buttonText: e.target.value } })} placeholder="Button Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.recommended.buttonLink} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, buttonLink: e.target.value } })} placeholder="Button Link" className="rounded-lg border px-3 py-2" />
-            <select value={data.recommended.mode} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+            <DefaultField label="Label" value={data.recommended.label} defaultValue={DEFAULT_HOMEPAGE_CMS.recommended.label} onChange={(v) => setData({ ...data, recommended: { ...data.recommended, label: v } })} />
+            <DefaultField label="Heading" value={data.recommended.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.recommended.heading} onChange={(v) => setData({ ...data, recommended: { ...data.recommended, heading: v } })} />
+            <DefaultField label="Subtext" value={data.recommended.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.recommended.subtext} onChange={(v) => setData({ ...data, recommended: { ...data.recommended, subtext: v } })} />
+            <DefaultField label="Button Text" value={data.recommended.buttonText} defaultValue={DEFAULT_HOMEPAGE_CMS.recommended.buttonText} onChange={(v) => setData({ ...data, recommended: { ...data.recommended, buttonText: v } })} />
+            <DefaultField label="Button Link" value={data.recommended.buttonLink} defaultValue={DEFAULT_HOMEPAGE_CMS.recommended.buttonLink} onChange={(v) => setData({ ...data, recommended: { ...data.recommended, buttonLink: v } })} />
+            <select value={data.recommended.mode} onChange={(e) => setData({ ...data, recommended: { ...data.recommended, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold self-start mt-5">
               <option value="auto">Auto (Database Recommended)</option>
               <option value="manual">Manual (Picked List)</option>
             </select>
@@ -845,11 +854,11 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Pulls real published blogs from DB (linking to /blog/slug) or pick specific posts",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.blog.label} onChange={(e) => setData({ ...data, blog: { ...data.blog, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.blog.heading} onChange={(e) => setData({ ...data, blog: { ...data.blog, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.blog.linkText} onChange={(e) => setData({ ...data, blog: { ...data.blog, linkText: e.target.value } })} placeholder="Link Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.blog.link} onChange={(e) => setData({ ...data, blog: { ...data.blog, link: e.target.value } })} placeholder="Link URL (/blog)" className="rounded-lg border px-3 py-2" />
-            <select value={data.blog.mode} onChange={(e) => setData({ ...data, blog: { ...data.blog, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+            <DefaultField label="Label" value={data.blog.label} defaultValue={DEFAULT_HOMEPAGE_CMS.blog.label} onChange={(v) => setData({ ...data, blog: { ...data.blog, label: v } })} />
+            <DefaultField label="Heading" value={data.blog.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.blog.heading} onChange={(v) => setData({ ...data, blog: { ...data.blog, heading: v } })} />
+            <DefaultField label="Link Text" value={data.blog.linkText} defaultValue={DEFAULT_HOMEPAGE_CMS.blog.linkText} onChange={(v) => setData({ ...data, blog: { ...data.blog, linkText: v } })} />
+            <DefaultField label="Link URL (/blog)" value={data.blog.link} defaultValue={DEFAULT_HOMEPAGE_CMS.blog.link} onChange={(v) => setData({ ...data, blog: { ...data.blog, link: v } })} />
+            <select value={data.blog.mode} onChange={(e) => setData({ ...data, blog: { ...data.blog, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold self-start mt-5">
               <option value="auto">Auto (Latest Published Blogs)</option>
               <option value="manual">Manual (Select Posts Below)</option>
             </select>
@@ -889,11 +898,13 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Tabs + 12+ branch cards (name, tab, trending toggle, count, Avg CTC, link)",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.branchExplorer.label} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.branchExplorer.heading} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.branchExplorer.subtext} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
-            <input value={data.branchExplorer.tabs.join(", ")} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, tabs: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} placeholder="Tabs (comma separated)" className="md:col-span-2 rounded-lg border px-3 py-2" />
-            <input value={data.branchExplorer.buttonText} onChange={(e) => setData({ ...data, branchExplorer: { ...data.branchExplorer, buttonText: e.target.value } })} placeholder="Button Text" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.branchExplorer.label} defaultValue={DEFAULT_HOMEPAGE_CMS.branchExplorer.label} onChange={(v) => setData({ ...data, branchExplorer: { ...data.branchExplorer, label: v } })} />
+            <DefaultField label="Heading" value={data.branchExplorer.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.branchExplorer.heading} onChange={(v) => setData({ ...data, branchExplorer: { ...data.branchExplorer, heading: v } })} />
+            <DefaultField label="Subtext" value={data.branchExplorer.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.branchExplorer.subtext} onChange={(v) => setData({ ...data, branchExplorer: { ...data.branchExplorer, subtext: v } })} />
+            <div className="md:col-span-2">
+              <DefaultField label="Tabs (comma separated)" value={data.branchExplorer.tabs.join(", ")} defaultValue={DEFAULT_HOMEPAGE_CMS.branchExplorer.tabs.join(", ")} onChange={(v) => setData({ ...data, branchExplorer: { ...data.branchExplorer, tabs: v.split(",").map((s) => s.trim()).filter(Boolean) } })} />
+            </div>
+            <DefaultField label="Button Text" value={data.branchExplorer.buttonText} defaultValue={DEFAULT_HOMEPAGE_CMS.branchExplorer.buttonText} onChange={(v) => setData({ ...data, branchExplorer: { ...data.branchExplorer, buttonText: v } })} />
           </div>
           {data.branchExplorer.branches.map((br, idx) => (
             <div key={idx} className="grid grid-cols-2 md:grid-cols-6 gap-2 rounded-xl border p-2 bg-slate-50 items-center">
@@ -918,12 +929,12 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Slider min/max/default, toggle labels, fee bands repeater & disclaimer",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.feesPlanner.label} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.feesPlanner.heading} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.feesPlanner.subtext} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
-            <input value={data.feesPlanner.totalToggleLabel} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, totalToggleLabel: e.target.value } })} placeholder="Total Toggle" className="rounded-lg border px-3 py-2" />
-            <input value={data.feesPlanner.perYearToggleLabel} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, perYearToggleLabel: e.target.value } })} placeholder="Per Year Toggle" className="rounded-lg border px-3 py-2" />
-            <input value={data.feesPlanner.helperText} onChange={(e) => setData({ ...data, feesPlanner: { ...data.feesPlanner, helperText: e.target.value } })} placeholder="Helper Text" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.feesPlanner.label} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.label} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, label: v } })} />
+            <DefaultField label="Heading" value={data.feesPlanner.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.heading} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, heading: v } })} />
+            <DefaultField label="Subtext" value={data.feesPlanner.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.subtext} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, subtext: v } })} />
+            <DefaultField label="Total Toggle" value={data.feesPlanner.totalToggleLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.totalToggleLabel} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, totalToggleLabel: v } })} />
+            <DefaultField label="Per Year Toggle" value={data.feesPlanner.perYearToggleLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.perYearToggleLabel} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, perYearToggleLabel: v } })} />
+            <DefaultField label="Helper Text" value={data.feesPlanner.helperText} defaultValue={DEFAULT_HOMEPAGE_CMS.feesPlanner.helperText} onChange={(v) => setData({ ...data, feesPlanner: { ...data.feesPlanner, helperText: v } })} />
           </div>
           {data.feesPlanner.bands.map((b, idx) => (
             <div key={idx} className="grid grid-cols-2 md:grid-cols-5 gap-2 rounded-xl border p-2 bg-slate-50 items-center">
@@ -948,9 +959,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Exam tabs and cards (code, full name, level, conducting body, accepted by, subjects, eligibility & links)",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.exams.label} onChange={(e) => setData({ ...data, exams: { ...data.exams, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.exams.heading} onChange={(e) => setData({ ...data, exams: { ...data.exams, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.exams.subtext} onChange={(e) => setData({ ...data, exams: { ...data.exams, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.exams.label} defaultValue={DEFAULT_HOMEPAGE_CMS.exams.label} onChange={(v) => setData({ ...data, exams: { ...data.exams, label: v } })} />
+            <DefaultField label="Heading" value={data.exams.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.exams.heading} onChange={(v) => setData({ ...data, exams: { ...data.exams, heading: v } })} />
+            <DefaultField label="Subtext" value={data.exams.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.exams.subtext} onChange={(v) => setData({ ...data, exams: { ...data.exams, subtext: v } })} />
           </div>
           {data.exams.items.map((ex, idx) => (
             <div key={idx} className="rounded-xl border p-3 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -972,10 +983,10 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Auto top-rated from DB or Manual Pick with direct profile links",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-            <input value={data.highestRated.label} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.highestRated.heading} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.highestRated.ratingBadge} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, ratingBadge: e.target.value } })} placeholder="Rating Badge" className="rounded-lg border px-3 py-2" />
-            <select value={data.highestRated.mode} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold">
+            <DefaultField label="Label" value={data.highestRated.label} defaultValue={DEFAULT_HOMEPAGE_CMS.highestRated.label} onChange={(v) => setData({ ...data, highestRated: { ...data.highestRated, label: v } })} />
+            <DefaultField label="Heading" value={data.highestRated.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.highestRated.heading} onChange={(v) => setData({ ...data, highestRated: { ...data.highestRated, heading: v } })} />
+            <DefaultField label="Rating Badge" value={data.highestRated.ratingBadge} defaultValue={DEFAULT_HOMEPAGE_CMS.highestRated.ratingBadge} onChange={(v) => setData({ ...data, highestRated: { ...data.highestRated, ratingBadge: v } })} />
+            <select value={data.highestRated.mode} onChange={(e) => setData({ ...data, highestRated: { ...data.highestRated, mode: e.target.value as any } })} className="rounded-lg border px-3 py-2 font-semibold self-start mt-5">
               <option value="auto">Auto (Top Rated DB)</option>
               <option value="manual">Manual (Picked List)</option>
             </select>
@@ -991,25 +1002,29 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Editable heading, description, buttons & form placeholders for both Homepage and Listing pages",
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input value={data.counsellingCta.label} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, label: e.target.value } })} placeholder="Homepage CTA Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.counsellingCta.heading} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, heading: e.target.value } })} placeholder="Homepage CTA Heading" className="rounded-lg border px-3 py-2" />
-            <textarea value={data.counsellingCta.description} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, description: e.target.value } })} rows={2} placeholder="Homepage CTA Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
-            <input value={data.counsellingCta.button1.text} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, text: e.target.value } } })} placeholder="Button 1 Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.counsellingCta.button1.link} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, link: e.target.value } } })} placeholder="Button 1 Link" className="rounded-lg border px-3 py-2" />
-            <input value={data.counsellingCta.button2.text} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, text: e.target.value } } })} placeholder="Button 2 Text" className="rounded-lg border px-3 py-2" />
-            <input value={data.counsellingCta.button2.link} onChange={(e) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, link: e.target.value } } })} placeholder="Button 2 Link" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Homepage CTA Label" value={data.counsellingCta.label} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.label} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, label: v } })} />
+            <DefaultField label="Homepage CTA Heading" value={data.counsellingCta.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.heading} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, heading: v } })} />
+            <div className="md:col-span-2">
+              <DefaultField multiline rows={2} label="Homepage CTA Description" value={data.counsellingCta.description} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.description} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, description: v } })} />
+            </div>
+            <DefaultField label="Button 1 Text" value={data.counsellingCta.button1.text} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.button1.text} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, text: v } } })} />
+            <DefaultField label="Button 1 Link" value={data.counsellingCta.button1.link} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.button1.link} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button1: { ...data.counsellingCta.button1, link: v } } })} />
+            <DefaultField label="Button 2 Text" value={data.counsellingCta.button2.text} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.button2.text} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, text: v } } })} />
+            <DefaultField label="Button 2 Link" value={data.counsellingCta.button2.link} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingCta.button2.link} onChange={(v) => setData({ ...data, counsellingCta: { ...data.counsellingCta, button2: { ...data.counsellingCta.button2, link: v } } })} />
           </div>
 
           <div className="pt-3 border-t space-y-2">
             <span className="font-bold text-primary block">Listing Page Counselling CTA &amp; Form</span>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-              <input value={data.listingCta.badge} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, badge: e.target.value } })} placeholder="Badge" className="rounded border px-2.5 py-1.5" />
-              <input value={data.listingCta.heading} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, heading: e.target.value } })} placeholder="Heading" className="rounded border px-2.5 py-1.5" />
-              <input value={data.listingCta.buttonText} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, buttonText: e.target.value } })} placeholder="Submit Button Text" className="rounded border px-2.5 py-1.5" />
-              <input value={data.listingCta.namePlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, namePlaceholder: e.target.value } })} placeholder="Name Placeholder" className="rounded border px-2.5 py-1.5" />
-              <input value={data.listingCta.phonePlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, phonePlaceholder: e.target.value } })} placeholder="Phone Placeholder" className="rounded border px-2.5 py-1.5" />
-              <input value={data.listingCta.emailPlaceholder} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, emailPlaceholder: e.target.value } })} placeholder="Email Placeholder" className="rounded border px-2.5 py-1.5" />
-              <textarea value={data.listingCta.description} onChange={(e) => setData({ ...data, listingCta: { ...data.listingCta, description: e.target.value } })} rows={2} placeholder="Listing CTA Description" className="md:col-span-3 rounded border px-2.5 py-1.5" />
+              <DefaultField label="Badge" value={data.listingCta.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.badge} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, badge: v } })} />
+              <DefaultField label="Heading" value={data.listingCta.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.heading} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, heading: v } })} />
+              <DefaultField label="Submit Button Text" value={data.listingCta.buttonText} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.buttonText} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, buttonText: v } })} />
+              <DefaultField label="Name Placeholder" value={data.listingCta.namePlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.namePlaceholder} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, namePlaceholder: v } })} />
+              <DefaultField label="Phone Placeholder" value={data.listingCta.phonePlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.phonePlaceholder} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, phonePlaceholder: v } })} />
+              <DefaultField label="Email Placeholder" value={data.listingCta.emailPlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.emailPlaceholder} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, emailPlaceholder: v } })} />
+              <div className="md:col-span-3">
+                <DefaultField multiline rows={2} label="Listing CTA Description" value={data.listingCta.description} defaultValue={DEFAULT_HOMEPAGE_CMS.listingCta.description} onChange={(v) => setData({ ...data, listingCta: { ...data.listingCta, description: v } })} />
+              </div>
             </div>
           </div>
         </div>
@@ -1022,9 +1037,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Label, heading, subtext & question/answer repeater",
         <div className="space-y-3 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.faq.label} onChange={(e) => setData({ ...data, faq: { ...data.faq, label: e.target.value } })} placeholder="Label" className="rounded-lg border px-3 py-2" />
-            <input value={data.faq.heading} onChange={(e) => setData({ ...data, faq: { ...data.faq, heading: e.target.value } })} placeholder="Heading" className="rounded-lg border px-3 py-2" />
-            <input value={data.faq.subtext} onChange={(e) => setData({ ...data, faq: { ...data.faq, subtext: e.target.value } })} placeholder="Subtext" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Label" value={data.faq.label} defaultValue={DEFAULT_HOMEPAGE_CMS.faq.label} onChange={(v) => setData({ ...data, faq: { ...data.faq, label: v } })} />
+            <DefaultField label="Heading" value={data.faq.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.faq.heading} onChange={(v) => setData({ ...data, faq: { ...data.faq, heading: v } })} />
+            <DefaultField label="Subtext" value={data.faq.subtext} defaultValue={DEFAULT_HOMEPAGE_CMS.faq.subtext} onChange={(v) => setData({ ...data, faq: { ...data.faq, subtext: v } })} />
           </div>
           <div className="flex justify-end">
             <button type="button" onClick={() => setData({ ...data, faq: { ...data.faq, items: [...data.faq.items, { question: "", answer: "" }] } })} className="inline-flex items-center gap-1 rounded bg-purple-100 px-3 py-1 font-bold text-primary cursor-pointer">
@@ -1050,12 +1065,18 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Logo, helpline, email, 5 columns repeater, auto-year copyright + edit content of each dedicated footer page",
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <input value={data.footer.logo} onChange={(e) => setData({ ...data, footer: { ...data.footer, logo: e.target.value } })} placeholder="Logo" className="rounded-lg border px-3 py-2" />
-            <input value={data.footer.helpline} onChange={(e) => setData({ ...data, footer: { ...data.footer, helpline: e.target.value } })} placeholder="Helpline" className="rounded-lg border px-3 py-2" />
-            <input value={data.footer.email} onChange={(e) => setData({ ...data, footer: { ...data.footer, email: e.target.value } })} placeholder="Support Email" className="rounded-lg border px-3 py-2" />
-            <textarea value={data.footer.description} onChange={(e) => setData({ ...data, footer: { ...data.footer, description: e.target.value } })} rows={2} placeholder="Footer Description" className="md:col-span-3 rounded-lg border px-3 py-2" />
-            <input value={data.footer.copyright} onChange={(e) => setData({ ...data, footer: { ...data.footer, copyright: e.target.value } })} placeholder="Copyright" className="md:col-span-3 rounded-lg border px-3 py-2" />
-            <textarea value={data.footer.disclaimer} onChange={(e) => setData({ ...data, footer: { ...data.footer, disclaimer: e.target.value } })} rows={2} placeholder="Disclaimer" className="md:col-span-3 rounded-lg border px-3 py-2" />
+            <DefaultField label="Logo" value={data.footer.logo} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.logo} onChange={(v) => setData({ ...data, footer: { ...data.footer, logo: v } })} />
+            <DefaultField label="Helpline" value={data.footer.helpline} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.helpline} onChange={(v) => setData({ ...data, footer: { ...data.footer, helpline: v } })} />
+            <DefaultField label="Support Email" value={data.footer.email} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.email} onChange={(v) => setData({ ...data, footer: { ...data.footer, email: v } })} />
+            <div className="md:col-span-3">
+              <DefaultField multiline rows={2} label="Footer Description" value={data.footer.description} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.description} onChange={(v) => setData({ ...data, footer: { ...data.footer, description: v } })} />
+            </div>
+            <div className="md:col-span-3">
+              <DefaultField label="Copyright" value={data.footer.copyright} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.copyright} onChange={(v) => setData({ ...data, footer: { ...data.footer, copyright: v } })} />
+            </div>
+            <div className="md:col-span-3">
+              <DefaultField multiline rows={2} label="Disclaimer" value={data.footer.disclaimer} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.disclaimer} onChange={(v) => setData({ ...data, footer: { ...data.footer, disclaimer: v } })} />
+            </div>
           </div>
 
           <div className="space-y-2 pt-2 border-t">
@@ -1108,11 +1129,13 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "17. Login & Register Page Copy",
         "Dynamic badge, heading, subtitle & role labels shown on /login",
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <input value={data.loginPage.badge} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, badge: e.target.value } })} placeholder="Login Badge" className="rounded-lg border px-3 py-2" />
-          <input value={data.loginPage.heading} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, heading: e.target.value } })} placeholder="Login Heading" className="rounded-lg border px-3 py-2" />
-          <textarea value={data.loginPage.subtitle} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, subtitle: e.target.value } })} rows={2} placeholder="Login Subtitle" className="md:col-span-2 rounded-lg border px-3 py-2" />
-          <input value={data.loginPage.parentLabel} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, parentLabel: e.target.value } })} placeholder="Parent Tab Label" className="rounded-lg border px-3 py-2" />
-          <input value={data.loginPage.schoolLabel} onChange={(e) => setData({ ...data, loginPage: { ...data.loginPage, schoolLabel: e.target.value } })} placeholder="School Tab Label" className="rounded-lg border px-3 py-2" />
+          <DefaultField label="Login Badge" value={data.loginPage.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.loginPage.badge} onChange={(v) => setData({ ...data, loginPage: { ...data.loginPage, badge: v } })} />
+          <DefaultField label="Login Heading" value={data.loginPage.heading} defaultValue={DEFAULT_HOMEPAGE_CMS.loginPage.heading} onChange={(v) => setData({ ...data, loginPage: { ...data.loginPage, heading: v } })} />
+          <div className="md:col-span-2">
+            <DefaultField multiline rows={2} label="Login Subtitle" value={data.loginPage.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.loginPage.subtitle} onChange={(v) => setData({ ...data, loginPage: { ...data.loginPage, subtitle: v } })} />
+          </div>
+          <DefaultField label="Parent Tab Label" value={data.loginPage.parentLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.loginPage.parentLabel} onChange={(v) => setData({ ...data, loginPage: { ...data.loginPage, parentLabel: v } })} />
+          <DefaultField label="School Tab Label" value={data.loginPage.schoolLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.loginPage.schoolLabel} onChange={(v) => setData({ ...data, loginPage: { ...data.loginPage, schoolLabel: v } })} />
         </div>
       )}
 
@@ -1122,9 +1145,15 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "18. Homepage SEO / Meta",
         "Meta title, description, keywords, OG image & Twitter image",
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <input value={data.seo.title} onChange={(e) => setData({ ...data, seo: { ...data.seo, title: e.target.value } })} placeholder="SEO Meta Title" className="md:col-span-2 rounded-lg border px-3 py-2" />
-          <textarea value={data.seo.description} onChange={(e) => setData({ ...data, seo: { ...data.seo, description: e.target.value } })} rows={2} placeholder="SEO Meta Description" className="md:col-span-2 rounded-lg border px-3 py-2" />
-          <input value={data.seo.keywords.join(", ")} onChange={(e) => setData({ ...data, seo: { ...data.seo, keywords: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} placeholder="Keywords (comma separated)" className="md:col-span-2 rounded-lg border px-3 py-2" />
+          <div className="md:col-span-2">
+            <DefaultField label="SEO Meta Title" value={data.seo.title} defaultValue={DEFAULT_HOMEPAGE_CMS.seo.title} onChange={(v) => setData({ ...data, seo: { ...data.seo, title: v } })} />
+          </div>
+          <div className="md:col-span-2">
+            <DefaultField multiline rows={2} label="SEO Meta Description" value={data.seo.description} defaultValue={DEFAULT_HOMEPAGE_CMS.seo.description} onChange={(v) => setData({ ...data, seo: { ...data.seo, description: v } })} />
+          </div>
+          <div className="md:col-span-2">
+            <DefaultField label="Keywords (comma separated)" value={data.seo.keywords.join(", ")} defaultValue={DEFAULT_HOMEPAGE_CMS.seo.keywords.join(", ")} onChange={(v) => setData({ ...data, seo: { ...data.seo, keywords: v.split(",").map((s) => s.trim()).filter(Boolean) } })} />
+          </div>
           <IconOrImageField label="OG Image URL" value={data.seo.ogImage} onChange={(v) => setData({ ...data, seo: { ...data.seo, ogImage: v } })} />
           <IconOrImageField label="Twitter Image URL" value={data.seo.twitterImage} onChange={(v) => setData({ ...data, seo: { ...data.seo, twitterImage: v } })} />
         </div>

@@ -22,6 +22,7 @@ import {
   type HomepageCmsData,
 } from "../../lib/homepageCms";
 import { invalidateHomepageCmsCache } from "../../lib/useHomepageCms";
+import { DefaultField } from "./DefaultField";
 
 export type WebsiteBuilderTab =
   | "footer-builder"
@@ -150,10 +151,12 @@ export const WebsiteCmsSections: React.FC<{
 
           {f.rows.map((row, rIdx) => (
             <div key={rIdx} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
-                <input value={row.icon} onChange={(e) => { const rows = [...f.rows]; rows[rIdx] = { ...row, icon: e.target.value }; setData({ ...data, footer: { ...f, rows } }); }} placeholder="Material icon" className="rounded border bg-white px-2.5 py-1.5" />
-                <input value={row.title} onChange={(e) => { const rows = [...f.rows]; rows[rIdx] = { ...row, title: e.target.value }; setData({ ...data, footer: { ...f, rows } }); }} placeholder="Row Title" className="md:col-span-2 rounded border bg-white px-2.5 py-1.5 font-bold" />
-                <input value={row.subtitle} onChange={(e) => { const rows = [...f.rows]; rows[rIdx] = { ...row, subtitle: e.target.value }; setData({ ...data, footer: { ...f, rows } }); }} placeholder="Subtitle" className="rounded border bg-white px-2.5 py-1.5" />
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-start">
+                <DefaultField label="Icon" value={row.icon} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.rows[rIdx]?.icon} onChange={(v) => { const rows = [...f.rows]; rows[rIdx] = { ...row, icon: v }; setData({ ...data, footer: { ...f, rows } }); }} />
+                <div className="md:col-span-2">
+                  <DefaultField label="Row Title" value={row.title} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.rows[rIdx]?.title} onChange={(v) => { const rows = [...f.rows]; rows[rIdx] = { ...row, title: v }; setData({ ...data, footer: { ...f, rows } }); }} />
+                </div>
+                <DefaultField label="Subtitle" value={row.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.rows[rIdx]?.subtitle} onChange={(v) => { const rows = [...f.rows]; rows[rIdx] = { ...row, subtitle: v }; setData({ ...data, footer: { ...f, rows } }); }} />
                 <div className="flex items-center gap-3">
                   <label className="flex items-center gap-1 font-semibold">
                     <input type="checkbox" checked={row.visible} onChange={(e) => { const rows = [...f.rows]; rows[rIdx] = { ...row, visible: e.target.checked }; setData({ ...data, footer: { ...f, rows } }); }} />
@@ -256,13 +259,15 @@ export const WebsiteCmsSections: React.FC<{
 
         <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input value={cm.badge.text} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, badge: { ...cm.badge, text: e.target.value } } })} placeholder="Badge Text" className="rounded-lg border px-3 py-2" />
-            <input value={cm.badge.icon} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, badge: { ...cm.badge, icon: e.target.value } } })} placeholder="Badge Icon" className="rounded-lg border px-3 py-2" />
-            <label className="flex items-center gap-2 font-bold">
+            <DefaultField label="Badge Text" value={cm.badge.text} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.badge.text} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, badge: { ...cm.badge, text: v } } })} />
+            <DefaultField label="Badge Icon" value={cm.badge.icon} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.badge.icon} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, badge: { ...cm.badge, icon: v } } })} />
+            <label className="flex items-center gap-2 font-bold self-center">
               <input type="checkbox" checked={cm.badge.visible} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, badge: { ...cm.badge, visible: e.target.checked } } })} /> Show Badge
             </label>
-            <input value={cm.title} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, title: e.target.value } })} placeholder="Modal Title" className="rounded-lg border px-3 py-2" />
-            <input value={cm.subtitle} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, subtitle: e.target.value } })} placeholder="Subtitle" className="md:col-span-2 rounded-lg border px-3 py-2" />
+            <DefaultField label="Modal Title" value={cm.title} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.title} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, title: v } })} />
+            <div className="md:col-span-2">
+              <DefaultField label="Subtitle" value={cm.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.subtitle} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, subtitle: v } })} />
+            </div>
             <label className="space-y-1">
               <span className="font-semibold text-slate-600 block">Header Gradient Start</span>
               <input type="color" value={cm.colors[0] || "#2a0f6b"} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, colors: [e.target.value, cm.colors[1]] } })} className="h-9 w-full rounded border" />
@@ -303,11 +308,11 @@ export const WebsiteCmsSections: React.FC<{
           </div>
 
           <div className="pt-3 border-t grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input value={cm.buttonText} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, buttonText: e.target.value } })} placeholder="Submit Button Text" className="rounded-lg border px-3 py-2" />
-            <input value={cm.privacyNote} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, privacyNote: e.target.value } })} placeholder="Consent / Privacy Note" className="rounded-lg border px-3 py-2" />
-            <input value={cm.privacyLink} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, privacyLink: e.target.value } })} placeholder="Privacy Link (/privacy-policy)" className="rounded-lg border px-3 py-2" />
-            <input value={cm.success.title} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, success: { ...cm.success, title: e.target.value } } })} placeholder="Success Title" className="rounded-lg border px-3 py-2" />
-            <input value={cm.success.message} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, success: { ...cm.success, message: e.target.value } } })} placeholder="Success Message" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Submit Button Text" value={cm.buttonText} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.buttonText} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, buttonText: v } })} />
+            <DefaultField label="Consent / Privacy Note" value={cm.privacyNote} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.privacyNote} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, privacyNote: v } })} />
+            <DefaultField label="Privacy Link" value={cm.privacyLink} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.privacyLink} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, privacyLink: v } })} />
+            <DefaultField label="Success Title" value={cm.success.title} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.success.title} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, success: { ...cm.success, title: v } } })} />
+            <DefaultField label="Success Message" value={cm.success.message} defaultValue={DEFAULT_HOMEPAGE_CMS.counsellingModal.success.message} onChange={(v) => setData({ ...data, counsellingModal: { ...cm, success: { ...cm.success, message: v } } })} />
             <input type="number" value={cm.success.autoCloseSeconds} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, success: { ...cm.success, autoCloseSeconds: Number(e.target.value) } } })} placeholder="Auto Close (sec)" className="rounded-lg border px-3 py-2" />
             <input value={cm.notifyEmail} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, notifyEmail: e.target.value } })} placeholder="Notification Email" className="rounded-lg border px-3 py-2" />
             <input value={cm.whatsappNumber} onChange={(e) => setData({ ...data, counsellingModal: { ...cm, whatsappNumber: e.target.value } })} placeholder="WhatsApp Number (optional)" className="rounded-lg border px-3 py-2" />
@@ -362,13 +367,15 @@ export const WebsiteCmsSections: React.FC<{
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input value={cb.title} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, title: e.target.value } })} placeholder="Banner Title" className="rounded-lg border px-3 py-2" />
-            <input value={cb.privacyText} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, privacyText: e.target.value } })} placeholder="Privacy Link Text" className="rounded-lg border px-3 py-2" />
-            <input value={cb.privacyLink} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, privacyLink: e.target.value } })} placeholder="Privacy URL" className="rounded-lg border px-3 py-2" />
-            <textarea value={cb.description} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, description: e.target.value } })} rows={2} placeholder="Banner Description" className="md:col-span-3 rounded-lg border px-3 py-2" />
-            <input value={cb.buttons.acceptAll} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, acceptAll: e.target.value } } })} placeholder="Button 1 (Accept All)" className="rounded-lg border px-3 py-2" />
-            <input value={cb.buttons.essentialOnly} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, essentialOnly: e.target.value } } })} placeholder="Button 2 (Essential Only)" className="rounded-lg border px-3 py-2" />
-            <input value={cb.buttons.customize} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, customize: e.target.value } } })} placeholder="Button 3 (Customize)" className="rounded-lg border px-3 py-2" />
+            <DefaultField label="Banner Title" value={cb.title} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.title} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, title: v } })} />
+            <DefaultField label="Privacy Link Text" value={cb.privacyText} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.privacyText} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, privacyText: v } })} />
+            <DefaultField label="Privacy URL" value={cb.privacyLink} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.privacyLink} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, privacyLink: v } })} />
+            <div className="md:col-span-3">
+              <DefaultField multiline rows={2} label="Banner Description" value={cb.description} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.description} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, description: v } })} />
+            </div>
+            <DefaultField label="Button 1 (Accept All)" value={cb.buttons.acceptAll} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.buttons.acceptAll} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, acceptAll: v } } })} />
+            <DefaultField label="Button 2 (Essential Only)" value={cb.buttons.essentialOnly} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.buttons.essentialOnly} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, essentialOnly: v } } })} />
+            <DefaultField label="Button 3 (Customize)" value={cb.buttons.customize} defaultValue={DEFAULT_HOMEPAGE_CMS.cookieBanner.buttons.customize} onChange={(v) => setData({ ...data, cookieBanner: { ...cb, buttons: { ...cb.buttons, customize: v } } })} />
             <label className="space-y-1"><span className="font-semibold block">Banner BG</span><input type="color" value={cb.colors.bg} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, colors: { ...cb.colors, bg: e.target.value } } })} className="h-8 w-full rounded border" /></label>
             <label className="space-y-1"><span className="font-semibold block">Text Color</span><input type="color" value={cb.colors.text} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, colors: { ...cb.colors, text: e.target.value } } })} className="h-8 w-full rounded border" /></label>
             <label className="space-y-1"><span className="font-semibold block">Primary Button</span><input type="color" value={cb.colors.button} onChange={(e) => setData({ ...data, cookieBanner: { ...cb, colors: { ...cb.colors, button: e.target.value } } })} className="h-8 w-full rounded border" /></label>
@@ -451,8 +458,8 @@ export const WebsiteCmsSections: React.FC<{
           {cat && (
             <div className="space-y-4 pt-2 border-t">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <input value={cat.label} onChange={(e) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, label: e.target.value }; setData({ ...data, examExplorer: { categories: next } }); }} placeholder="Category Label" className="rounded-lg border px-3 py-2" />
-                <input value={cat.headingText} onChange={(e) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, headingText: e.target.value }; setData({ ...data, examExplorer: { categories: next } }); }} placeholder="Heading Text (use {category})" className="rounded-lg border px-3 py-2" />
+                <DefaultField label="Category Label" value={cat.label} defaultValue={DEFAULT_HOMEPAGE_CMS.examExplorer.categories[activeExamCatIdx]?.label} onChange={(v) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, label: v }; setData({ ...data, examExplorer: { categories: next } }); }} />
+                <DefaultField label="Heading Text (use {category})" value={cat.headingText} defaultValue={DEFAULT_HOMEPAGE_CMS.examExplorer.categories[activeExamCatIdx]?.headingText} onChange={(v) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, headingText: v }; setData({ ...data, examExplorer: { categories: next } }); }} />
                 <input value={cat.headingHighlight} onChange={(e) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, headingHighlight: e.target.value }; setData({ ...data, examExplorer: { categories: next } }); }} placeholder="Italic Highlight" className="rounded-lg border px-3 py-2" />
                 <input value={cat.tabs.join(", ")} onChange={(e) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, tabs: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) }; setData({ ...data, examExplorer: { categories: next } }); }} placeholder="Tabs (comma separated)" className="rounded-lg border px-3 py-2" />
                 <input value={cat.detailLabels.subjects} onChange={(e) => { const next = [...cats]; next[activeExamCatIdx] = { ...cat, detailLabels: { ...cat.detailLabels, subjects: e.target.value } }; setData({ ...data, examExplorer: { categories: next } }); }} placeholder="Subjects / Test Pattern Label" className="rounded-lg border px-3 py-2" />

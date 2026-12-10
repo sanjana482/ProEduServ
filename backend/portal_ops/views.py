@@ -2260,3 +2260,38 @@ def superadmin_institutions_picker(request):
                 "link": f"/college/{c.slug}",
             })
     return Response({"results": results})
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_listing_overrides(request):
+    """Manage A2 State / City wise manual Listing SEO overrides (SEO, About, Highlights, FAQs, Show/Hide)."""
+    ensure_defaults()
+    cfg, _ = SiteConfig.objects.get_or_create(key="listing_seo_overrides", defaults={"value": {}})
+    overrides = dict(cfg.value) if isinstance(cfg.value, dict) else {}
+
+    if request.method == "GET":
+        path = (request.GET.get("path") or "").strip().rstrip("/") or ""
+        if path:
+            return Response({"ok": True, "path": path, "override": overrides.get(path), "allPaths": sorted(overrides.keys())})
+        return Response({"ok": True, "overrides": overrides, "allPaths": sorted(overrides.keys())})
+
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    path = (request.data.get("path") or "").strip().rstrip("/") or "/"
+    if request.method == "DELETE":
+        overrides.pop(path, None)
+        cfg.value = overrides
+        cfg.save()
+        return Response({"ok": True, "overrides": overrides, "allPaths": sorted(overrides.keys())})
+
+    payload = request.data.get("override")
+    if not isinstance(payload, dict):
+        return Response({"error": "Invalid override payload"}, status=400)
+    overrides[path] = payload
+    cfg.value = overrides
+    cfg.save()
+    log_audit(request, "seo", "listing_override", path, path, {}, payload)
+    return Response({"ok": True, "path": path, "override": payload, "allPaths": sorted(overrides.keys())})
