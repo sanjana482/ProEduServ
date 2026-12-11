@@ -1301,6 +1301,14 @@ export function StateCategoryListingClient({
               <div className="space-y-6">
                 {paginatedInstitutions.map((inst) => {
                   const firstCourse = inst.courses[0];
+                  const rawInst = inst as Institution & {
+                    views_count?: number;
+                    view_count?: number;
+                    views?: number;
+                  };
+                  const resolvedViews = Number(
+                    inst.viewsCount ?? rawInst.views_count ?? rawInst.view_count ?? rawInst.views ?? 0
+                  );
                   return (
                     <article
                       key={inst.id}
@@ -1334,13 +1342,13 @@ export function StateCategoryListingClient({
 
                             {/* Views pill placed directly to the left of the Rating/Review pill */}
                             <div className="flex items-center gap-2 shrink-0">
-                              {typeof inst.viewsCount === "number" && inst.viewsCount > 0 && (
+                              {resolvedViews > 0 && (
                                 <span
                                   className="inline-flex items-center gap-1 bg-surface-container px-2.5 py-1 rounded-full text-[11px] font-semibold text-on-surface-variant"
-                                  title={`${inst.viewsCount.toLocaleString("en-IN")} views`}
+                                  title={`${resolvedViews.toLocaleString("en-IN")} views`}
                                 >
                                   <span className="material-symbols-outlined text-sm leading-none">visibility</span>
-                                  <span>{formatViews(inst.viewsCount)} views</span>
+                                  <span>{formatViews(resolvedViews)} views</span>
                                 </span>
                               )}
                               <div className="flex items-center gap-1 bg-secondary-fixed/50 px-2.5 py-1 rounded-full text-xs font-bold text-on-secondary-fixed">
