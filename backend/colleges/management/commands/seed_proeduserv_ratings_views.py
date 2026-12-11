@@ -269,8 +269,8 @@ class Command(BaseCommand):
                 fields_to_update,
             )
 
-            # 2) Reviews count fields
-            self._assign_field(
+            # 2) Reviews count fields (supports reviews_count, reviewsCount, review_count, reviews)
+            assigned_reviews = self._assign_field(
                 obj,
                 concrete_fields,
                 ("manual_reviews_boost", "reviews_count", "reviewsCount", "review_count", "reviews"),
@@ -278,7 +278,7 @@ class Command(BaseCommand):
                 fields_to_update,
             )
 
-            # 3) Views fields (prefer manual_views_boost if present, else direct views_count/views)
+            # 3) Views fields (prefer manual_views_boost if present, else views_count/view_count/views)
             if "manual_views_boost" in concrete_fields:
                 self._assign_field(
                     obj,
@@ -296,7 +296,10 @@ class Command(BaseCommand):
                     fields_to_update,
                 )
 
-            updated_records.append(obj)
+            if assigned_reviews or "manual_views_boost" in concrete_fields or any(
+                f in concrete_fields for f in ("views_count", "viewsCount", "view_count", "views")
+            ):
+                updated_records.append(obj)
 
         self.stdout.write(f"\n=== Model: {model._meta.label} ===")
         self.stdout.write(
