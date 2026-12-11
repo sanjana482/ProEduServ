@@ -37,6 +37,8 @@ export interface Institution {
   establishedYear: number;
   rating: number;
   reviewsCount: number;
+  /** real + admin-boosted page views (only set for Colleges / Boarding Schools tables) */
+  viewsCount?: number;
   featured: boolean;
   image: string;
   logoUrl?: string;

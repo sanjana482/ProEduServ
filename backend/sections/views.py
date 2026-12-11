@@ -31,6 +31,24 @@ from .serializers import (
 )
 
 
+class HomepageCacheBustMixin:
+    """The homepage aggregate is cached for 60s. Without this, an admin adds a
+    featured school and the dashboard list (which reads the aggregate) still
+    shows the old data, so it looks like 'select did not work'."""
+
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        cache.delete('aq_homepage_aggregate')
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        cache.delete('aq_homepage_aggregate')
+
+    def perform_destroy(self, instance):
+        super().perform_destroy(instance)
+        cache.delete('aq_homepage_aggregate')
+
+
 def _ensure_default_homepage_content():
     obj, created = HomepageContent.objects.get_or_create(
         key='default',
@@ -55,7 +73,7 @@ def _ensure_default_homepage_content():
     return obj
 
 
-class HomepageContentViewSet(viewsets.ModelViewSet):
+class HomepageContentViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = HomepageContent.objects.all()
     serializer_class = HomepageContentSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
@@ -65,7 +83,7 @@ class HomepageContentViewSet(viewsets.ModelViewSet):
         return super().get_queryset()
 
 
-class FeaturedInstitutionViewSet(viewsets.ModelViewSet):
+class FeaturedInstitutionViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = FeaturedInstitution.objects.select_related('college', 'boarding_school').all()
     serializer_class = FeaturedInstitutionSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
@@ -78,44 +96,44 @@ class FeaturedInstitutionViewSet(viewsets.ModelViewSet):
         return qs
 
 
-class RecommendedInstitutionViewSet(viewsets.ModelViewSet):
+class RecommendedInstitutionViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = RecommendedInstitution.objects.select_related('college', 'boarding_school').all()
     serializer_class = RecommendedInstitutionSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
 
 
-class TransparentRankingViewSet(viewsets.ModelViewSet):
+class TransparentRankingViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = TransparentRanking.objects.select_related('college', 'boarding_school').all()
     serializer_class = TransparentRankingSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
 
 
-class EntranceExamItemViewSet(viewsets.ModelViewSet):
+class EntranceExamItemViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = EntranceExamItem.objects.all()
     serializer_class = EntranceExamItemSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
 
 
-class NewsBlogViewSet(viewsets.ModelViewSet):
+class NewsBlogViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = NewsBlog.objects.all()
     serializer_class = NewsBlogSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
     lookup_field = 'slug'
 
 
-class HomepageQnAViewSet(viewsets.ModelViewSet):
+class HomepageQnAViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = HomepageQnA.objects.all()
     serializer_class = HomepageQnASerializer
     permission_classes = [IsSuperAdminOrReadOnly]
 
 
-class HomepageFAQViewSet(viewsets.ModelViewSet):
+class HomepageFAQViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = HomepageFAQ.objects.all()
     serializer_class = HomepageFAQSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
 
 
-class TestimonialViewSet(viewsets.ModelViewSet):
+class TestimonialViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = Testimonial.objects.select_related('college', 'boarding_school').all()
     serializer_class = TestimonialSerializer
     permission_classes = [IsSuperAdminOrReadOnly]
@@ -138,7 +156,7 @@ def _ensure_default_listing_seo():
         )
 
 
-class ListingPageSEOViewSet(viewsets.ModelViewSet):
+class ListingPageSEOViewSet(HomepageCacheBustMixin, viewsets.ModelViewSet):
     queryset = ListingPageSEO.objects.all().order_by('id')
     serializer_class = ListingPageSEOSerializer
     permission_classes = [IsSuperAdminOrReadOnly]

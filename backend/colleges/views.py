@@ -231,8 +231,9 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
     def record_view(self, request, *args, **kwargs):
         obj = self.get_object()
         College.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)
-        obj.refresh_from_db(fields=['view_count'])
-        return Response({'view_count': obj.view_count})
+        obj.refresh_from_db(fields=['view_count', 'extra_views'])
+        total = int(obj.view_count or 0) + int(obj.extra_views or 0)
+        return Response({'view_count': total, 'real_view_count': obj.view_count, 'effective_views': total})
 
     @action(detail=False, methods=['post'], url_path='bulk-delete', permission_classes=[IsSuperUserOnly])
     def bulk_delete(self, request):
@@ -353,7 +354,7 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
     queryset = BoardingSchool.objects.all()
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'popular_name', 'city', 'state', 'locality', 'boarding_type']
-    ordering_fields = ['name', 'rating', 'effective_rating', 'extra_reviews', 'annual_fee_min_inr', 'established_year', 'created_at']
+    ordering_fields = ['name', 'rating', 'effective_rating', 'extra_reviews', 'view_count', 'annual_fee_min_inr', 'established_year', 'created_at']
     ordering = ['name']
 
     def get_object(self):
@@ -441,8 +442,9 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
     def record_view(self, request, *args, **kwargs):
         obj = self.get_object()
         BoardingSchool.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)
-        obj.refresh_from_db(fields=['view_count'])
-        return Response({'view_count': obj.view_count})
+        obj.refresh_from_db(fields=['view_count', 'extra_views'])
+        total = int(obj.view_count or 0) + int(obj.extra_views or 0)
+        return Response({'view_count': total, 'real_view_count': obj.view_count, 'effective_views': total})
 
     @action(detail=False, methods=['post'], url_path='bulk-delete', permission_classes=[IsSuperUserOnly])
     def bulk_delete(self, request):

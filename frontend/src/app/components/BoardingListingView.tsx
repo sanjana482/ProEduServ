@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { formatViews } from "../lib/formatViews";
 import Link from "next/link";
 import { Institution } from "../data/institutions";
 import { ListingSeoAndTopBlock } from "./ListingSeoAndTopBlock";
@@ -661,6 +662,12 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
                         </span>
                         {school.rating.toFixed(1)} ({school.reviewsCount})
                       </span>
+                      {typeof school.viewsCount === "number" && school.viewsCount > 0 && (
+                        <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-white text-[11px] font-semibold flex items-center gap-1" title={`${school.viewsCount.toLocaleString("en-IN")} views`}>
+                          <span className="material-symbols-outlined text-xs leading-none">visibility</span>
+                          {formatViews(school.viewsCount)} views
+                        </span>
+                      )}
                     </div>
 
                     {/* School Content & Facets */}

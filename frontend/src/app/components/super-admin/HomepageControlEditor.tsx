@@ -777,6 +777,15 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
               <option value="auto">Auto (Database Featured)</option>
               <option value="manual">Manual (Use Picked List Below)</option>
             </select>
+            <select
+              value={data.featured.cardSize || 'normal'}
+              onChange={(e) => setData({ ...data, featured: { ...data.featured, cardSize: e.target.value as any } })}
+              title="Size of the cards in the Featured strip on listing pages"
+              className="rounded-lg border px-3 py-2 font-semibold self-start mt-5"
+            >
+              <option value="normal">Listing cards: Normal size</option>
+              <option value="compact">Listing cards: Compact (smaller)</option>
+            </select>
           </div>
           <InstitutionPickerBlock items={data.featured.items} onChange={(items) => setData({ ...data, featured: { ...data.featured, items } })} />
         </div>

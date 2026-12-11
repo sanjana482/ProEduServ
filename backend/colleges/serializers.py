@@ -122,6 +122,7 @@ class CollegeListSerializer(serializers.ModelSerializer):
     short_description = serializers.SerializerMethodField()
     effective_rating = serializers.SerializerMethodField()
     effective_reviews_count = serializers.SerializerMethodField()
+    effective_views = serializers.SerializerMethodField()
 
     class Meta:
         model = College
@@ -131,7 +132,7 @@ class CollegeListSerializer(serializers.ModelSerializer):
             'sections', 'streams', 'established_year', 'affiliation',
             'accreditation', 'logo', 'logo_url', 'cover_image', 'cover_image_url',
             'highest_package_lpa', 'average_package_lpa', 'median_package_lpa',
-            'placement_percent', 'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'is_verified', 'status', 'image_alt_text',
+            'placement_percent', 'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'view_count', 'extra_views', 'effective_views', 'is_verified', 'status', 'image_alt_text',
             'courses_count', 'scholarships_count', 'top_courses', 'best_rank',
             'min_fee_inr', 'exams', 'short_description', 'created_at', 'updated_at',
         ]
@@ -141,6 +142,9 @@ class CollegeListSerializer(serializers.ModelSerializer):
 
     def get_effective_reviews_count(self, obj):
         return int(getattr(obj, 'extra_reviews', 0) or 0)
+
+    def get_effective_views(self, obj):
+        return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
 
     def get_courses_count(self, obj):
         return len(obj.courses.all())
@@ -200,6 +204,11 @@ class CollegeDetailSerializer(serializers.ModelSerializer):
     documents = CollegeDocumentSerializer(many=True, read_only=True)
     images = CollegeImageSerializer(many=True, read_only=True)
 
+    effective_views = serializers.SerializerMethodField()
+
+    def get_effective_views(self, obj):
+        return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
+
     class Meta:
         model = College
         fields = '__all__'
@@ -247,6 +256,7 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
     short_description = serializers.SerializerMethodField()
     effective_rating = serializers.SerializerMethodField()
     effective_reviews_count = serializers.SerializerMethodField()
+    effective_views = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardingSchool
@@ -256,7 +266,7 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
             'gender_type', 'grades_offered', 'medium_of_instruction', 'ownership',
             'established_year', 'annual_fee_min_inr', 'annual_fee_max_inr',
             'logo', 'logo_url', 'cover_image', 'cover_image_url', 'image_alt_text',
-            'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'is_verified', 'status', 'short_description', 'created_at', 'updated_at',
+            'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'view_count', 'extra_views', 'effective_views', 'is_verified', 'status', 'short_description', 'created_at', 'updated_at',
         ]
 
     def get_effective_rating(self, obj):
@@ -264,6 +274,9 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
 
     def get_effective_reviews_count(self, obj):
         return int(getattr(obj, 'extra_reviews', 0) or 0)
+
+    def get_effective_views(self, obj):
+        return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
 
     def get_short_description(self, obj):
         desc = (obj.description or '').strip()
@@ -279,6 +292,11 @@ class BoardingSchoolDetailSerializer(serializers.ModelSerializer):
     social_links = BoardingSchoolSocialLinkSerializer(many=True, read_only=True)
     faqs = BoardingSchoolFAQSerializer(many=True, read_only=True)
     images = BoardingSchoolImageSerializer(many=True, read_only=True)
+
+    effective_views = serializers.SerializerMethodField()
+
+    def get_effective_views(self, obj):
+        return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
 
     class Meta:
         model = BoardingSchool

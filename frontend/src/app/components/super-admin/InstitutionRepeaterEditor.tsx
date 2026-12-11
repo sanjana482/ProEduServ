@@ -404,7 +404,7 @@ export const InstitutionRepeaterEditor: React.FC<{
           )}
           <input value={item.logo_url || ''} onChange={(e) => onChange({ ...item, logo_url: e.target.value })} placeholder="Logo URL" className="bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           <input value={item.cover_image_url || ''} onChange={(e) => onChange({ ...item, cover_image_url: e.target.value })} placeholder="Cover Image URL" className="md:col-span-2 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm" />
-          <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+          <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
             <div>
               <label className="block text-[11px] font-bold uppercase text-amber-900 mb-1">Extra reviews (Admin boost)</label>
               <input
@@ -428,6 +428,20 @@ export const InstitutionRepeaterEditor: React.FC<{
                 placeholder={`Default: ${item.rating ?? 4.5}`}
                 className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-3 py-2 text-sm"
               />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-amber-900 mb-1">Extra views (Admin boost)</label>
+              <input
+                type="number"
+                min={0}
+                value={item.extra_views ?? 0}
+                onChange={(e) => onChange({ ...item, extra_views: Number(e.target.value) || 0 })}
+                placeholder="e.g. 1200"
+                className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-3 py-2 text-sm"
+              />
+              <p className="text-[11px] text-amber-800 mt-1">
+                Real views: {Number(item.view_count ?? 0).toLocaleString('en-IN')} · Shown to public: {(Number(item.view_count ?? 0) + Number(item.extra_views ?? 0)).toLocaleString('en-IN')}
+              </p>
             </div>
           </div>
           <textarea value={item.description || ''} onChange={(e) => onChange({ ...item, description: e.target.value })} placeholder="Overview Description *" className="md:col-span-3 bg-white shadow-sm border border-slate-300 rounded-lg px-3 py-2 text-sm h-20" />

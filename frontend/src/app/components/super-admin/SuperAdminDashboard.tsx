@@ -129,15 +129,22 @@ export const SuperAdminDashboard: React.FC = () => {
   // Showcase (Featured, Top Ranked, Recommended)
   const [showcaseTarget, setShowcaseTarget] = useState<'featured' | 'rankings' | 'recommended'>('featured');
   const [showcaseForm, setShowcaseForm] = useState({
-    kind: 'college',
+    kind: 'boarding_school',
     institution_id: '',
-    section: 'management',
+    section: 'boarding_school',
     badge: 'Featured',
     rank_display: '#1',
     metric_label: 'Overall Score',
     metric_value: '98.5 / 100',
     order: 0,
   });
+
+  // Showcase picker helpers: live search + live list (not limited to the cached homepage aggregate)
+  const [showcaseSearch, setShowcaseSearch] = useState('');
+  const [showcaseOptions, setShowcaseOptions] = useState<any[]>([]);
+  const [showcaseOptionsLoading, setShowcaseOptionsLoading] = useState(false);
+  const [showcaseItems, setShowcaseItems] = useState<any[]>([]);
+  const [showcaseSaving, setShowcaseSaving] = useState(false);
 
   // Per-institution SEO editor
   const [seoInstKind, setSeoInstKind] = useState<'college' | 'boarding_school'>('college');
@@ -219,6 +226,7 @@ export const SuperAdminDashboard: React.FC = () => {
       phone: editingCollege.phone,
       email: editingCollege.email,
       extra_reviews: Number(editingCollege.extra_reviews || 0),
+      extra_views: Number(editingCollege.extra_views || 0),
       manual_rating: editingCollege.manual_rating === '' || editingCollege.manual_rating === undefined || editingCollege.manual_rating === null ? null : Number(editingCollege.manual_rating),
       institution_type: editingCollege.institution_type,
       ownership: editingCollege.ownership,
@@ -247,6 +255,37 @@ export const SuperAdminDashboard: React.FC = () => {
     setEditingCollege(null);
     loadAll();
   };
+
+  // Showcase: search the institution dropdown on the server (not just the first 50 rows)
+  useEffect(() => {
+    if (tab !== 'cms') return;
+    let active = true;
+    setShowcaseOptionsLoading(true);
+    const t = setTimeout(async () => {
+      try {
+        const p = new URLSearchParams({ page_size: '50' });
+        if (showcaseSearch.trim()) p.set('search', showcaseSearch.trim());
+        const res = await api.get(`${showcaseForm.kind === 'college' ? '/colleges' : '/boarding-schools'}/?${p.toString()}`);
+        if (active) setShowcaseOptions(res.data?.results || res.data || []);
+      } catch {
+        if (active) setShowcaseOptions([]);
+      } finally {
+        if (active) setShowcaseOptionsLoading(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, showcaseForm.kind, showcaseSearch]);
+
+  // Showcase: load the real list for the selected tab (Featured / Top Ranked / Recommended)
+  useEffect(() => {
+    if (tab !== 'cms') return;
+    loadShowcaseItems(showcaseTarget);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, showcaseTarget]);
 
   useEffect(() => {
     if (!localStorage.getItem('aq_access_token')) return;
@@ -339,11 +378,37 @@ export const SuperAdminDashboard: React.FC = () => {
     }
   };
 
+  const apiErrorText = (err: any): string => {
+    const d = err?.response?.data;
+    if (!d) return err?.message || 'Something went wrong.';
+    if (typeof d === 'string') return d;
+    if (d.detail) return String(d.detail);
+    const first = Object.entries(d)[0];
+    if (!first) return err?.message || 'Something went wrong.';
+    const [k, v] = first as [string, any];
+    const text = Array.isArray(v) ? v.join(' ') : String(v);
+    return k === 'non_field_errors' ? text : `${k}: ${text}`;
+  };
+
+  const loadShowcaseItems = async (target = showcaseTarget) => {
+    try {
+      const res = await api.get(`/sections/${target}/?page_size=200`);
+      setShowcaseItems(res.data?.results || res.data || []);
+    } catch {
+      setShowcaseItems([]);
+    }
+  };
+
   const handleAddShowcase = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!showcaseForm.institution_id) return;
+    if (!showcaseForm.institution_id) {
+      setMsg('Please select a school / college first.');
+      return;
+    }
+    // A boarding school always belongs to the boarding_school section.
+    const section = showcaseForm.kind === 'boarding_school' ? 'boarding_school' : showcaseForm.section === 'boarding_school' ? 'management' : showcaseForm.section;
     const payload: any = {
-      section: showcaseForm.section,
+      section,
       badge: showcaseForm.badge,
       order: Number(showcaseForm.order) || 0,
       is_active: true,
@@ -357,9 +422,31 @@ export const SuperAdminDashboard: React.FC = () => {
       payload.metric_value = showcaseForm.metric_value;
     }
 
-    await api.post(`/sections/${showcaseTarget}/`, payload);
-    setMsg(`Added to ${showcaseTarget} showcase!`);
-    loadAll();
+    setShowcaseSaving(true);
+    try {
+      await api.post(`/sections/${showcaseTarget}/`, payload);
+      setMsg(`✅ Added to ${showcaseTarget === 'rankings' ? 'Top Ranked' : showcaseTarget} showcase!`);
+      setShowcaseForm({ ...showcaseForm, institution_id: '' });
+      await Promise.all([loadShowcaseItems(), loadAll()]);
+    } catch (err: any) {
+      if (err?.response?.status === 401 || err?.response?.status === 403) {
+        setMsg('⚠️ Your session expired or you do not have Super Admin permission. Please log in again.');
+      } else {
+        setMsg(`⚠️ Could not add: ${apiErrorText(err)}`);
+      }
+    } finally {
+      setShowcaseSaving(false);
+    }
+  };
+
+  const handleRemoveShowcase = async (id: number) => {
+    try {
+      await api.delete(`/sections/${showcaseTarget}/${id}/`);
+      setMsg('Removed from showcase.');
+      await Promise.all([loadShowcaseItems(), loadAll()]);
+    } catch (err: any) {
+      setMsg(`⚠️ Could not remove: ${apiErrorText(err)}`);
+    }
   };
 
   const handleSaveListingSEO = async (page: any) => {
@@ -765,31 +852,62 @@ export const SuperAdminDashboard: React.FC = () => {
             </div>
 
             <form onSubmit={handleAddShowcase} className="grid grid-cols-1 md:grid-cols-6 gap-3">
-              <select value={showcaseForm.kind} onChange={(e) => setShowcaseForm({ ...showcaseForm, kind: e.target.value, institution_id: '' })} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <select
+                value={showcaseForm.kind}
+                onChange={(e) => {
+                  const kind = e.target.value;
+                  setShowcaseSearch('');
+                  setShowcaseForm({
+                    ...showcaseForm,
+                    kind,
+                    institution_id: '',
+                    section: kind === 'boarding_school' ? 'boarding_school' : showcaseForm.section === 'boarding_school' ? 'management' : showcaseForm.section,
+                  });
+                }}
+                className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              >
                 <option value="college">College</option>
                 <option value="boarding_school">Boarding School</option>
               </select>
-              <select value={showcaseForm.institution_id} onChange={(e) => setShowcaseForm({ ...showcaseForm, institution_id: e.target.value })} className="md:col-span-2 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                <option value="">Select Institution...</option>
-                {(showcaseForm.kind === 'college' ? colleges : schools).map((item) => (
+              <input
+                value={showcaseSearch}
+                onChange={(e) => setShowcaseSearch(e.target.value)}
+                placeholder="Search name / city…"
+                className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              />
+              <select
+                value={showcaseForm.institution_id}
+                onChange={(e) => setShowcaseForm({ ...showcaseForm, institution_id: e.target.value })}
+                className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm"
+              >
+                <option value="">{showcaseOptionsLoading ? 'Searching…' : showcaseOptions.length ? 'Select Institution…' : 'No match found'}</option>
+                {showcaseOptions.map((item: any) => (
                   <option key={item.id} value={item.id}>{item.name} ({item.city})</option>
                 ))}
               </select>
-              <select value={showcaseForm.section} onChange={(e) => setShowcaseForm({ ...showcaseForm, section: e.target.value })} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                <option value="management">Management</option>
-                <option value="engineering">Engineering</option>
-                <option value="boarding_school">Boarding School</option>
-              </select>
+              {showcaseForm.kind === 'boarding_school' ? (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-600">Section: Boarding School</div>
+              ) : (
+                <select value={showcaseForm.section === 'boarding_school' ? 'management' : showcaseForm.section} onChange={(e) => setShowcaseForm({ ...showcaseForm, section: e.target.value })} className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="management">Management</option>
+                  <option value="engineering">Engineering</option>
+                </select>
+              )}
               {showcaseTarget === 'rankings' ? (
                 <input value={showcaseForm.rank_display} onChange={(e) => setShowcaseForm({ ...showcaseForm, rank_display: e.target.value })} placeholder="Rank (#1)" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               ) : (
                 <input value={showcaseForm.badge} onChange={(e) => setShowcaseForm({ ...showcaseForm, badge: e.target.value })} placeholder="Badge" className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm" />
               )}
-              <button type="submit" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer justify-center">+ Add to {showcaseTarget}</button>
+              <button type="submit" disabled={showcaseSaving} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer justify-center disabled:opacity-60">
+                {showcaseSaving ? 'Adding…' : `+ Add to ${showcaseTarget === 'rankings' ? 'Top Ranked' : showcaseTarget}`}
+              </button>
             </form>
 
             <div className="space-y-2">
-              {(showcaseTarget === 'featured' ? featured : showcaseTarget === 'rankings' ? rankings : recommended).map((item) => (
+              {showcaseItems.length === 0 && (
+                <p className="text-sm text-slate-500">Nothing added to this showcase yet.</p>
+              )}
+              {showcaseItems.map((item: any) => (
                 <div key={item.id} className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200 text-sm">
                   <div>
                     <strong>{item.college_data?.name || item.boarding_school_data?.name}</strong>{' '}
@@ -797,10 +915,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await api.delete(`/sections/${showcaseTarget}/${item.id}/`);
-                      loadAll();
-                    }}
+                    onClick={() => handleRemoveShowcase(item.id)}
                     className="text-xs text-red-600 hover:underline"
                   >
                     Remove
@@ -1089,6 +1204,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     logo_url: editingSchool.logo_url || '',
                     cover_image_url: editingSchool.cover_image_url || '',
                     extra_reviews: Number(editingSchool.extra_reviews || 0),
+                    extra_views: Number(editingSchool.extra_views || 0),
                     manual_rating: editingSchool.manual_rating === '' || editingSchool.manual_rating === undefined || editingSchool.manual_rating === null ? null : Number(editingSchool.manual_rating),
                     description: editingSchool.description,
                     status: editingSchool.status,

@@ -34,6 +34,12 @@ export interface PickedInstitutionCard {
   metric2Value?: string;
   buttonText?: string;
   link?: string;
+  logo?: string;
+  established?: number | null;
+  boards?: string[];
+  boardingType?: string;
+  gender?: string;
+  feeMin?: number | null;
 }
 
 export interface FooterRowItem {
@@ -209,6 +215,8 @@ export interface HomepageCmsData {
     heading: string;
     badge: string;
     mode: "auto" | "manual";
+    /** size of the cards in the listing-page Featured strip */
+    cardSize: "normal" | "compact";
     items: PickedInstitutionCard[];
     style: SectionStyle;
   };
@@ -603,6 +611,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
     heading: "Featured Institutions",
     badge: "Live Featured Placement",
     mode: "auto",
+    cardSize: "normal",
     items: [],
     style: { ...DEFAULT_STYLE },
   },

@@ -51,6 +51,7 @@ class College(models.Model):
     manual_rating = models.FloatField(blank=True, null=True)
     extra_reviews = models.PositiveIntegerField(default=0)
     view_count = models.PositiveIntegerField(default=0)
+    extra_views = models.PositiveIntegerField(default=0)  # admin 'view manipulation' boost
     is_verified = models.BooleanField(default=False)
     status = models.CharField(max_length=32, default='published')
 
@@ -396,6 +397,7 @@ class BoardingSchool(models.Model):
     manual_rating = models.FloatField(blank=True, null=True)
     extra_reviews = models.PositiveIntegerField(default=0)
     view_count = models.PositiveIntegerField(default=0)
+    extra_views = models.PositiveIntegerField(default=0)  # admin 'view manipulation' boost
     is_verified = models.BooleanField(default=False)
     status = models.CharField(max_length=32, default='published')
 

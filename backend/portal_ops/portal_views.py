@@ -675,35 +675,102 @@ def public_landing_page_by_path(request):
     )
 
 
+def _showcase_image(request, obj, url_attr, file_attr):
+    """Return an absolute image URL from either the *_url text field or the uploaded file."""
+    val = (getattr(obj, url_attr, "") or "").strip()
+    if val:
+        return val
+    f = getattr(obj, file_attr, None)
+    try:
+        if f and f.name:
+            return request.build_absolute_uri(f.url)
+    except Exception:
+        pass
+    return ""
+
+
+def _showcase_min_fee(obj, is_school):
+    if is_school:
+        return obj.annual_fee_min_inr
+    try:
+        vals = [f.annual_fee_min_inr for f in obj.fees.all() if f.annual_fee_min_inr is not None]
+        if vals:
+            return min(vals)
+        vals = [c.fee_min_inr for c in obj.courses.all() if c.fee_min_inr is not None]
+        return min(vals) if vals else None
+    except Exception:
+        return None
+
+
+def serialize_showcase_item(request, item):
+    """Rich card payload used by the homepage 'Bento Spotlight' featured section."""
+    is_school = item.boarding_school_id is not None
+    obj = item.boarding_school if is_school else item.college
+    if not obj:
+        return None
+    rating = obj.manual_rating if obj.manual_rating is not None else obj.rating
+    desc = (obj.description or "").strip()
+    if len(desc) > 240:
+        desc = desc[:240].rsplit(" ", 1)[0] + "…"
+    slug = obj.slug or ""
+    return {
+        "id": obj.id,
+        "name": obj.name,
+        "slug": slug,
+        "city": obj.city,
+        "state": obj.state,
+        "rating": round(float(rating or 4.5), 1),
+        "reviews": int(obj.extra_reviews or 0),
+        "views": int(obj.view_count or 0) + int(obj.extra_views or 0),
+        "badge": item.badge,
+        "highlight": item.highlight_text,
+        "kind": "boarding_school" if is_school else "college",
+        "section": item.section,
+        "category": {"boarding_school": "Boarding School", "management": "Management", "engineering": "Engineering"}.get(item.section, "Featured"),
+        "image": _showcase_image(request, obj, "cover_image_url", "cover_image"),
+        "logo": _showcase_image(request, obj, "logo_url", "logo"),
+        "description": desc,
+        "established": obj.established_year,
+        "boards": list(obj.boards or []) if is_school else ([obj.affiliation] if getattr(obj, "affiliation", None) else []),
+        "boarding_type": getattr(obj, "boarding_type", "") if is_school else "",
+        "gender_type": getattr(obj, "gender_type", "") if is_school else "",
+        "fee_min": _showcase_min_fee(obj, is_school),
+        "link": f"/boarding-school/{slug}" if is_school else f"/college/{slug}",
+    }
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def public_featured_showcase(request):
     cat = (request.GET.get("category") or "").lower()
-    sec = "boarding_school" if "boarding" in cat or "school" in cat else "management" if "management" in cat or "mba" in cat else "engineering"
+    explicit = (request.GET.get("section") or "").strip().lower()
+    # section=all (or nothing at all) -> every featured institution of every category, mixed together
+    show_all = explicit in ("all", "") and not cat
+    if explicit in ("boarding_school", "management", "engineering"):
+        sec = explicit
+    elif show_all or explicit == "all":
+        sec = "all"
+    else:
+        sec = "boarding_school" if "boarding" in cat or "school" in cat else "management" if "management" in cat or "mba" in cat else "engineering"
 
-    feat_qs = FeaturedInstitution.objects.filter(is_active=True, section=sec).select_related("college", "boarding_school").order_by("order")[:8]
-    rec_qs = RecommendedInstitution.objects.filter(is_active=True, section=sec).select_related("college", "boarding_school").order_by("order")[:8]
-
-    def _ser(item):
-        obj = item.college or item.boarding_school
-        if not obj:
-            return None
-        return {
-            "id": obj.id,
-            "name": obj.name,
-            "slug": obj.slug,
-            "city": obj.city,
-            "state": obj.state,
-            "rating": obj.rating,
-            "badge": item.badge,
-            "kind": "college" if item.college else "boarding_school",
-        }
+    feat_filter = {"is_active": True} if sec == "all" else {"is_active": True, "section": sec}
+    rec_filter = {"is_active": True} if sec == "all" else {"is_active": True, "section": sec}
+    feat_qs = (
+        FeaturedInstitution.objects.filter(**feat_filter)
+        .select_related("college", "boarding_school")
+        .order_by("order", "-created_at")[:100]
+    )
+    rec_qs = (
+        RecommendedInstitution.objects.filter(**rec_filter)
+        .select_related("college", "boarding_school")
+        .order_by("order", "-created_at")[:8]
+    )
 
     return Response(
         {
             "section": sec,
-            "featured": [x for x in (_ser(i) for i in feat_qs) if x],
-            "recommended": [x for x in (_ser(i) for i in rec_qs) if x],
+            "featured": [x for x in (serialize_showcase_item(request, i) for i in feat_qs) if x],
+            "recommended": [x for x in (serialize_showcase_item(request, i) for i in rec_qs) if x],
         }
     )
 

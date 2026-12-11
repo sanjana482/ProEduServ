@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import HomeAdditionalSections from "./components/HomeAdditionalSections";
+import FeaturedBento, { type BentoSource } from "./components/FeaturedBento";
 import LocationModal from "./components/LocationModal";
 import AnimatedBackground from "./components/AnimatedBackground";
 import { InstantSearchBar } from "./components/InstantSearchBar";
@@ -17,16 +18,7 @@ export default function HomePage() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("All India");
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
-  const [featuredItems, setFeaturedItems] = useState<Array<{
-    id: number;
-    name: string;
-    slug: string;
-    city: string;
-    state: string;
-    rating: number;
-    badge?: string;
-    kind: "college" | "boarding_school";
-  }>>([]);
+  const [featuredItems, setFeaturedItems] = useState<BentoSource[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [homeHero, setHomeHero] = useState<{ badge?: string; title?: string; subtitle?: string }>({});
 
@@ -50,14 +42,14 @@ export default function HomePage() {
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
     let active = true;
-    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`)
+    fetch(`${apiBase}/featured-showcase/?section=all`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (active && data && Array.isArray(data.featured)) {
-          setFeaturedItems(data.featured);
-        }
+        if (active) setFeaturedItems(Array.isArray(data?.featured) ? data.featured : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setFeaturedItems([]);
+      });
 
     fetch(`${apiBase}/site-config/`)
       .then((r) => (r.ok ? r.json() : null))
@@ -99,6 +91,9 @@ export default function HomePage() {
   const heroStatsCfg = cms.heroStats;
   const instCta = cms.institutionCta;
   const featuredCfg = cms.featured;
+  // Every featured institution (boarding + management + engineering, mixed). Manual picks win when mode = Manual.
+  const bentoItems: any[] =
+    featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems;
 
   const formatAutoStat = (st: { value: string; auto: boolean; key?: string }) => {
     if (!st.auto || !dbStats) return st.value;
@@ -532,10 +527,10 @@ export default function HomePage() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
             <div>
               <span className="text-xs font-bold text-secondary uppercase tracking-wider block mb-2">
-                Editorial &amp; Partner Selection • {selectedCategory}
+                {featuredCfg.label || "Editorial & Partner Selection"}
               </span>
               <h2 className="font-serif text-3xl md:text-4xl text-on-surface">
-                Featured {selectedCategory === "Boarding Schools" ? "Boarding Schools" : selectedCategory === "Management" ? "Management Colleges" : "Engineering Colleges"}
+                {featuredCfg.heading || "Featured Institutions"}
               </h2>
             </div>
             <div className="flex items-center gap-3">
@@ -548,76 +543,8 @@ export default function HomePage() {
 
           {/* Horizontal Cards Stack */}
           <div className="flex flex-col gap-6">
-            {(featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems).length > 0 ? (
-              (featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems).slice(0, 6).map((item: any) => {
-                const detailHref = item.link || `/college/${item.slug}`;
-                const badgeLabel = item.badge || (item.kind === "boarding_school" ? "Featured Boarding School" : `${item.category || selectedCategory} Featured`);
-                return (
-                  <div
-                    key={`${item.kind}-${item.id}`}
-                    className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30"
-                  >
-                    <div className="w-full lg:w-72 h-44 rounded-xl overflow-hidden flex-shrink-0 relative bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center p-5 text-white">
-                      {item.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.image} alt={item.name} className="w-full h-full object-cover absolute inset-0" />
-                      ) : (
-                        <div className="text-center">
-                          <span className="material-symbols-outlined text-4xl mb-1 opacity-90">
-                            {item.kind === "boarding_school" ? "school" : "account_balance"}
-                          </span>
-                          <p className="text-xs font-bold uppercase tracking-wider opacity-90 line-clamp-1">{item.city || item.state}</p>
-                        </div>
-                      )}
-                      <div className="absolute top-3 left-3 bg-secondary-container text-on-primary font-semibold text-xs px-2.5 py-1 rounded-md shadow-sm">
-                        {badgeLabel}
-                      </div>
-                    </div>
-                    <div className="flex-1 flex flex-col justify-center min-w-0">
-                      <div className="flex items-center gap-3 mb-1">
-                        <span className="text-xs text-on-surface-variant flex items-center gap-1 font-semibold">
-                          <span className="material-symbols-outlined text-sm text-secondary">location_on</span> {[item.city, item.state].filter(Boolean).join(", ")}
-                        </span>
-                        <span className="text-outline-variant">•</span>
-                        <div className="flex items-center gap-1 text-secondary-container text-xs font-bold">
-                          <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
-                          <span className="text-on-surface">{Number(item.rating || 4.6).toFixed(1)}</span>
-                          <span className="text-on-surface-variant font-normal">
-                            {item.reviews ? `(${item.reviews} reviews)` : "Verified Partner"}
-                          </span>
-                        </div>
-                      </div>
-                      <h3 className="font-serif text-xl md:text-2xl text-on-surface font-bold truncate mb-2 group-hover:text-primary transition-colors">
-                        {item.name}
-                      </h3>
-                      <p className="text-xs md:text-sm text-on-surface-variant line-clamp-2 mb-3">
-                        {item.description || `Featured ${item.kind === "boarding_school" ? "residential campus" : "higher education institution"} in ${item.city}, ${item.state} with verified admissions, fees, and direct enquiry support.`}
-                      </p>
-                      <div className="flex items-center gap-3 flex-wrap text-xs text-on-surface-variant">
-                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">
-                          {item.metric1Label ? `${item.metric1Label}: ${item.metric1Value}` : "Featured Partner"}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-md bg-surface-container font-semibold text-primary">
-                          {item.metric2Label ? `${item.metric2Label}: ${item.metric2Value}` : "Direct Enquiry"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="lg:w-60 flex-shrink-0 flex flex-col justify-between items-start lg:items-end gap-4 lg:pl-6 border-t lg:border-t-0 pt-4 lg:pt-0">
-                      <div className="lg:text-right">
-                        <span className="text-xs text-on-surface-variant block">Admissions 2026–27</span>
-                        <span className="font-serif text-lg font-bold text-primary">Applications Open</span>
-                      </div>
-                      <Link
-                        href={detailHref}
-                        className="w-full lg:w-auto inline-flex items-center justify-center text-xs font-semibold text-on-primary bg-secondary-container hover:bg-secondary active:scale-95 px-5 py-2.5 rounded-xl shadow-sm transition-all gap-1.5"
-                      >
-                        <span>View Details</span>
-                        <span className="material-symbols-outlined text-base">chevron_right</span>
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })
+            {bentoItems.length > 0 ? (
+              <FeaturedBento items={bentoItems} categoryLabel="Featured" />
             ) : (
               <>
                 {(selectedCategory.toLowerCase().includes("management") || selectedCategory.toLowerCase().includes("mba")) && (

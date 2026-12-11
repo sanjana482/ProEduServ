@@ -2220,7 +2220,13 @@ def superadmin_institutions_picker(request):
                 "metric1Value": f"₹{int(b.annual_fee_min_inr):,}" if b.annual_fee_min_inr else "On Request",
                 "metric2Label": "Grades",
                 "metric2Value": b.grades_offered or "K–XII",
-                "link": f"/college/{b.slug}",
+                "link": f"/boarding-school/{b.slug}",
+                "logo": b.logo_url or "",
+                "established": b.established_year,
+                "boards": list(b.boards or []),
+                "boardingType": b.boarding_type or "",
+                "gender": b.gender_type or "",
+                "feeMin": b.annual_fee_min_inr,
             })
     else:
         qs = College.objects.all()
@@ -2238,7 +2244,11 @@ def superadmin_institutions_picker(request):
             )
         if q:
             qs = qs.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))
-        for c in qs.order_by("-rating", "name")[:30]:
+        for c in qs.prefetch_related("fees", "courses").order_by("-rating", "name")[:30]:
+            fee_vals = [f.annual_fee_min_inr for f in c.fees.all() if f.annual_fee_min_inr is not None]
+            if not fee_vals:
+                fee_vals = [x.fee_min_inr for x in c.courses.all() if x.fee_min_inr is not None]
+            min_fee = min(fee_vals) if fee_vals else None
             results.append({
                 "id": f"college-{c.id}",
                 "rawId": c.id,
@@ -2254,10 +2264,14 @@ def superadmin_institutions_picker(request):
                 "badge": f"Estd. {c.established_year}" if c.established_year else (c.ownership or "Verified"),
                 "description": (c.description or "")[:160],
                 "metric1Label": "Min Fee",
-                "metric1Value": f"₹{int(c.min_fee_inr):,}" if c.min_fee_inr else "Check Fees",
+                "metric1Value": f"₹{int(min_fee):,}" if min_fee else "Check Fees",
                 "metric2Label": "Avg CTC",
                 "metric2Value": f"₹{c.average_package_lpa} LPA" if c.average_package_lpa else (c.city or "India"),
                 "link": f"/college/{c.slug}",
+                "logo": c.logo_url or "",
+                "established": c.established_year,
+                "boards": [c.affiliation] if c.affiliation else [],
+                "feeMin": min_fee,
             })
     return Response({"results": results})
 

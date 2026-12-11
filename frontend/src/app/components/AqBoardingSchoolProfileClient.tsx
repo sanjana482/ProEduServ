@@ -115,7 +115,7 @@ export function AqBoardingSchoolProfileClient({
   const [coverFailed, setCoverFailed] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const [showFullDesc, setShowFullDesc] = useState(false);
-  const [viewCount, setViewCount] = useState<number>(initialSchool?.view_count || 0);
+  const [viewCount, setViewCount] = useState<number>(initialSchool?.effective_views || initialSchool?.view_count || 0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [revealContact, setRevealContact] = useState(false);
 
@@ -187,7 +187,7 @@ export function AqBoardingSchoolProfileClient({
       if (!alive) return;
       if (school) {
         setData(school);
-        setViewCount(school.view_count || 0);
+        setViewCount(school.effective_views || school.view_count || 0);
         const loc = [school.city, school.state].filter(Boolean).join(", ");
         document.title = school.seo_title || `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
         if (school.id) {

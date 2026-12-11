@@ -135,7 +135,7 @@ export function AqCollegeProfileClient({
   const [showAllDates, setShowAllDates] = useState(false);
   const [expandedCutoffGroups, setExpandedCutoffGroups] = useState<Record<string, boolean>>({});
   const [shortlisted, setShortlisted] = useState(false);
-  const [viewCount, setViewCount] = useState<number>(initialData?.view_count ?? 0);
+  const [viewCount, setViewCount] = useState<number>(initialData?.effective_views ?? initialData?.view_count ?? 0);
   const [similarItems, setSimilarItems] = useState<any[]>([]);
   const [logoFailed, setLogoFailed] = useState(false);
   const [coverFailed, setCoverFailed] = useState(false);
@@ -179,7 +179,8 @@ export function AqCollegeProfileClient({
       .get(`/colleges/${slug}/`)
       .then((res) => {
         setData(res.data);
-        if (typeof res.data?.view_count === "number") setViewCount(res.data.view_count);
+        if (typeof res.data?.effective_views === "number") setViewCount(res.data.effective_views);
+        else if (typeof res.data?.view_count === "number") setViewCount(res.data.view_count);
         if (typeof document !== "undefined" && res.data?.name) {
           const loc = [res.data.city, res.data.state].filter(Boolean).join(", ");
           document.title = res.data.seo_title || `${res.data.name}${loc ? `, ${loc}` : ""} – Fees, Courses & Placements | ProEduServ`;

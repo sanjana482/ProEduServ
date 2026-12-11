@@ -9,6 +9,8 @@ import { InstantSearchBar } from "./InstantSearchBar";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
 import { API_URL, fetchCollegesFromApi } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
+import FeaturedCarousel from "./FeaturedCarousel";
+import { formatViews } from "../lib/formatViews";
 import JsonLd from "./JsonLd";
 import { savePreference, readPreference, type CategoryLabel } from "../lib/preferences";
 import { useHomepageCms } from "../lib/useHomepageCms";
@@ -52,7 +54,7 @@ export function StateCategoryListingClient({
     const norm = citySlug.toLowerCase();
     return (
       stateMeta.cities.find((c) => c.slug.toLowerCase() === norm || c.name.toLowerCase() === norm) || {
-        name: norm.replace(/-/g, " ").replace(/\w/g, (ch) => ch.toUpperCase()),
+        name: norm.replace(/-/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase()),
         slug: norm,
         count: "",
         icon: "location_city",
@@ -93,11 +95,11 @@ export function StateCategoryListingClient({
           if (data.metaDescription) {
             let meta = document.querySelector('meta[name="description"]');
             if (!meta) {
-              meta = document.createElement('meta');
-              meta.setAttribute('name', 'description');
+              meta = document.createElement("meta");
+              meta.setAttribute("name", "description");
               document.head.appendChild(meta);
             }
-            meta.setAttribute('content', data.metaDescription);
+            meta.setAttribute("content", data.metaDescription);
           }
         }
       })
@@ -106,6 +108,7 @@ export function StateCategoryListingClient({
       active = false;
     };
   }, [activeCategory, stateTitle]);
+
   const [counsellingForm, setCounsellingForm] = useState({ name: "", phone: "", email: "" });
   const [counsellingStatus, setCounsellingStatus] = useState("");
   const [counsellingSaving, setCounsellingSaving] = useState(false);
@@ -169,7 +172,7 @@ export function StateCategoryListingClient({
       location: stateTitle,
       kind: "state",
     });
-  }, [stateTitle]);
+  }, [stateTitle, forcedCategory]);
 
   // Fetch all institutions for this state from Django backend (with local fallback)
   useEffect(() => {
@@ -226,7 +229,7 @@ export function StateCategoryListingClient({
     return () => {
       alive = false;
     };
-  }, [stateTitle]);
+  }, [stateTitle, isAllIndia, initialInstitutions]);
 
   const toggleSelection = (
     list: string[],
@@ -513,7 +516,8 @@ export function StateCategoryListingClient({
           addressRegion: inst.state,
         }))}
       />
-      {/* FULL-WIDTH ANIMATED HERO BANNER (HTML Prototype Style) */}
+
+      {/* FULL-WIDTH ANIMATED HERO BANNER */}
       <section
         className="relative w-full overflow-hidden text-center text-white mb-10 pt-10 md:pt-14"
         style={{
@@ -521,7 +525,6 @@ export function StateCategoryListingClient({
             "radial-gradient(50% 38% at 50% -6%, rgba(255,130,90,0.4), transparent 70%), linear-gradient(180deg, #12061f 0%, #2a0f6b 28%, #4a22b6 56%, #8f6ef2 75%, #cfc0fb 90%, #f7f2ff 100%)",
         }}
       >
-        {/* Subtle Animated Vertical Lines */}
         <div
           aria-hidden="true"
           className="absolute inset-y-0 left-[12%] w-px bg-gradient-to-b from-transparent via-white/30 to-transparent animate-pulse pointer-events-none"
@@ -537,7 +540,6 @@ export function StateCategoryListingClient({
           style={{ animationDelay: "3s" }}
         />
 
-        {/* Animated Concentric SVG Rings & Rotating Arcs on Left & Right Edges */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1440 720"
@@ -584,7 +586,6 @@ export function StateCategoryListingClient({
         </svg>
 
         <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pb-10 flex flex-col items-center gap-4">
-          {/* Centered Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
             className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#cdbff0]"
@@ -610,7 +611,6 @@ export function StateCategoryListingClient({
             )}
           </nav>
 
-          {/* Mobile Arrow-Only Back Button */}
           <div className="lg:hidden flex justify-start w-full mb-2">
             <button
               type="button"
@@ -621,23 +621,28 @@ export function StateCategoryListingClient({
               <span className="material-symbols-outlined text-lg leading-none">arrow_back</span>
             </button>
           </div>
-          {/* Centered Region Pill */}
+
           <div className="inline-flex items-center gap-2.5 border border-white/20 bg-white/5 backdrop-blur-sm px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[#ffa66b]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#ff7a2f] animate-ping" />
             <span>{stateMeta.regionTag}</span>
           </div>
 
-          {/* Big Bold Heading with Animated Orange Square Dot */}
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[68px] text-white font-extrabold tracking-tight leading-[1.04] mt-2 animate-fade-in-up">
-            {landingOverride?.h1 ? landingOverride.h1 : (<>Best {CAT_TITLE_MAP[activeCategory]} in{" "}
-            <span className="block sm:inline">{locationTitle}</span></>)}
+            {landingOverride?.h1 ? (
+              landingOverride.h1
+            ) : (
+              <>
+                Best {CAT_TITLE_MAP[activeCategory]} in{" "}
+                <span className="block sm:inline">{locationTitle}</span>
+              </>
+            )}
             <span className="inline-block w-[0.16em] h-[0.16em] bg-[#ff7a2f] ml-1.5 align-baseline animate-pulse" />
           </h1>
 
-          {/* Centered Description + Read More */}
           {(() => {
-            const introText = landingOverride?.introText || (
-              activeCategory === "boarding"
+            const introText =
+              landingOverride?.introText ||
+              (activeCategory === "boarding"
                 ? `Discover verified residential and day-cum-boarding schools in ${locationTitle} offering CBSE, ICSE/ISC, IB, and Cambridge curricula. Compare audited annual boarding fees, hostel pastoral care, campus facilities, student-teacher ratios, and admission timelines to choose the ideal academic environment for your child.`
                 : activeCategory === "management"
                 ? `Explore top-ranked MBA, PGDM, and executive management institutes in ${locationTitle}. Compare NAAC & NIRF accredited B-Schools by CAT, XAT, SNAP & CMAT cutoffs, audited total course fees, median and highest placement packages, and verified recruiter networks.`
@@ -662,7 +667,6 @@ export function StateCategoryListingClient({
           })()}
         </div>
 
-        {/* Seamless Bottom Stats Bar integrated with Hero Fade */}
         <div className="relative z-10 w-full border-t border-white/25">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-2 sm:grid-cols-4">
             <div className="py-6 px-3 text-[#1c0d3d]">
@@ -707,7 +711,6 @@ export function StateCategoryListingClient({
           <InstantSearchBar
             value={searchQuery}
             onChange={setSearchQuery}
-
             placeholder="Search any school, college, branch or city across India..."
             onSubmit={(e) => {
               e.preventDefault();
@@ -751,7 +754,15 @@ export function StateCategoryListingClient({
         </div>
       </section>
 
-      {/* Real Dynamic Cities Across THIS Selected State (Horizontally Scrollable) */}
+      {/* Featured institutions of ALL categories */}
+      <FeaturedCarousel
+        manualItems={cms.featured.mode === "manual" ? (cms.featured.items as any[]) : undefined}
+        label={cms.featured.label}
+        heading={cms.featured.heading}
+        size={cms.featured.cardSize || "normal"}
+      />
+
+      {/* Real Dynamic Cities Across THIS Selected State */}
       {actualCities.length > 0 && (
         <section className="max-w-[1720px] mx-auto w-full px-4 sm:px-6 lg:px-8 mb-12">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-5 gap-2">
@@ -808,9 +819,7 @@ export function StateCategoryListingClient({
       {/* Main Content: Category-Wise Dynamic Filter Sidebar + Listings */}
       <section id="state-results" className="max-w-[1720px] mx-auto w-full px-4 sm:px-6 lg:px-8 scroll-mt-24">
         <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-8 items-start">
-          {/* ========================================================= */}
-          {/* CATEGORY-WISE DYNAMIC FILTER SIDEBAR                      */}
-          {/* ========================================================= */}
+          {/* CATEGORY-WISE DYNAMIC FILTER SIDEBAR */}
           {mobileFiltersOpen && (
             <div
               className="lg:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs"
@@ -859,7 +868,6 @@ export function StateCategoryListingClient({
               )}
             </div>
 
-            {/* Search State or City Input */}
             <div className="relative">
               <input
                 type="text"
@@ -871,7 +879,6 @@ export function StateCategoryListingClient({
               <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-base text-outline">search</span>
             </div>
 
-            {/* State Filter (Searchable + Show More, no scrollbar) */}
             {(() => {
               const allStates = Object.entries(STATE_DATA_MAP).map(([slug, meta]) => ({
                 slug,
@@ -919,7 +926,6 @@ export function StateCategoryListingClient({
               );
             })()}
 
-            {/* City Filter (Real cities of THIS state, searchable + Show More, no scrollbar) */}
             {(() => {
               const q = locFilterQuery.trim().toLowerCase();
               const filteredCitiesList = q
@@ -960,7 +966,6 @@ export function StateCategoryListingClient({
               );
             })()}
 
-            {/* ---------------- BOARDING SCHOOL FILTERS (NO SCROLLBAR, SHOW MORE) ---------------- */}
             {activeCategory === "boarding" && (
               <>
                 {actualBoards.length > 0 && (
@@ -1063,7 +1068,6 @@ export function StateCategoryListingClient({
               </>
             )}
 
-            {/* ---------------- MANAGEMENT & ENGINEERING FILTERS (NO SCROLLBAR, SHOW MORE) ---------------- */}
             {activeCategory !== "boarding" && (
               <>
                 {actualCoursesOrBranches.length > 0 && (
@@ -1185,7 +1189,6 @@ export function StateCategoryListingClient({
               </>
             )}
 
-            {/* Common Annual Fees */}
             <div className="flex flex-col gap-2 border-b border-primary-container/10 pb-4">
               <label className="text-xs font-bold text-primary uppercase tracking-wider">Annual Fees (₹)</label>
               <div className="grid grid-cols-2 gap-2">
@@ -1206,7 +1209,6 @@ export function StateCategoryListingClient({
               </div>
             </div>
 
-            {/* Common Rating */}
             <div className="flex flex-col gap-2">
               <label className="text-xs font-bold text-primary uppercase tracking-wider">Student &amp; Parent Rating</label>
               <div className="flex flex-col gap-1.5 text-xs font-semibold text-on-surface-variant">
@@ -1228,6 +1230,7 @@ export function StateCategoryListingClient({
                 ))}
               </div>
             </div>
+
             {mobileFiltersOpen && (
               <button
                 type="button"
@@ -1239,9 +1242,7 @@ export function StateCategoryListingClient({
             )}
           </aside>
 
-          {/* ========================================================= */}
-          {/* RIGHT LISTING CARDS                                       */}
-          {/* ========================================================= */}
+          {/* RIGHT LISTING CARDS */}
           <div className="flex flex-col gap-6 min-w-0">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-primary-container/10">
               <div>
@@ -1330,12 +1331,25 @@ export function StateCategoryListingClient({
                                 {inst.instituteType}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1 bg-secondary-fixed/50 px-2.5 py-1 rounded-full text-xs font-bold text-on-secondary-fixed">
-                              <span className="material-symbols-outlined text-secondary-container text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                                star
-                              </span>
-                              <span>{inst.rating.toFixed(1)}</span>
-                              <span className="text-on-surface-variant font-normal text-[11px]">({inst.reviewsCount})</span>
+
+                            {/* Views pill placed directly to the left of the Rating/Review pill */}
+                            <div className="flex items-center gap-2 shrink-0">
+                              {typeof inst.viewsCount === "number" && inst.viewsCount > 0 && (
+                                <span
+                                  className="inline-flex items-center gap-1 bg-surface-container px-2.5 py-1 rounded-full text-[11px] font-semibold text-on-surface-variant"
+                                  title={`${inst.viewsCount.toLocaleString("en-IN")} views`}
+                                >
+                                  <span className="material-symbols-outlined text-sm leading-none">visibility</span>
+                                  <span>{formatViews(inst.viewsCount)} views</span>
+                                </span>
+                              )}
+                              <div className="flex items-center gap-1 bg-secondary-fixed/50 px-2.5 py-1 rounded-full text-xs font-bold text-on-secondary-fixed">
+                                <span className="material-symbols-outlined text-secondary-container text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
+                                  star
+                                </span>
+                                <span>{inst.rating.toFixed(1)}</span>
+                                <span className="text-on-surface-variant font-normal text-[11px]">({inst.reviewsCount})</span>
+                              </div>
                             </div>
                           </div>
 
@@ -1456,8 +1470,7 @@ export function StateCategoryListingClient({
             const fullAbout =
               landingOverride?.overviewText ||
               landingOverride?.introText ||
-              (
-              activeCategory === "boarding"
+              (activeCategory === "boarding"
                 ? `${locationTitle} is a preferred destination for families seeking structured residential schooling with strong academic and co-curricular balance. Campuses in this region span full-residential, weekly-boarding, and day-cum-boarding formats across CBSE, CISCE, IB, and Cambridge boards. Before shortlisting, parents should review hostel safety protocols, infirmary support, pastoral student-teacher ratios, and transparent annual fee schedules.`
                 : activeCategory === "management"
                 ? `${locationTitle} hosts a diverse ecosystem of management institutes including autonomous B-Schools, university departments, and specialized PGDM campuses. Admissions typically consider national entrance scores such as CAT, XAT, SNAP, CMAT, NMAT, and state CETs followed by GD-PI rounds. Evaluating total fee-to-median-CTC return on investment (ROI) and audited recruiter lists helps aspirants make confident decisions.`
@@ -1507,32 +1520,33 @@ export function StateCategoryListingClient({
                     };
                   })
               : [
-              {
-                label: `Verified ${CAT_TITLE_MAP[activeCategory]}`,
-                value: `${filteredInstitutions.length} Campuses`,
-                icon: "verified",
-              },
-              {
-                label: "Annual Fee Range",
-                value: stateMeta.feeRange,
-                icon: "payments",
-              },
-              {
-                label: activeCategory === "boarding" ? "Curricula Offered" : "Key Entrance Exams",
-                value:
-                  activeCategory === "boarding"
-                    ? "CBSE, ICSE, IB & IGCSE"
-                    : activeCategory === "management"
-                    ? "CAT, XAT, SNAP, CMAT"
-                    : "JEE Main, State CET, GATE",
-                icon: "fact_check",
-              },
-              {
-                label: "Admissions Cycle",
-                value: "2026–27 Open",
-                icon: "calendar_month",
-              },
-            ]).map((hl) => (
+                  {
+                    label: `Verified ${CAT_TITLE_MAP[activeCategory]}`,
+                    value: `${filteredInstitutions.length} Campuses`,
+                    icon: "verified",
+                  },
+                  {
+                    label: "Annual Fee Range",
+                    value: stateMeta.feeRange,
+                    icon: "payments",
+                  },
+                  {
+                    label: activeCategory === "boarding" ? "Curricula Offered" : "Key Entrance Exams",
+                    value:
+                      activeCategory === "boarding"
+                        ? "CBSE, ICSE, IB & IGCSE"
+                        : activeCategory === "management"
+                        ? "CAT, XAT, SNAP, CMAT"
+                        : "JEE Main, State CET, GATE",
+                    icon: "fact_check",
+                  },
+                  {
+                    label: "Admissions Cycle",
+                    value: "2026–27 Open",
+                    icon: "calendar_month",
+                  },
+                ]
+            ).map((hl) => (
               <div
                 key={hl.label}
                 className="p-5 rounded-2xl bg-white border border-primary-container/10 shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300 flex items-start gap-3.5"
@@ -1549,7 +1563,7 @@ export function StateCategoryListingClient({
           </div>
         </section>
 
-        {/* 3. TOP SELECTED CATEGORY IN LOCATION (2-Column Numbered Format) */}
+        {/* 3. TOP SELECTED CATEGORY IN LOCATION */}
         {filteredInstitutions.length > 0 && (
           <section className="space-y-5">
             <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
@@ -1590,7 +1604,7 @@ export function StateCategoryListingClient({
           </section>
         )}
 
-        {/* 4. REAL-LOOKING GOOGLE-STYLE REVIEWS TIED TO ACTUAL INSTITUTES */}
+        {/* 4. REVIEWS */}
         {filteredInstitutions.length > 0 && (
           <section className="bg-white rounded-3xl p-6 sm:p-9 border border-primary-container/10 shadow-sm space-y-2">
             <div className="mb-4">
@@ -1713,7 +1727,9 @@ export function StateCategoryListingClient({
             </h2>
           </div>
           <div className="max-w-4xl mx-auto flex flex-col gap-3.5">
-            {landingOverride?.customFaqs && Array.isArray(landingOverride.customFaqs) && landingOverride.customFaqs.length > 0 && (
+            {landingOverride?.customFaqs &&
+              Array.isArray(landingOverride.customFaqs) &&
+              landingOverride.customFaqs.length > 0 &&
               landingOverride.customFaqs.map((fq, idx) => {
                 const isOpen = openFaqIdx === idx;
                 const isPrimary = idx % 2 === 0;
@@ -1729,7 +1745,11 @@ export function StateCategoryListingClient({
                   >
                     <div className="flex items-center justify-between gap-4">
                       <h3 className="text-sm sm:text-base font-bold text-primary select-none">{fq.q}</h3>
-                      <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 ${isPrimary ? "bg-purple-50 text-primary" : "bg-orange-50 text-secondary"} ${isOpen ? "rotate-180" : ""}`}>
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 ${
+                          isPrimary ? "bg-purple-50 text-primary" : "bg-orange-50 text-secondary"
+                        } ${isOpen ? "rotate-180" : ""}`}
+                      >
                         <span className="material-symbols-outlined text-lg">keyboard_arrow_down</span>
                       </span>
                     </div>
@@ -1740,8 +1760,7 @@ export function StateCategoryListingClient({
                     )}
                   </div>
                 );
-              })
-            )}
+              })}
             {[
               {
                 q: `How do I shortlist the best ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`,
@@ -1800,80 +1819,90 @@ export function StateCategoryListingClient({
 
         {/* 6. FREE COUNSELLING BANNER */}
         {listingCta?.style?.visible !== false && (
-        <section
-          className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-          style={styleToCss(listingCta?.style)}
-        >
-          <div className="lg:col-span-7 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#ff9a55] block" style={listingCta?.style?.badgeColor ? { color: listingCta.style.badgeColor } : undefined}>
-              {listingCta?.badge || "FREE ADMISSIONS COUNSELLING"}
-            </span>
-            <h2 className="font-serif text-2xl sm:text-4xl font-bold leading-tight">
-              {listingCta?.heading || `Need help choosing the right ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`}
-            </h2>
-            <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl" style={listingCta?.style?.subtextColor ? { color: listingCta.style.subtextColor } : undefined}>
-              {listingCta?.description || "Ask our admissions team about fees, cutoffs, scholarships, hostel facilities, and application deadlines — 100% free, unbiased guidance."}
-            </p>
-          </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!counsellingForm.name.trim() || counsellingForm.phone.replace(/\D/g, "").length < 10) {
-                setCounsellingStatus("Please enter your name and a valid 10-digit mobile number.");
-                return;
-              }
-              setCounsellingSaving(true);
-              setCounsellingStatus("");
-              try {
-                await aqApi.post("/leads/", {
-                  name: counsellingForm.name.trim(),
-                  phone: counsellingForm.phone.trim(),
-                  email: counsellingForm.email.trim(),
-                  stream_interest: `${CAT_TITLE_MAP[activeCategory]} — ${locationTitle}`,
-                });
-                setCounsellingStatus("Thank you! A counsellor will contact you shortly.");
-                setCounsellingForm({ name: "", phone: "", email: "" });
-              } catch {
-                setCounsellingStatus("Could not submit right now. Please try again.");
-              } finally {
-                setCounsellingSaving(false);
-              }
-            }}
-            className="lg:col-span-5 bg-white text-primary rounded-2xl p-5 space-y-3 shadow-lg"
+          <section
+            className="rounded-3xl p-6 sm:p-10 bg-gradient-to-br from-[#35115c] via-[#451773] to-[#260b45] text-white shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+            style={styleToCss(listingCta?.style)}
           >
-            <input
-              value={counsellingForm.name}
-              onChange={(e) => setCounsellingForm({ ...counsellingForm, name: e.target.value })}
-              placeholder={listingCta?.namePlaceholder || "Student / Parent Full Name *"}
-              className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                value={counsellingForm.phone}
-                onChange={(e) => setCounsellingForm({ ...counsellingForm, phone: e.target.value })}
-                placeholder={listingCta?.phonePlaceholder || "Mobile Number *"}
-                inputMode="tel"
-                className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
-              />
-              <input
-                type="email"
-                value={counsellingForm.email}
-                onChange={(e) => setCounsellingForm({ ...counsellingForm, email: e.target.value })}
-                placeholder={listingCta?.emailPlaceholder || "Email (optional)"}
-                className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
-              />
+            <div className="lg:col-span-7 space-y-3">
+              <span
+                className="text-xs font-bold uppercase tracking-widest text-[#ff9a55] block"
+                style={listingCta?.style?.badgeColor ? { color: listingCta.style.badgeColor } : undefined}
+              >
+                {listingCta?.badge || "FREE ADMISSIONS COUNSELLING"}
+              </span>
+              <h2 className="font-serif text-2xl sm:text-4xl font-bold leading-tight">
+                {listingCta?.heading || `Need help choosing the right ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`}
+              </h2>
+              <p
+                className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl"
+                style={listingCta?.style?.subtextColor ? { color: listingCta.style.subtextColor } : undefined}
+              >
+                {listingCta?.description || "Ask our admissions team about fees, cutoffs, scholarships, hostel facilities, and application deadlines — 100% free, unbiased guidance."}
+              </p>
             </div>
-            <button
-              type="submit"
-              disabled={counsellingSaving}
-              style={listingCta?.style?.buttonColor ? { backgroundColor: listingCta.style.buttonColor, color: listingCta.style.buttonTextColor || "#ffffff" } : undefined}
-              className="w-full h-11 rounded-xl bg-[#fc6a1f] hover:bg-[#e55a12] text-white text-sm font-bold shadow-sm transition cursor-pointer"
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!counsellingForm.name.trim() || counsellingForm.phone.replace(/\D/g, "").length < 10) {
+                  setCounsellingStatus("Please enter your name and a valid 10-digit mobile number.");
+                  return;
+                }
+                setCounsellingSaving(true);
+                setCounsellingStatus("");
+                try {
+                  await aqApi.post("/leads/", {
+                    name: counsellingForm.name.trim(),
+                    phone: counsellingForm.phone.trim(),
+                    email: counsellingForm.email.trim(),
+                    stream_interest: `${CAT_TITLE_MAP[activeCategory]} — ${locationTitle}`,
+                  });
+                  setCounsellingStatus("Thank you! A counsellor will contact you shortly.");
+                  setCounsellingForm({ name: "", phone: "", email: "" });
+                } catch {
+                  setCounsellingStatus("Could not submit right now. Please try again.");
+                } finally {
+                  setCounsellingSaving(false);
+                }
+              }}
+              className="lg:col-span-5 bg-white text-primary rounded-2xl p-5 space-y-3 shadow-lg"
             >
-              {counsellingSaving ? "Submitting..." : (listingCta?.buttonText || "Ask a Counsellor →")}
-            </button>
-            {counsellingStatus && <p className="text-xs font-semibold text-primary">{counsellingStatus}</p>}
-          </form>
-        </section>
+              <input
+                value={counsellingForm.name}
+                onChange={(e) => setCounsellingForm({ ...counsellingForm, name: e.target.value })}
+                placeholder={listingCta?.namePlaceholder || "Student / Parent Full Name *"}
+                className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  value={counsellingForm.phone}
+                  onChange={(e) => setCounsellingForm({ ...counsellingForm, phone: e.target.value })}
+                  placeholder={listingCta?.phonePlaceholder || "Mobile Number *"}
+                  inputMode="tel"
+                  className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
+                />
+                <input
+                  type="email"
+                  value={counsellingForm.email}
+                  onChange={(e) => setCounsellingForm({ ...counsellingForm, email: e.target.value })}
+                  placeholder={listingCta?.emailPlaceholder || "Email (optional)"}
+                  className="w-full h-10 px-3.5 rounded-xl border border-primary-container/20 text-sm outline-none focus:border-primary"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={counsellingSaving}
+                style={
+                  listingCta?.style?.buttonColor
+                    ? { backgroundColor: listingCta.style.buttonColor, color: listingCta.style.buttonTextColor || "#ffffff" }
+                    : undefined
+                }
+                className="w-full h-11 rounded-xl bg-[#fc6a1f] hover:bg-[#e55a12] text-white text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                {counsellingSaving ? "Submitting..." : listingCta?.buttonText || "Ask a Counsellor →"}
+              </button>
+              {counsellingStatus && <p className="text-xs font-semibold text-primary">{counsellingStatus}</p>}
+            </form>
+          </section>
         )}
       </div>
     </div>
