@@ -105,19 +105,18 @@ class Command(BaseCommand):
                     "content_type": "blog",
                     "title": b["title"],
                     "category": b["category"],
-                    "author": b["author"],
+                    "author_name": b["author"],
                     "tags": b["tags"],
-                    "cover_image": b["cover_image"],
+                    "image_url": b["cover_image"],
                     "excerpt": b["excerpt"],
-                    "body_html": b["body_html"],
+                    "body": b["body_html"],
                     "status": "published",
-                    "published_at": pub_dt,
                     "seo_title": f"{b['title']} | ProEduServ",
                     "seo_description": b["excerpt"][:158],
                     "extra_views": b["extra_views"],
                 },
             )
-            ContentItem.objects.filter(pk=obj.pk).update(created_at=pub_dt, published_at=pub_dt)
+            ContentItem.objects.filter(pk=obj.pk).update(created_at=pub_dt, updated_at=pub_dt)
             tag = "CREATED" if created else "UPDATED"
             self.stdout.write(f"  [{tag}] {obj.title} ({pub_dt.strftime('%d %b %Y')})")
         self.stdout.write(self.style.SUCCESS("Seeded 3 published blogs with distinct dates successfully!"))

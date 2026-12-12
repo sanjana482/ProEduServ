@@ -243,6 +243,7 @@ export default function PortalAuthCard({
   const [selectedSchoolId, setSelectedSchoolId] = useState<number | null>(
     claimSchoolIdParam ? Number(claimSchoolIdParam) : null
   );
+  const [selectedSchoolKind, setSelectedSchoolKind] = useState<string>("");
   const [schoolMobile, setSchoolMobile] = useState("");
   const [schoolEmail, setSchoolEmail] = useState("");
   const [schoolPassword, setSchoolPassword] = useState("");
