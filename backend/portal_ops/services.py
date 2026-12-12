@@ -1,4 +1,10 @@
 import base64
+import urllib.request
+import urllib.error
+import ssl
+import socket
+import smtplib
+import json
 import os
 import random
 import re
@@ -133,11 +139,208 @@ def _render_placeholders(text: str, data: dict) -> str:
     return out
 
 
+def _connect_ipv4(host: str, port: int, timeout: float):
+    """Connect strictly over IPv4 (AF_INET) so missing IPv6 routes never cause [Errno 101]."""
+    infos = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+    last_err = None
+    for af, socktype, proto, _canon, sa in infos:
+        sock = None
+        try:
+            sock = socket.socket(af, socktype, proto)
+            sock.settimeout(timeout)
+            sock.connect(sa)
+            return sock
+        except OSError as exc:
+            last_err = exc
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+    if last_err:
+        raise last_err
+    raise OSError(f"Could not resolve IPv4 address for {host}:{port}")
+
+
+class _IPv4SMTP(smtplib.SMTP):
+    def _get_socket(self, host, port, timeout):
+        return _connect_ipv4(host, port, timeout)
+
+
+class _IPv4SMTP_SSL(smtplib.SMTP_SSL):
+    def _get_socket(self, host, port, timeout):
+        raw_sock = _connect_ipv4(host, port, timeout)
+        return self.context.wrap_socket(raw_sock, server_hostname=host)
+
+
+def _http_post_json(url: str, payload: dict, headers: dict, timeout: float = 12.0) -> tuple[bool, str]:
+    body = json.dumps(payload).encode("utf-8")
+    req_headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "ProEduServ/1.0"}
+    req_headers.update(headers or {})
+    req = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status_code = getattr(resp, "status", 200)
+            resp_text = resp.read().decode("utf-8", errors="replace").strip()
+            if 200 <= status_code < 300:
+                return True, resp_text
+            return False, f"HTTP {status_code}: {resp_text[:300]}"
+    except urllib.error.HTTPError as exc:
+        err_body = ""
+        try:
+            err_body = exc.read().decode("utf-8", errors="replace").strip()
+        except Exception:
+            pass
+        return False, f"HTTP {exc.code}: {err_body[:300] or exc.reason}"
+    except Exception as exc:
+        return False, str(exc)
+
+
+def _send_via_https_provider(
+    recipient: str,
+    subject: str,
+    body_html: str,
+    plain_text: str,
+    from_name: str,
+    from_email: str,
+    template_slug: str,
+) -> tuple[bool, str] | None:
+    """
+    Send email over HTTPS Port 443 (works reliably on Render Free Tier where SMTP 587/465 is blocked).
+    Returns None if no HTTPS email provider env var is configured.
+    """
+    brevo_key = os.getenv("BREVO_API_KEY", "").strip()
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    webhook_url = os.getenv("EMAIL_WEBHOOK_URL", "").strip()
+
+    if brevo_key:
+        sender_email = (
+            os.getenv("BREVO_SENDER_EMAIL", "").strip()
+            or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
+            or os.getenv("EMAIL_HOST_USER", "").strip()
+            or from_email
+        )
+        ok, info = _http_post_json(
+            "https://api.brevo.com/v3/smtp/email",
+            {
+                "sender": {"name": from_name or "ProEduServ", "email": sender_email},
+                "to": [{"email": recipient}],
+                "subject": subject,
+                "htmlContent": body_html or f"<p>{plain_text}</p>",
+                "textContent": plain_text,
+            },
+            {"api-key": brevo_key},
+        )
+        if ok:
+            EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
+            return True, "sent"
+        err = f"Brevo API error: {info}"
+        print(f"[ProEduServ Brevo Error] To: {recipient} | {err}")
+        EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="failed", error_message=err)
+        return False, err
+
+    if resend_key:
+        sender_email = (
+            os.getenv("RESEND_FROM_EMAIL", "").strip()
+            or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
+            or "onboarding@resend.dev"
+        )
+        formatted = f"{from_name} <{sender_email}>" if "<" not in sender_email else sender_email
+        ok, info = _http_post_json(
+            "https://api.resend.com/emails",
+            {
+                "from": formatted,
+                "to": [recipient],
+                "subject": subject,
+                "html": body_html or f"<p>{plain_text}</p>",
+                "text": plain_text,
+            },
+            {"Authorization": f"Bearer {resend_key}"},
+        )
+        if ok:
+            EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
+            return True, "sent"
+        err = f"Resend API error: {info}"
+        print(f"[ProEduServ Resend Error] To: {recipient} | {err}")
+        EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="failed", error_message=err)
+        return False, err
+
+    if webhook_url:
+        payload = {
+            "to": recipient,
+            "subject": subject,
+            "html": body_html or f"<p>{plain_text}</p>",
+            "text": plain_text,
+            "from_name": from_name or "ProEduServ",
+            "secret": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
+        }
+        ok, info = _http_post_json(webhook_url, payload, {}, timeout=15.0)
+        if ok:
+            # Check if Google Apps Script returned explicit JSON error
+            try:
+                parsed = json.loads(info) if info else {}
+                if isinstance(parsed, dict) and parsed.get("ok") is False:
+                    err = f"Email webhook error: {parsed.get('error') or info}"
+                    EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="failed", error_message=err)
+                    return False, err
+            except Exception:
+                pass
+            EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
+            return True, "sent"
+        err = f"Email webhook error: {info}"
+        print(f"[ProEduServ Webhook Error] To: {recipient} | {err}")
+        EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="failed", error_message=err)
+        return False, err
+
+    return None
+
+
+def _send_smtp_ipv4(
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    use_tls: bool,
+    use_ssl: bool,
+    formatted_from: str,
+    recipient: str,
+    subject: str,
+    plain_text: str,
+    body_html: str,
+    timeout: float = 8.0,
+) -> None:
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=plain_text,
+        from_email=formatted_from,
+        to=[recipient],
+    )
+    msg.attach_alternative(body_html, "text/html")
+    raw_bytes = msg.message().as_bytes()
+
+    if use_ssl or port == 465:
+        ctx = ssl.create_default_context()
+        with _IPv4SMTP_SSL(host=host, port=port, timeout=timeout, context=ctx) as server:
+            server.ehlo()
+            server.login(username, password)
+            server.sendmail(formatted_from, [recipient], raw_bytes)
+    else:
+        with _IPv4SMTP(host=host, port=port, timeout=timeout) as server:
+            server.ehlo()
+            if use_tls:
+                server.starttls(context=ssl.create_default_context())
+                server.ehlo()
+            server.login(username, password)
+            server.sendmail(formatted_from, [recipient], raw_bytes)
+
+
 def send_portal_email(recipient: str, subject: str, body_html: str, template_slug: str = "", extra_console_note: str = "", from_email_override: str = "") -> tuple[bool, str]:
     """
-    Single provider-agnostic email service built on Django SMTP (django.core.mail).
-    Reads DB EmailConfig & Super Admin SiteConfig first, falling back to .env variables.
-    Normalizes TLS/SSL for ports 465/587, Gmail App Password spacing, and From-email matching.
+    Provider-agnostic email service for ProEduServ:
+    1. Prefers HTTPS Port 443 providers (BREVO_API_KEY, RESEND_API_KEY, or EMAIL_WEBHOOK_URL)
+       so Render Free Tier (which blocks outbound SMTP 25/465/587) sends OTPs reliably.
+    2. Falls back to IPv4-only SMTP (DB EmailConfig -> .env) with automatic 587->465 fallback
+       for Gmail so missing IPv6 routes never cause [Errno 101] Network is unreachable.
     """
     cfg = EmailConfig.objects.first()
     addrs = get_superadmin_email_addresses()
@@ -181,6 +384,23 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         EmailLog.objects.create(recipient="unknown@missing.local", subject=subject, template_slug=template_slug, status="failed", error_message="Missing recipient email")
         return False, "Missing recipient email"
 
+    plain_text = re.sub(r"<[^>]+>", " ", body_html or "")
+    plain_text = re.sub(r"\s+", " ", plain_text).strip() or subject
+
+    # 1. Try HTTPS Port 443 provider first (Brevo / Resend / Google Apps Script Webhook)
+    https_result = _send_via_https_provider(
+        recipient=recipient,
+        subject=subject,
+        body_html=body_html,
+        plain_text=plain_text,
+        from_name=from_name,
+        from_email=from_email,
+        template_slug=template_slug,
+    )
+    if https_result is not None:
+        return https_result
+
+    # 2. Fallback to IPv4 SMTP
     if not host or not username:
         print(f"[ProEduServ SMTP Console] To: {recipient} | Subject: {subject} | {extra_console_note}")
         EmailLog.objects.create(
@@ -203,38 +423,57 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         )
         return False, err_msg
 
-    plain_text = re.sub(r"<[^>]+>", " ", body_html or "")
-    plain_text = re.sub(r"\s+", " ", plain_text).strip() or subject
+    attempts = [(port, use_tls, use_ssl)]
+    if "gmail.com" in host.lower():
+        if port == 587:
+            attempts.append((465, False, True))
+        elif port == 465:
+            attempts.append((587, True, False))
 
-    try:
-        conn = get_connection(
-            backend="django.core.mail.backends.smtp.EmailBackend",
-            host=host,
-            port=port,
-            username=username,
-            password=password,
-            use_tls=use_tls,
-            use_ssl=use_ssl,
-            timeout=15,
-            fail_silently=False,
-        )
-        msg = EmailMultiAlternatives(subject=subject, body=plain_text, from_email=formatted_from, to=[recipient], connection=conn)
-        msg.attach_alternative(body_html, "text/html")
-        msg.send()
-        EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
-        return True, "sent"
-    except Exception as exc:
-        err_str = str(exc)
-        print(f"[ProEduServ SMTP Error] To: {recipient} | Host: {host}:{port} | Error: {err_str}")
-        EmailLog.objects.create(
-            recipient=recipient,
-            subject=subject,
-            template_slug=template_slug,
-            status="failed",
-            error_message=err_str,
-        )
-        return False, err_str
+    last_err = ""
+    for try_port, try_tls, try_ssl in attempts:
+        try:
+            _send_smtp_ipv4(
+                host=host,
+                port=try_port,
+                username=username,
+                password=password,
+                use_tls=try_tls,
+                use_ssl=try_ssl,
+                formatted_from=formatted_from,
+                recipient=recipient,
+                subject=subject,
+                plain_text=plain_text,
+                body_html=body_html,
+                timeout=8.0,
+            )
+            EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
+            return True, "sent"
+        except Exception as exc:
+            last_err = str(exc)
+            print(f"[ProEduServ SMTP Error] To: {recipient} | Host: {host}:{try_port} | Error: {last_err}")
 
+    is_network_block = any(
+        k in last_err.lower()
+        for k in ("network is unreachable", "timed out", "errno 101", "errno 110", "connection refused")
+    )
+    if is_network_block and (os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME")):
+        user_err = (
+            "Render Free tier blocks outbound Gmail SMTP (ports 587/465). "
+            "Add BREVO_API_KEY (free 300 emails/day) or EMAIL_WEBHOOK_URL (free Gmail Apps Script) "
+            "in Render Environment Variables to send OTP emails over HTTPS."
+        )
+    else:
+        user_err = last_err
+
+    EmailLog.objects.create(
+        recipient=recipient,
+        subject=subject,
+        template_slug=template_slug,
+        status="failed",
+        error_message=last_err,
+    )
+    return False, user_err
 
 CAPTCHA_SIGNER_SALT = "proeduserv-captcha-v2"
 CAPTCHA_MAX_AGE_SECONDS = 900  # 15 minutes
