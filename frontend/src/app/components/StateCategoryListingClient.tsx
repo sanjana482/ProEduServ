@@ -771,7 +771,8 @@ export function StateCategoryListingClient({
 
       {/* Featured institutions of ALL categories */}
       <FeaturedCarousel
-        manualItems={cms.featured.mode === "manual" ? (cms.featured.items as any[]) : undefined}
+        manualItems={cms.featured.mode === "manual" && cms.featured.items?.length ? (cms.featured.items as any[]) : undefined}
+        fallbackItems={cms.featured.items as any[]}
         label={cms.featured.label}
         heading={cms.featured.heading}
         size={cms.featured.cardSize || "normal"}

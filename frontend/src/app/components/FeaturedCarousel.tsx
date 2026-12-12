@@ -85,11 +85,13 @@ function Card({ item, compact }: { item: BentoItem; compact: boolean }) {
 
 export default function FeaturedCarousel({
   manualItems,
+  fallbackItems,
   label = "Editorial & Partner Selection",
   heading = "Featured Institutions",
   size = "normal",
 }: {
   manualItems?: BentoSource[];
+  fallbackItems?: BentoSource[];
   label?: string;
   heading?: string;
   size?: "normal" | "compact";
@@ -112,7 +114,8 @@ export default function FeaturedCarousel({
     };
   }, [useManual]);
 
-  const items = useMemo(() => (useManual ? manualItems! : fetched).map((i) => normalize(i, "Featured")), [useManual, manualItems, fetched]);
+  const effectiveRaw = useManual ? manualItems! : (fetched.length > 0 ? fetched : (fallbackItems || []));
+  const items = useMemo(() => effectiveRaw.map((i) => normalize(i, "Featured")), [effectiveRaw]);
 
   const scroller = useRef<HTMLDivElement | null>(null);
   const pos = useRef(0);

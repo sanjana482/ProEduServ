@@ -21,7 +21,7 @@ from .models import (
     PortalAccount,
     Subscription,
 )
-from .services import ensure_defaults, log_audit, notify_user, send_email
+from .services import ensure_defaults, log_audit, notify_user, resolve_institution, resolve_linked_institution, send_email
 
 
 def _mask_phone(p: str) -> str:
@@ -607,9 +607,76 @@ def portal_school_subscribe(request):
 # ==============================================================================
 
 
+_DEFAULT_PROEDUSERV_BLOGS = [
+    {
+        "slug": "how-to-choose-best-boarding-school-in-india-2026-27",
+        "title": "How to Choose the Right Boarding School in India (2026-27 Parent Checklist)",
+        "category": "Boarding Schools",
+        "author_name": "ProEduServ Admissions Desk",
+        "days_ago": 2,
+        "image_url": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1200&q=80",
+        "excerpt": "A step-by-step framework for parents comparing CBSE, ICSE, IB, and Cambridge residential campuses, hostel pastoral care, annual fee structures, and admission timelines.",
+        "tags": "boarding schools, admissions 2026, CBSE, IB, ICSE, hostel checklist",
+        "body": "<h2>1. Curriculum Fit Beyond Brand Name</h2><p>Before shortlisting schools in Dehradun, Mussoorie, Ooty, Panchgani, or Ajmer, align the board with your child's learning style. CBSE is strong for JEE/NEET alignment, ICSE builds deep English and analytical foundations, while IB and Cambridge (IGCSE) suit inquiry-led learners aiming for global universities.</p><h2>2. Pastoral Care, Safety &amp; Housemaster Ratios</h2><p>A great boarding school is defined by what happens after 4 PM. Check dorm sizes, houseparent-to-student ratios (ideally 1:15 or better), 24/7 resident nurse &amp; infirmary access, and structured weekend mentorship.</p><h2>3. Transparent Annual Fee Comparison</h2><p>Compare tuition, boarding, caution deposit, uniform, and international trip extras together so there are zero surprises during admission confirmation.</p>",
+    },
+    {
+        "slug": "engineering-vs-management-colleges-india-roi-cutoffs-guide",
+        "title": "Engineering vs Management Colleges in India: Fees, Cutoffs & ROI Compared",
+        "category": "Management",
+        "author_name": "Career Strategy Team, ProEduServ",
+        "days_ago": 9,
+        "image_url": "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80",
+        "excerpt": "Compare B.Tech vs MBA/PGDM investment, JEE Main & CAT/SNAP cutoffs, median CTC packages, and 5-year career ROI across India's top autonomous institutions.",
+        "tags": "engineering, management, MBA, BTech, JEE Main, CAT, ROI",
+        "body": "<h2>Understanding Median vs Highest CTC</h2><p>Headline packages often reflect a handful of international offers. Always evaluate the median CTC, batch size, and verified recruiter diversity before locking your college preference.</p><h2>Entrance Exams &amp; Timelines</h2><p>Engineering aspirants should track JEE Main, MHT-CET, COMEDK, and BITSAT counselling rounds, while MBA/PGDM candidates must map CAT, XAT, SNAP, and NMAT cutoffs alongside GD-PI preparation.</p><h2>Evaluating 5-Year ROI</h2><p>Divide total 2-year or 4-year programme fees (including hostel) by realistic first-year median package to benchmark true return on education.</p>",
+    },
+    {
+        "slug": "cbse-vs-icse-vs-ib-vs-cambridge-curriculum-guide-india",
+        "title": "CBSE vs ICSE vs IB vs Cambridge: Complete Curriculum Guide for Indian Parents",
+        "category": "Engineering",
+        "author_name": "Academic Research Desk, ProEduServ",
+        "days_ago": 18,
+        "image_url": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=1200&q=80",
+        "excerpt": "An unbiased comparison of India's four major school boards covering assessment models, competitive exam readiness, global university recognition, and typical fee brackets.",
+        "tags": "CBSE, ICSE, IB, Cambridge, IGCSE, curriculum comparison",
+        "body": "<h2>Core Differences in Teaching &amp; Assessment</h2><p>CBSE emphasises structured STEM concepts and national entrance alignment; ICSE balances languages, humanities, and sciences; IB and Cambridge focus on research projects, critical thinking, and continuous internal assessment.</p><h2>University Admissions &amp; Mobility</h2><p>All four boards are recognized by Indian and international universities. Families relocating frequently or targeting US/UK/EU undergraduate programmes often prefer IB Diploma or Cambridge A-Levels.</p><h2>Switching Boards After Grade 8 or 10</h2><p>Transitioning from ICSE/CBSE to IB Diploma in Grade 11 is common and smooth when students build strong independent writing habits early.</p>",
+    },
+]
+
+
+def _ensure_default_blogs():
+    try:
+        if ContentItem.objects.filter(content_type="blog").exists():
+            return
+        now = timezone.now()
+        for b in _DEFAULT_PROEDUSERV_BLOGS:
+            pub_dt = now - timedelta(days=b["days_ago"])
+            obj, created = ContentItem.objects.get_or_create(
+                slug=b["slug"],
+                defaults={
+                    "content_type": "blog",
+                    "title": b["title"],
+                    "category": b["category"],
+                    "author_name": b["author_name"],
+                    "image_url": b["image_url"],
+                    "excerpt": b["excerpt"],
+                    "tags": b["tags"],
+                    "body": b["body"],
+                    "status": "published",
+                    "seo_title": f"{b['title']} | ProEduServ",
+                    "seo_description": b["excerpt"][:155],
+                },
+            )
+            if created:
+                ContentItem.objects.filter(pk=obj.pk).update(created_at=pub_dt, updated_at=pub_dt)
+    except Exception:
+        pass
+
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def public_blogs_list(request):
+    _ensure_default_blogs()
     # Auto-publish scheduled posts whose scheduled_at has arrived
     ContentItem.objects.filter(content_type="blog", status="scheduled", scheduled_at__lte=timezone.now()).update(status="published")
 
@@ -629,9 +696,9 @@ def public_blogs_list(request):
                     "tags": b.tags,
                     "image_url": b.image_url,
                     "author_name": b.author_name,
-                    "views": b.total_views,
-                    "view_count": int(b.view_count or 0),
-                    "extra_views": int(b.extra_views or 0),
+                    "views": getattr(b, "total_views", 0),
+                    "view_count": int(getattr(b, "view_count", 0) or 0),
+                    "extra_views": int(getattr(b, "extra_views", 0) or 0),
                     "created_at": b.created_at,
                 }
                 for b in qs[:50]
@@ -643,6 +710,7 @@ def public_blogs_list(request):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def public_blog_detail(request, slug):
+    _ensure_default_blogs()
     ContentItem.objects.filter(content_type="blog", status="scheduled", scheduled_at__lte=timezone.now()).update(status="published")
     b = ContentItem.objects.filter(content_type="blog", slug=slug, status="published").first()
     if not b:

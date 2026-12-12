@@ -93,7 +93,9 @@ export default function HomePage() {
   const featuredCfg = cms.featured;
   // Every featured institution (boarding + management + engineering, mixed). Manual picks win when mode = Manual.
   const bentoItems: any[] =
-    featuredCfg.mode === "manual" && featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems;
+    featuredCfg.mode === "manual"
+      ? (featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems)
+      : (featuredItems.length > 0 ? featuredItems : featuredCfg.items);
 
   const formatAutoStat = (st: { value: string; auto: boolean; key?: string }) => {
     if (!st.auto || !dbStats) return st.value;

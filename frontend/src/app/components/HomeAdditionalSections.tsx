@@ -20,6 +20,9 @@ interface ShowcaseItem {
   view_count?: number;
   extra_views?: number;
   badge?: string;
+  image?: string;
+  link?: string;
+  description?: string;
   kind: "college" | "boarding_school";
 }
 
@@ -33,6 +36,7 @@ interface BlogItem {
   views?: number;
   view_count?: number;
   extra_views?: number;
+  image_url?: string;
   created_at?: string;
 }
 
@@ -58,7 +62,7 @@ export default function HomeAdditionalSections() {
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
     let active = true;
-    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`)
+    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && data && Array.isArray(data.recommended)) {
@@ -85,7 +89,7 @@ export default function HomeAdditionalSections() {
       })
       .catch(() => {});
 
-    fetch(`${apiBase}/blogs/`)
+    fetch(`${apiBase}/blogs/`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && Array.isArray(data)) {
@@ -278,21 +282,33 @@ export default function HomeAdditionalSections() {
             </Link>
           </div>
 
-          {/* Recommended Institutes Grid (Dynamic from Super Admin / Plan Purchases) */}
-          {recommendedItems.length > 0 && (
+          {/* Recommended Institutes Grid (Dynamic from Super Admin Showcase Manager or Homepage Control) */}
+          {(() => {
+            const recList: any[] =
+              cms.recommended?.mode === "manual"
+                ? (cms.recommended?.items?.length ? cms.recommended.items : recommendedItems)
+                : (recommendedItems.length > 0 ? recommendedItems : (cms.recommended?.items || []));
+            if (recList.length === 0) return null;
+            return (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              {(cms.recommended?.mode === "manual" && cms.recommended?.items?.length ? cms.recommended.items : recommendedItems).slice(0, 4).map((item: any) => {
-                const detailHref = item.link || `/college/${item.slug}`;
+              {recList.slice(0, 8).map((item: any) => {
+                const detailHref = item.link || (item.kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`);
                 return (
                   <div
-                    key={`${item.kind}-${item.id}`}
+                    key={`${item.kind || "inst"}-${item.id || item.slug}`}
                     className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group"
                   >
                     <div>
-                      <div className="relative h-40 w-full overflow-hidden bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center p-4 text-white">
-                        <span className="material-symbols-outlined text-4xl opacity-90">
-                          {item.kind === "boarding_school" ? "school" : "account_balance"}
-                        </span>
+                      <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center text-white">
+                        {item.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                        ) : (
+                          <span className="material-symbols-outlined text-4xl opacity-90">
+                            {item.kind === "boarding_school" ? "school" : "account_balance"}
+                          </span>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent" />
                         <span className="absolute top-3 left-3 bg-purple-900/90 text-white text-[11px] font-bold px-3 py-1 rounded-full backdrop-blur-md shadow-sm">
                           {item.badge || "Recommended"}
                         </span>
@@ -336,8 +352,16 @@ export default function HomeAdditionalSections() {
                 );
               })}
             </div>
-          )}
-          {/* Recommended Institutes Grid (4 Distinct Cards across categories) */}
+            );
+          })()}
+          {/* Fallback Recommended Grid (only shown when Super Admin has not added any Recommended institutions) */}
+          {(() => {
+            const hasRec =
+              (cms.recommended?.mode === "manual" && (cms.recommended?.items?.length || 0) > 0) ||
+              recommendedItems.length > 0 ||
+              (cms.recommended?.items?.length || 0) > 0;
+            return !hasRec;
+          })() && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Card 1: Mayo College, Ajmer */}
             <div className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
@@ -575,6 +599,7 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
           </div>
+          )}
         </div>
       </section>
 
@@ -599,26 +624,44 @@ export default function HomeAdditionalSections() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {liveBlogs.map((blog) => (
+            {(() => {
+              const picked =
+                cms.blog?.mode === "manual" && cms.blog?.postSlugs?.length
+                  ? liveBlogs.filter((b) => cms.blog.postSlugs.includes(b.slug))
+                  : liveBlogs;
+              return picked.length > 0 ? picked : liveBlogs;
+            })().map((blog) => (
               <div
                 key={blog.id}
-                className="bg-gradient-to-b from-white/[0.14] to-white/[0.06] backdrop-blur-md p-7 rounded-[22px] border border-amber-400/35 shadow-xl hover:border-amber-400/70 transition-all flex flex-col justify-between group"
+                className="bg-gradient-to-b from-white/[0.14] to-white/[0.06] backdrop-blur-md rounded-[22px] border border-amber-400/35 shadow-xl hover:border-amber-400/70 transition-all flex flex-col justify-between group overflow-hidden"
               >
-                <div className="mb-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-bold bg-amber-400/15 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
-                      {blog.category || "Admission Guide"}
-                    </span>
-                    <span className="text-xs text-purple-200 font-medium">Latest Post</span>
+                <div>
+                  {blog.image_url && (
+                    <div className="h-40 w-full overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={blog.image_url} alt={blog.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                    </div>
+                  )}
+                  <div className="p-7 pb-0 mb-6">
+                    <div className="flex items-center justify-between mb-4 gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-bold bg-amber-400/15 border border-amber-400/35 px-2.5 py-0.5 rounded-full">
+                        {blog.category || "Admission Guide"}
+                      </span>
+                      <span className="text-xs text-purple-200 font-medium">
+                        {blog.created_at
+                          ? new Date(blog.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+                          : "Latest Post"}
+                      </span>
+                    </div>
+                    <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug line-clamp-2">
+                      {blog.title}
+                    </h3>
+                    <p className="text-sm text-slate-200 leading-relaxed mb-4 line-clamp-3">
+                      {blog.excerpt || "Read our latest verified admission playbook and campus guide."}
+                    </p>
                   </div>
-                  <h3 className="font-serif text-xl font-bold text-white mb-3 leading-snug line-clamp-2">
-                    {blog.title}
-                  </h3>
-                  <p className="text-sm text-slate-200 leading-relaxed mb-4 line-clamp-3">
-                    {blog.excerpt || "Read our latest verified admission playbook and campus guide."}
-                  </p>
                 </div>
-                <div className="flex items-center justify-between pt-5 border-t border-white/10">
+                <div className="flex items-center justify-between px-7 pb-7 pt-5 border-t border-white/10">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-400 text-white font-bold flex items-center justify-center flex-shrink-0 shadow-md text-xs">
                       {(blog.author_name || "PE").slice(0, 2).toUpperCase()}
@@ -641,6 +684,7 @@ export default function HomeAdditionalSections() {
                 </div>
               </div>
             ))}
+            {liveBlogs.length === 0 && (<>
             <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-amber-400/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
@@ -745,6 +789,7 @@ export default function HomeAdditionalSections() {
                 </Link>
               </div>
             </div>
+            </>)}
           </div>
         </div>
       </section>

@@ -402,7 +402,7 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
     let active = true;
     Promise.all([
       api.get("/superadmin/site-config/"),
-      api.get("/portal/blogs/").catch(() => ({ data: { results: [] } })),
+      api.get("/blogs/").catch(() => ({ data: { results: [] } })),
     ])
       .then(([scRes, blogRes]) => {
         if (!active) return;
@@ -787,7 +787,7 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
               <option value="compact">Listing cards: Compact (smaller)</option>
             </select>
           </div>
-          <InstitutionPickerBlock items={data.featured.items} onChange={(items) => setData({ ...data, featured: { ...data.featured, items } })} />
+          <InstitutionPickerBlock items={data.featured.items} onChange={(items) => setData({ ...data, featured: { ...data.featured, mode: items.length > 0 ? ("manual" as const) : data.featured.mode, items } })} />
         </div>
       )}
 
@@ -852,7 +852,7 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
               <option value="manual">Manual (Picked List)</option>
             </select>
           </div>
-          <InstitutionPickerBlock items={data.recommended.items} onChange={(items) => setData({ ...data, recommended: { ...data.recommended, items } })} />
+          <InstitutionPickerBlock items={data.recommended.items} onChange={(items) => setData({ ...data, recommended: { ...data.recommended, mode: items.length > 0 ? ("manual" as const) : data.recommended.mode, items } })} />
         </div>
       )}
 
