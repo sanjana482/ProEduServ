@@ -338,7 +338,7 @@ export const OneShotAndCommStudio: React.FC<{
           {/* FAQs Repeater */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <div className="w-full mb-1 text-[11px] text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5">Placeholders auto-apply to every state/city FAQ: <code>{location}</code>, <code>{state}</code>, <code>{city}</code>, <code>{type}</code>, <code>{category}</code>, <code>{count}</code>, <code>{year}</code></div>
+              <div className="w-full mb-1 text-[11px] text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5">Placeholders auto-apply to every state/city FAQ: <code>{"{location}"}</code>, <code>{"{state}"}</code>, <code>{"{city}"}</code>, <code>{"{type}"}</code>, <code>{"{category}"}</code>, <code>{"{count}"}</code>, <code>{"{year}"}</code></div>
               <DefaultField label="FAQs Section Heading Template" value={seoTpl.faqHeading} defaultValue={DEFAULT_SEO_TPL.faqHeading} onChange={(v) => setSeoTpl({ ...seoTpl, faqHeading: v })} />
               <button type="button" onClick={() => setSeoTpl({ ...seoTpl, faqs: [...(seoTpl.faqs || []), { q: '', a: '' }] })}
                 className="rounded-lg bg-purple-100 px-2.5 py-1 font-bold text-[#4F1D85] cursor-pointer shrink-0">+ Add FAQ</button>
