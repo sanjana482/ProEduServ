@@ -166,7 +166,7 @@ const ChildRepeater: React.FC<{
           )
         )}
         <div className="flex items-center gap-2">
-          <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs py-1.5 px-3 w-fit">
+          <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold transition cursor-pointer text-xs py-1.5 px-3 w-fit">
             {saving ? 'Saving...' : editingId !== null ? 'Save Changes' : '+ Add Row'}
           </button>
           {editingId !== null && (
@@ -260,7 +260,7 @@ export const InstitutionRepeaterEditor: React.FC<{
           >
             {tab === 'show-data' ? 'Back to Editor' : 'Show Data (Tables)'}
           </button>
-          <a href={previewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs py-1.5 px-3">
+          <a href={previewUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold transition cursor-pointer text-xs py-1.5 px-3">
             Preview Public Profile ↗
           </a>
           <button
@@ -861,11 +861,11 @@ export const InstitutionRepeaterEditor: React.FC<{
             </div>
             <div className="flex gap-2">
               {kind === 'college' && (
-                <button type="button" onClick={() => setTab('courses')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer text-xs py-1.5 px-3">
+                <button type="button" onClick={() => setTab('courses')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface-container-low border border-primary-container/20 text-primary hover:bg-surface-container font-semibold transition cursor-pointer text-xs py-1.5 px-3">
                   Edit Courses
                 </button>
               )}
-              <button type="button" onClick={() => setTab('fees')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold px-3.5 py-2 transition cursor-pointer text-xs py-1.5 px-3">
+              <button type="button" onClick={() => setTab('fees')} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold transition cursor-pointer text-xs py-1.5 px-3">
                 Edit Fees
               </button>
             </div>

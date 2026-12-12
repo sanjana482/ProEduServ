@@ -79,6 +79,8 @@ urlpatterns = [
 
     # Public Blogs, Landing Page SEO & Featured/Recommended Showcase
     path("blogs/", pv.public_blogs_list),
+    path("blogs/<slug:slug>/view/", pv.public_blog_track_view),
+    path("blogs/<slug:slug>/view", pv.public_blog_track_view),
     path("blogs/<slug:slug>/", pv.public_blog_detail),
     path("landing-page/", pv.public_landing_page_by_path),
     path("listing-seo/", pv.public_listing_seo),

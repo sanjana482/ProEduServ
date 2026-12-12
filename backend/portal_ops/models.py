@@ -265,8 +265,14 @@ class ContentItem(models.Model):
     author_name = models.CharField(max_length=120, blank=True, default="ProEduServ Editorial")
     status = models.CharField(max_length=20, default="published")  # draft | scheduled | published
     scheduled_at = models.DateTimeField(null=True, blank=True)
+    view_count = models.PositiveIntegerField(default=0)
+    extra_views = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def total_views(self) -> int:
+        return int(self.view_count or 0) + int(self.extra_views or 0)
 
     class Meta:
         ordering = ["-created_at"]

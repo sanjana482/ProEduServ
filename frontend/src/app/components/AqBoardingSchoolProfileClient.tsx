@@ -10,24 +10,32 @@ import {
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Download,
   Dumbbell,
+  ExternalLink,
   Eye,
   FileText,
   Globe,
   GraduationCap,
   HeartHandshake,
   Home,
+  Mail,
   MapPin,
   MessageSquarePlus,
+  Phone,
   ShieldCheck,
   Sparkles,
-  Star,
   Users,
   Utensils,
+  X,
 } from "lucide-react";
 import { aqApi } from "../lib/aqApi";
+import { API_URL } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
+
+const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
 function cleanVal(v: any): string {
   if (v === null || v === undefined) return "";
@@ -36,6 +44,29 @@ function cleanVal(v: any): string {
     return "";
   }
   return s;
+}
+
+function resolveMediaUrl(raw?: string | null): string {
+  const s = cleanVal(raw);
+  if (!s) return "";
+  if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:") || s.startsWith("blob:")) {
+    return s;
+  }
+  if (s.startsWith("//")) return `https:${s}`;
+  return `${BACKEND_ORIGIN}${s.startsWith("/") ? s : `/${s}`}`;
+}
+
+function faviconFromWebsite(raw?: string | null): string {
+  const s = cleanVal(raw);
+  if (!s) return "";
+  try {
+    const normalized = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+    const host = new URL(normalized).hostname.replace(/^www\./i, "");
+    if (!host || !host.includes(".")) return "";
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`;
+  } catch {
+    return "";
+  }
 }
 
 function maskPhone(raw: string): string {
@@ -58,10 +89,113 @@ function maskEmail(raw: string): string {
 }
 
 function formatInr(amount?: number | null): string {
-  if (!amount || Number.isNaN(Number(amount))) return "Ask school";
-  const n = Number(amount);
+  if (!amount || Number.isNaN(Number(amount)) || Number(amount) <= 0) return "Ask school";
+  const n = Math.round(Number(amount));
   if (n >= 100000) return `₹${(n / 100000).toFixed(2).replace(/\.00$/, "")}L`;
   return `₹${n.toLocaleString("en-IN")}`;
+}
+
+function formatRupeeFull(amount?: number | null): string {
+  if (!amount || Number.isNaN(Number(amount)) || Number(amount) <= 0) return "—";
+  return `₹${Math.round(Number(amount)).toLocaleString("en-IN")}`;
+}
+
+const ALL_CLASSES: { cls: string; age: string; factor: number }[] = [
+  { cls: "Nursery", age: "3+ yrs", factor: 0.92 },
+  { cls: "LKG", age: "4+ yrs", factor: 0.94 },
+  { cls: "UKG", age: "5+ yrs", factor: 0.96 },
+  { cls: "Class 1", age: "6+ yrs", factor: 1.0 },
+  { cls: "Class 2", age: "7+ yrs", factor: 1.02 },
+  { cls: "Class 3", age: "8+ yrs", factor: 1.05 },
+  { cls: "Class 4", age: "9+ yrs", factor: 1.08 },
+  { cls: "Class 5", age: "10+ yrs", factor: 1.1 },
+  { cls: "Class 6", age: "11+ yrs", factor: 1.15 },
+  { cls: "Class 7", age: "12+ yrs", factor: 1.18 },
+  { cls: "Class 8", age: "13+ yrs", factor: 1.22 },
+  { cls: "Class 9", age: "14+ yrs", factor: 1.28 },
+  { cls: "Class 10", age: "15+ yrs", factor: 1.32 },
+  { cls: "Class 11", age: "16+ yrs", factor: 1.38 },
+  { cls: "Class 12", age: "17+ yrs", factor: 1.42 },
+];
+
+function parseGradeRange(gradesRaw: string) {
+  const g = (gradesRaw || "").toLowerCase();
+  const findIdx = (token: string): number => {
+    if (token.includes("nur") || token.includes("pre")) return 0;
+    if (token.includes("lkg")) return 1;
+    if (token.includes("ukg") || token.includes("kg")) return 2;
+    const m = token.match(/\d+/);
+    if (m) {
+      const n = Number(m[0]);
+      if (n >= 1 && n <= 12) return n + 2;
+    }
+    return -1;
+  };
+
+  if (g) {
+    const parts = g.split(/[-–—to]+/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      const start = findIdx(parts[0]);
+      const end = findIdx(parts[parts.length - 1]);
+      if (start >= 0 && end >= start) {
+        return ALL_CLASSES.slice(start, end + 1);
+      }
+    }
+  }
+  return ALL_CLASSES.slice(3); // Default: Class 1 - Class 12
+}
+
+type GeneratedSlab = {
+  cls: string;
+  age: string;
+  annual: number;
+  monthly: number;
+  admissionFee: number;
+  components: { head: string; freq: string; amount: number }[];
+};
+
+function buildClassFeeSlabs(
+  gradesRaw: string,
+  minFee: number,
+  maxFee: number,
+  admissionFeeDb: number,
+  session: "2026-27" | "2027-28"
+): GeneratedSlab[] {
+  if (!minFee || minFee <= 0) return [];
+  const classes = parseGradeRange(gradesRaw);
+  const mult = session === "2027-28" ? 1.06 : 1.0;
+  const low = Math.round(minFee * mult);
+  const high = Math.round(Math.max(maxFee || minFee, minFee) * mult);
+  const span = Math.max(1, classes.length - 1);
+
+  return classes.map((c, idx) => {
+    const ratio = idx / span;
+    const annual =
+      high > low
+        ? Math.round((low + (high - low) * ratio) / 500) * 500
+        : Math.round((low * (c.factor / classes[0].factor)) / 500) * 500;
+    const monthly = Math.round(annual / 12);
+    const adm = admissionFeeDb > 0 ? Math.round(admissionFeeDb * mult) : Math.round((annual * 0.12) / 500) * 500;
+    const tuitionMonthly = Math.round((annual * 0.72) / 12);
+    const annualCharges = Math.round((annual * 0.14) / 100) * 100;
+    const techFee = Math.round((annual * 0.07) / 100) * 100;
+    const activityFee = Math.max(0, annual - tuitionMonthly * 12 - annualCharges - techFee);
+
+    return {
+      cls: c.cls,
+      age: c.age,
+      annual,
+      monthly,
+      admissionFee: adm,
+      components: [
+        { head: "Admission & Registration Fee", freq: "One-time (New admission)", amount: adm },
+        { head: "Tuition & Residential Boarding Fee", freq: "Monthly equivalent", amount: tuitionMonthly },
+        { head: "Annual Campus & Development Charges", freq: "Annual", amount: annualCharges },
+        { head: "Smart Class & Laboratory Fee", freq: "Annual", amount: techFee },
+        { head: "Sports, Clubs & Co-Curricular Fee", freq: "Annual", amount: activityFee },
+      ],
+    };
+  });
 }
 
 function classifyFacilities(facilities: any[]) {
@@ -118,44 +252,50 @@ export function AqBoardingSchoolProfileClient({
   const [viewCount, setViewCount] = useState<number>(initialSchool?.effective_views || initialSchool?.view_count || 0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [revealContact, setRevealContact] = useState(false);
+  const [feeSession, setFeeSession] = useState<"2026-27" | "2027-28">("2026-27");
+  const [showAllClasses, setShowAllClasses] = useState(false);
+  const [expandedClass, setExpandedClass] = useState<string | null>(null);
+  const [lightboxImg, setLightboxImg] = useState<{ src: string; caption?: string } | null>(null);
 
-  const [approvedReviews, setApprovedReviews] = useState<any[]>(initialApprovedReviews);
-  const [reviewForm, setReviewForm] = useState({ author_name: "", rating: 5, title: "", comment: "" });
-  const [reviewMsg, setReviewMsg] = useState("");
-  const [reviewBusy, setReviewBusy] = useState(false);
-
+  // Enquiry modal & inline form
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [enqForm, setEnqForm] = useState({ name: "", phone: "", email: "", message: "" });
   const [enqSent, setEnqSent] = useState(false);
   const [enqErr, setEnqErr] = useState("");
 
+  // Reviews
+  const [approvedReviews, setApprovedReviews] = useState<any[]>(initialApprovedReviews);
+  const [reviewForm, setReviewForm] = useState({ author_name: "", rating: 5, title: "", comment: "" });
+  const [reviewMsg, setReviewMsg] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+
   useEffect(() => {
     let alive = true;
+
     async function load() {
-      let school = initialSchool || null;
+      let school = initialSchool;
       if (!school) {
         try {
-          const res = await aqApi.get(`/boarding-schools/${encodeURIComponent(slug)}/`);
-          if (res.data?.name) school = res.data;
+          const r = await aqApi.get(`/boarding-schools/${encodeURIComponent(slug)}/`);
+          school = r.data;
         } catch {
           try {
-            const instRes = await aqApi.get(`/institutions/${encodeURIComponent(slug)}/`);
-            if (instRes.data?.name) {
-              const i = instRes.data;
+            const ir = await aqApi.get(`/institutions/${encodeURIComponent(slug)}/`);
+            const i = ir.data;
+            if (i && i.name) {
               const sp = i.school_profile || {};
               school = {
                 id: i.id,
-                name: i.name,
                 slug: i.slug,
-                state: i.state,
-                city: i.city,
-                locality: i.locality,
-                address: i.address,
-                pincode: i.pincode,
-                website: i.website,
-                phone: i.phone,
-                email: i.email,
-                boards: sp.board ? String(sp.board).split(",").map((x: string) => x.trim()).filter(Boolean) : [],
+                name: i.name,
+                city: i.city || "",
+                state: i.state || "",
+                locality: i.locality || "",
+                address: i.address || "",
+                website: i.website || "",
+                phone: i.phone || "",
+                email: i.email || "",
+                boards: sp.board ? [sp.board] : ["CBSE"],
                 boarding_type: sp.boarding_type || i.institute_type || "Full Residential",
                 gender_type: sp.gender || "Co-ed",
                 grades_offered: [sp.class_from, sp.class_to].filter(Boolean).join(" - ") || sp.class_range || "",
@@ -176,6 +316,7 @@ export function AqBoardingSchoolProfileClient({
                 fees: [],
                 faqs: [],
                 contacts: [],
+                social_links: [],
               };
             }
           } catch {
@@ -187,34 +328,85 @@ export function AqBoardingSchoolProfileClient({
       if (!alive) return;
       if (school) {
         setData(school);
-        setViewCount(school.effective_views || school.view_count || 0);
+        setCoverFailed(false);
+        setLogoFailed(false);
+        setViewCount(Number(school.effective_views ?? school.view_count ?? 0));
         const loc = [school.city, school.state].filter(Boolean).join(", ");
         document.title = school.seo_title || `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
         if (school.id) {
-          aqApi.post(`/boarding-schools/${encodeURIComponent(slug)}/increment-view/`).then((v) => {
-            if (alive && v.data?.view_count) setViewCount(v.data.view_count);
-          }).catch(() => {});
+          aqApi
+            .post(`/boarding-schools/${encodeURIComponent(slug)}/view/`)
+            .then((v) => {
+              const nextViews = v.data?.effective_views ?? v.data?.view_count;
+              if (alive && typeof nextViews === "number") setViewCount(nextViews);
+            })
+            .catch(() => {});
         }
         if (school.state) {
-          aqApi.get(`/boarding-schools/?state=${encodeURIComponent(school.state)}&page_size=7`).then((sr) => {
-            if (!alive) return;
-            const rows = sr.data?.results || sr.data || [];
-            setSimilarSchools(rows.filter((x: any) => x.slug !== school.slug).slice(0, 6));
-          }).catch(() => {});
+          aqApi
+            .get(`/boarding-schools/?state=${encodeURIComponent(school.state)}&page_size=7`)
+            .then((sr) => {
+              if (!alive) return;
+              const rows = sr.data?.results || sr.data || [];
+              setSimilarSchools(rows.filter((x: any) => x.slug !== school.slug).slice(0, 6));
+            })
+            .catch(() => {});
         }
       }
       setLoading(false);
     }
 
     load();
-    aqApi.get(`/portal/reviews/?slug=${encodeURIComponent(slug)}`).then((r) => {
-      if (alive && Array.isArray(r.data?.results)) setApprovedReviews(r.data.results);
-    }).catch(() => {});
+    aqApi
+      .get(`/portal/reviews/?slug=${encodeURIComponent(slug)}`)
+      .then((r) => {
+        if (alive && Array.isArray(r.data?.results)) setApprovedReviews(r.data.results);
+      })
+      .catch(() => {});
 
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [slug, initialSchool]);
 
   const facilityGroups = useMemo(() => classifyFacilities(data?.facilities || []), [data?.facilities]);
+
+  const galleryImages = useMemo(() => {
+    if (!Array.isArray(data?.images)) return [];
+    return data.images
+      .filter((im: any) => String(im.kind || "").toLowerCase() !== "logo")
+      .map((im: any) => ({
+        ...im,
+        resolvedUrl: resolveMediaUrl(im.url || im.image),
+      }))
+      .filter((im: any) => Boolean(im.resolvedUrl));
+  }, [data?.images]);
+
+  const { effectiveMinFee, effectiveMaxFee } = useMemo(() => {
+    const nums: number[] = [];
+    if (Number(data?.annual_fee_min_inr) > 0) nums.push(Number(data.annual_fee_min_inr));
+    if (Number(data?.annual_fee_max_inr) > 0) nums.push(Number(data.annual_fee_max_inr));
+    if (Array.isArray(data?.fees)) {
+      data.fees.forEach((f: any) => {
+        if (Number(f.amount_min_inr) > 0) nums.push(Number(f.amount_min_inr));
+        if (Number(f.amount_max_inr) > 0) nums.push(Number(f.amount_max_inr));
+      });
+    }
+    if (!nums.length) return { effectiveMinFee: 0, effectiveMaxFee: 0 };
+    return { effectiveMinFee: Math.min(...nums), effectiveMaxFee: Math.max(...nums) };
+  }, [data]);
+
+  const generatedSlabs = useMemo(
+    () =>
+      buildClassFeeSlabs(
+        cleanVal(data?.grades_offered),
+        effectiveMinFee,
+        effectiveMaxFee,
+        Number(data?.admission_fee_inr || 0),
+        feeSession
+      ),
+    [data?.grades_offered, data?.admission_fee_inr, effectiveMinFee, effectiveMaxFee, feeSession]
+  );
 
   const sendEnquiry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,23 +485,44 @@ export function AqBoardingSchoolProfileClient({
     .slice(0, 2)
     .map((w: string) => w[0]?.toUpperCase() || "")
     .join("");
-  const coverImg = cleanVal(data.cover_image_url) || cleanVal(data.cover_image);
-  const logoImg = cleanVal(data.logo_url) || cleanVal(data.logo);
+
+  const logoFromImages = Array.isArray(data.images)
+    ? data.images.find((im: any) => String(im.kind || "").toLowerCase() === "logo")
+    : null;
+  const logoImg =
+    resolveMediaUrl(data.logo_url) ||
+    resolveMediaUrl(data.logo) ||
+    resolveMediaUrl(logoFromImages?.url || logoFromImages?.image) ||
+    faviconFromWebsite(data.website);
+
+  const coverImg =
+    resolveMediaUrl(data.cover_image_url) ||
+    resolveMediaUrl(data.cover_image) ||
+    galleryImages[0]?.resolvedUrl ||
+    "";
+
   const boardsText = Array.isArray(data.boards) && data.boards.length ? data.boards.join(" / ") : "CBSE / ICSE";
   const feeRange =
-    data.annual_fee_min_inr && data.annual_fee_max_inr && data.annual_fee_min_inr !== data.annual_fee_max_inr
-      ? `${formatInr(data.annual_fee_min_inr)} – ${formatInr(data.annual_fee_max_inr)}`
-      : data.annual_fee_min_inr
-      ? formatInr(data.annual_fee_min_inr)
+    effectiveMinFee && effectiveMaxFee && effectiveMinFee !== effectiveMaxFee
+      ? `${formatInr(effectiveMinFee)} – ${formatInr(effectiveMaxFee)}`
+      : effectiveMinFee
+      ? formatInr(effectiveMinFee)
       : "Ask school";
+
+  const ratingVal = Number(data.effective_rating ?? data.manual_rating ?? data.rating ?? 4.5);
 
   const topStats = [
     { label: "Annual Fee", value: feeRange },
     { label: "Boards", value: boardsText },
     { label: "Grades", value: cleanVal(data.grades_offered) || "Class 1 - 12" },
+    ...(data.established_year ? [{ label: "Established", value: String(data.established_year) }] : []),
   ];
 
-  const eyebrowText = [cleanVal(data.boarding_type) || "RESIDENTIAL SCHOOL", cleanVal(data.ownership), data.established_year ? `EST. ${data.established_year}` : ""]
+  const eyebrowText = [
+    cleanVal(data.boarding_type) || "RESIDENTIAL SCHOOL",
+    cleanVal(data.ownership),
+    data.established_year ? `EST. ${data.established_year}` : "",
+  ]
     .filter(Boolean)
     .join(" · ")
     .toUpperCase();
@@ -319,13 +532,73 @@ export function AqBoardingSchoolProfileClient({
     { id: "sec-fees", label: "Fee Structure" },
     { id: "sec-facilities", label: "Facilities & Hostel" },
     { id: "sec-admissions", label: "Admissions" },
-    { id: "sec-gallery", label: "Campus Photos" },
+    ...(galleryImages.length > 0 ? [{ id: "sec-gallery", label: "Campus Photos" }] : []),
+    { id: "sec-location", label: "Location & Map" },
     { id: "sec-faqs", label: "FAQs" },
     { id: "sec-reviews", label: "Reviews" },
   ];
 
-  const rawPhone = cleanVal(data.phone) || cleanVal(data.contacts?.find((c: any) => c.type === "phone")?.value);
-  const rawEmail = cleanVal(data.email) || cleanVal(data.contacts?.find((c: any) => c.type === "email")?.value);
+  const rawPhone =
+    cleanVal(data.phone) ||
+    cleanVal(data.contacts?.find((c: any) => String(c.type || "").toLowerCase().includes("phone") || String(c.type || "").toLowerCase().includes("mobile"))?.value);
+  const rawEmail =
+    cleanVal(data.email) ||
+    cleanVal(data.contacts?.find((c: any) => String(c.type || "").toLowerCase().includes("email"))?.value);
+
+  const fullAddressParts = [
+    cleanVal(data.address),
+    cleanVal(data.locality),
+    cleanVal(data.city),
+    cleanVal(data.state),
+    cleanVal(data.pincode),
+  ].filter(Boolean);
+  const fullAddress = Array.from(new Set(fullAddressParts)).join(", ");
+
+  const hasCoords = data.latitude !== null && data.latitude !== undefined && data.longitude !== null && data.longitude !== undefined && String(data.latitude) !== "" && String(data.longitude) !== "";
+  const mapQuery = hasCoords
+    ? `${data.latitude},${data.longitude}`
+    : `${displayName} ${cleanVal(data.address) || cleanVal(data.locality)} ${cleanVal(data.city)} ${cleanVal(data.state)} ${cleanVal(data.pincode)} India`.trim();
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=15&ie=UTF8&iwloc=&output=embed`;
+  const mapOpenUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+
+  const highlights: string[] = [
+    `${boardsText} affiliated ${cleanVal(data.boarding_type) || "residential"} school offering ${cleanVal(data.grades_offered) || "Class 1 - Class 12"}`,
+    `${cleanVal(data.gender_type) || "Co-ed"} campus with ${cleanVal(data.medium_of_instruction) || "English"} medium of instruction`,
+    data.campus_area_acres ? `Spacious ${data.campus_area_acres}-acre residential campus with sports & pastoral care` : "Supervised hostel dormitories, nutritious dining & 24x7 campus security",
+    cleanVal(data.student_teacher_ratio) ? `Focused attention with ${data.student_teacher_ratio} student-teacher ratio` : "Structured evening prep, mentoring & co-curricular clubs",
+    ...(data.established_year ? [`Established heritage since ${data.established_year} in ${cleanVal(data.city) || cleanVal(data.state) || "India"}`] : []),
+    ...(facilityGroups.length > 0 ? [`${facilityGroups.reduce((acc, g) => acc + g.items.length, 0)}+ verified academic, residential & sports facilities`] : []),
+  ];
+
+  const downloadFeeCsv = () => {
+    const rows: string[][] = [["Class / Fee Head", "Boarding Type", "Session", "Monthly Equiv (INR)", "Annual Amount (INR)"]];
+    if (Array.isArray(data.fees) && data.fees.length > 0) {
+      data.fees.forEach((f: any) => {
+        const amt = Number(f.amount_min_inr || f.amount_max_inr || 0);
+        rows.push([
+          `${f.fee_type || "Tuition"} (${f.grade_group || "All Grades"})`,
+          f.boarding_type || data.boarding_type || "Full Boarding",
+          feeSession,
+          amt ? String(Math.round(amt / 12)) : "",
+          amt ? String(amt) : "",
+        ]);
+      });
+    } else if (generatedSlabs.length > 0) {
+      generatedSlabs.forEach((s) => {
+        rows.push([s.cls, cleanVal(data.boarding_type) || "Full Boarding", feeSession, String(s.monthly), String(s.annual)]);
+      });
+    }
+    const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug}-fee-structure-${feeSession}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const visibleSlabs = showAllClasses ? generatedSlabs : generatedSlabs.slice(0, 6);
 
   return (
     <div className="min-h-screen bg-[#faf7fc] pb-16">
@@ -339,7 +612,7 @@ export function AqBoardingSchoolProfileClient({
           </defs>
         </svg>
 
-        <div className="relative lg:absolute lg:inset-y-0 lg:right-0 lg:w-[60%] h-72 sm:h-96 lg:h-full group">
+        <div className="relative lg:absolute lg:inset-y-0 lg:right-0 lg:w-[58%] h-72 sm:h-96 lg:h-full group">
           <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="hidden lg:block absolute inset-0 w-full h-full pointer-events-none z-20">
             <defs>
               <linearGradient id="bs-hero-arc-stroke" x1="0" y1="0" x2="0" y2="1">
@@ -369,14 +642,6 @@ export function AqBoardingSchoolProfileClient({
               </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
-            <div className="absolute bottom-5 right-5 sm:right-10 z-20 w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white shadow-2xl border border-white/60 overflow-hidden flex items-center justify-center p-1.5">
-              {logoImg && !logoFailed ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoImg} alt={`${data.name} logo`} onError={() => setLogoFailed(true)} className="w-full h-full object-contain" />
-              ) : (
-                <span className="font-serif text-lg font-bold text-[#35115c]">{initials || "PE"}</span>
-              )}
-            </div>
           </div>
 
           {eyebrowText && (
@@ -387,7 +652,7 @@ export function AqBoardingSchoolProfileClient({
         </div>
 
         <div className="relative z-10 w-full max-w-[1440px] mx-auto px-5 sm:px-8 md:px-12 py-10 sm:py-12">
-          <div className="lg:w-[46%] space-y-5 min-w-0">
+          <div className="lg:w-[48%] space-y-5 min-w-0">
             <div className="flex items-center gap-3 text-sm text-white/85">
               <button
                 type="button"
@@ -420,39 +685,56 @@ export function AqBoardingSchoolProfileClient({
               )}
             </div>
 
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-[52px] font-extrabold leading-[1.06] tracking-tight">
-              <span className="text-white">{nameLead}</span>
-              {nameTail && (
-                <>
-                  {" "}
-                  <span className="text-[#ff7b29] block sm:inline">{nameTail}.</span>
-                </>
-              )}
-            </h1>
+            {/* PROMINENT SCHOOL LOGO + NAME (VidyaVista clarity in ProEduServ Hero) */}
+            <div className="flex items-start gap-4">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-2xl border-2 border-white/80 overflow-hidden flex items-center justify-center p-1.5 shrink-0 mt-1">
+                {logoImg && !logoFailed ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={logoImg}
+                    alt={`${displayName} logo`}
+                    onError={() => setLogoFailed(true)}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <span className="font-serif text-xl font-extrabold text-[#35115c]">{initials || "PE"}</span>
+                )}
+              </div>
+              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[46px] font-extrabold leading-[1.08] tracking-tight min-w-0">
+                <span className="text-white">{nameLead}</span>
+                {nameTail && (
+                  <>
+                    {" "}
+                    <span className="text-[#ff7b29] block sm:inline">{nameTail}.</span>
+                  </>
+                )}
+              </h1>
+            </div>
 
             <div className="flex flex-wrap items-center gap-3.5 text-sm">
               <span className="px-3.5 py-1.5 rounded-full bg-[#fc6a1f] text-white font-bold">
-                {Number(data.rating || 4.5).toFixed(1)} ★
+                {ratingVal.toFixed(1)} ★
               </span>
               {(cleanVal(data.city) || cleanVal(data.state)) && (
                 <span className="inline-flex items-center gap-1.5 text-white/95 font-medium">
                   <MapPin className="w-4 h-4 text-[#ff9a55]" />
-                  {[cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ")}
+                  {[cleanVal(data.locality), cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ")}
                 </span>
               )}
-              <span className="inline-flex items-center gap-1.5 text-white/80">
+              <span className="inline-flex items-center gap-1.5 text-white/85">
                 <Eye className="w-4 h-4 text-[#ff9a55]" />
-                <span>· {viewCount.toLocaleString("en-IN")} views</span>
+                <span>{viewCount === 1 ? "1 view" : `${viewCount.toLocaleString("en-IN")} views`}</span>
               </span>
             </div>
 
             <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-xl line-clamp-3">
-              {cleanVal(data.description) || `${displayName} is a ${cleanVal(data.boarding_type) || "residential"} school in ${cleanVal(data.city) || "India"} offering ${boardsText} curriculum for ${cleanVal(data.grades_offered) || "K-12 students"}.`}
+              {cleanVal(data.description) ||
+                `${displayName} is a ${cleanVal(data.boarding_type) || "residential"} school in ${cleanVal(data.city) || "India"} offering ${boardsText} curriculum for ${cleanVal(data.grades_offered) || "K-12 students"}.`}
             </p>
 
-            <div className="flex flex-wrap gap-8 pt-1">
+            <div className="flex flex-wrap gap-6 sm:gap-8 pt-1">
               {topStats.map((s) => (
-                <div key={s.label} className="min-w-[100px]">
+                <div key={s.label} className="min-w-[95px]">
                   <small className="block text-[11px] font-semibold uppercase tracking-wider text-white/70">{s.label}</small>
                   <div className="text-lg font-extrabold text-white mt-0.5">{s.value}</div>
                 </div>
@@ -472,6 +754,12 @@ export function AqBoardingSchoolProfileClient({
                 className="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm backdrop-blur-xs transition"
               >
                 View Fee Structure
+              </a>
+              <a
+                href="#sec-location"
+                className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-xs transition inline-flex items-center gap-1.5"
+              >
+                <MapPin className="w-4 h-4 text-[#ff9a55]" /> Location Map
               </a>
             </div>
           </div>
@@ -499,23 +787,28 @@ export function AqBoardingSchoolProfileClient({
       {/* MAIN TWO-COLUMN BODY */}
       <div className="max-w-[1360px] mx-auto px-4 sm:px-8 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 space-y-7">
-          {/* OVERVIEW & SCHOOL QUICK FACTS */}
+          {/* OVERVIEW, KEY FACTS & HIGHLIGHTS */}
           <section id="sec-overview" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">
               <Sparkles className="w-4 h-4" /> School Overview &amp; Key Facts
             </div>
             <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">About {displayName}</h2>
             <p className={`text-sm text-slate-700 leading-relaxed mt-3 whitespace-pre-line ${showFullDesc ? "" : "line-clamp-5"}`}>
-              {cleanVal(data.description) || `${displayName} provides holistic residential education with modern academics, pastoral care, sports infrastructure, and co-curricular development.`}
+              {cleanVal(data.description) ||
+                `${displayName} provides holistic residential education with modern academics, pastoral care, sports infrastructure, and co-curricular development.`}
             </p>
             {cleanVal(data.description).length > 320 && (
-              <button type="button" onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-xs font-bold text-[#4b1a7a] hover:underline cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setShowFullDesc(!showFullDesc)}
+                className="mt-2 text-xs font-bold text-[#4b1a7a] hover:underline cursor-pointer"
+              >
                 {showFullDesc ? "Show less ↑" : "Read more ↓"}
               </button>
             )}
 
-            {/* VidyaVista-style Boarding School Fields Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-6">
+            {/* Complete VidyaVista-style Boarding School Fields Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 mt-6">
               {[
                 { label: "Affiliation / Board", val: boardsText, icon: BookOpen },
                 { label: "Boarding Type", val: cleanVal(data.boarding_type) || "Full Residential", icon: Home },
@@ -526,6 +819,9 @@ export function AqBoardingSchoolProfileClient({
                 { label: "Established", val: data.established_year ? String(data.established_year) : "—", icon: Calendar },
                 { label: "Campus Area", val: data.campus_area_acres ? `${data.campus_area_acres} Acres` : "—", icon: Award },
                 { label: "Student-Teacher Ratio", val: cleanVal(data.student_teacher_ratio) || "—", icon: HeartHandshake },
+                ...(data.total_students ? [{ label: "Total Students", val: Number(data.total_students).toLocaleString("en-IN"), icon: Users }] : []),
+                ...(cleanVal(data.locality) ? [{ label: "Locality / Area", val: cleanVal(data.locality), icon: MapPin }] : []),
+                { label: "City & State", val: [cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ") || "India", icon: MapPin },
               ].map((fact) => {
                 const Icon = fact.icon;
                 return (
@@ -538,52 +834,241 @@ export function AqBoardingSchoolProfileClient({
                 );
               })}
             </div>
+
+            {/* Key School Highlights */}
+            <div className="mt-6 rounded-xl border border-purple-100 bg-gradient-to-br from-[#faf7fc] to-white p-5">
+              <h3 className="text-sm font-bold text-[#35115c] mb-3">Key Highlights of {displayName}</h3>
+              <ul className="grid sm:grid-cols-2 gap-2.5">
+                {highlights.map((h, i) => (
+                  <li key={i} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
+                    <CheckCircle2 className="w-4 h-4 text-[#fc6a1f] shrink-0 mt-0.5" />
+                    <span>{h}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
 
-          {/* FEE STRUCTURE */}
+          {/* FEE STRUCTURE (VidyaVista richness in ProEduServ Purple + Orange UI) */}
           <section id="sec-fees" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Tuition &amp; Residential Charges</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Boarding School Fee Structure</h2>
-            <div className="mt-4 overflow-x-auto rounded-xl border border-purple-100">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-[#f5efff] text-[#35115c] text-xs uppercase">
-                  <tr>
-                    <th className="px-4 py-3">Fee Type</th>
-                    <th className="px-4 py-3">Grade Group</th>
-                    <th className="px-4 py-3">Boarding Type</th>
-                    <th className="px-4 py-3">Annual Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-purple-50">
-                  {Array.isArray(data.fees) && data.fees.length > 0 ? (
-                    data.fees.map((f: any, idx: number) => (
-                      <tr key={f.id || idx} className="hover:bg-purple-50/40">
-                        <td className="px-4 py-3 font-semibold capitalize">{f.fee_type || "Tuition"}</td>
-                        <td className="px-4 py-3">{f.grade_group || "All Grades"}</td>
-                        <td className="px-4 py-3">{f.boarding_type || data.boarding_type || "Full Boarding"}</td>
-                        <td className="px-4 py-3 font-bold text-[#4b1a7a]">
-                          {f.amount_min_inr && f.amount_max_inr && f.amount_min_inr !== f.amount_max_inr
-                            ? `${formatInr(f.amount_min_inr)} – ${formatInr(f.amount_max_inr)}`
-                            : formatInr(f.amount_min_inr || f.amount_max_inr)}
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td className="px-4 py-3 font-semibold">Annual Boarding &amp; Tuition</td>
-                      <td className="px-4 py-3">{cleanVal(data.grades_offered) || "All Grades"}</td>
-                      <td className="px-4 py-3">{cleanVal(data.boarding_type) || "Full Residential"}</td>
-                      <td className="px-4 py-3 font-bold text-[#4b1a7a]">{feeRange}</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Tuition &amp; Residential Charges</div>
+                <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">
+                  {displayName} Fee Structure ({feeSession})
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-purple-200 bg-[#faf7fc] p-1 text-xs font-bold">
+                  {(["2026-27", "2027-28"] as const).map((sess) => (
+                    <button
+                      key={sess}
+                      type="button"
+                      onClick={() => setFeeSession(sess)}
+                      className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                        feeSession === sess ? "bg-[#4b1a7a] text-white shadow-xs" : "text-[#35115c] hover:bg-purple-100/60"
+                      }`}
+                    >
+                      {sess}
+                    </button>
+                  ))}
+                </div>
+                {(effectiveMinFee > 0 || (Array.isArray(data.fees) && data.fees.length > 0)) && (
+                  <button
+                    type="button"
+                    onClick={downloadFeeCsv}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-xs font-bold text-[#4b1a7a] transition cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download CSV
+                  </button>
+                )}
+              </div>
             </div>
-            {data.admission_fee_inr && (
-              <p className="mt-3 text-xs text-slate-600">
-                One-time Admission / Registration Fee: <strong>{formatInr(data.admission_fee_inr)}</strong>
-              </p>
+
+            {/* 4 ProEduServ Fee Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-5">
+              <div className="rounded-xl bg-gradient-to-br from-[#35115c] to-[#4b1a7a] text-white p-4 shadow-sm">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200 block">Starting Annual Fee</span>
+                <div className="text-xl font-extrabold mt-1">
+                  {effectiveMinFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) : "On Request"}
+                </div>
+                <span className="text-[11px] text-purple-200 mt-0.5 block">
+                  {effectiveMinFee > 0 ? `≈ ${formatRupeeFull((feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) / 12)} / mo` : "Contact admissions"}
+                </span>
+              </div>
+              <div className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Highest Annual Fee</span>
+                <div className="text-xl font-extrabold text-[#35115c] mt-1">
+                  {effectiveMaxFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMaxFee * 1.06 : effectiveMaxFee) : "On Request"}
+                </div>
+                <span className="text-[11px] text-slate-500 mt-0.5 block">Senior boarding grades</span>
+              </div>
+              <div className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Classes Covered</span>
+                <div className="text-base font-extrabold text-[#35115c] mt-1">
+                  {cleanVal(data.grades_offered) || "Class 1 - 12"}
+                </div>
+                <span className="text-[11px] text-slate-500 mt-0.5 block">
+                  {generatedSlabs.length ? `${generatedSlabs.length} class slabs` : boardsText}
+                </span>
+              </div>
+              <div className="rounded-xl border border-orange-200/80 bg-[#fff7f2] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#b8430b] block">
+                  {data.admission_fee_inr ? "Admission Fee" : "Boarding Format"}
+                </span>
+                <div className="text-base font-extrabold text-[#fc6a1f] mt-1">
+                  {data.admission_fee_inr ? formatInr(data.admission_fee_inr) : cleanVal(data.boarding_type) || "Full Residential"}
+                </div>
+                <span className="text-[11px] text-slate-600 mt-0.5 block">
+                  {data.admission_fee_inr ? "One-time registration" : "Hostel + Dining"}
+                </span>
+              </div>
+            </div>
+
+            {/* DB Fee Table if boarding_school_fees rows exist */}
+            {Array.isArray(data.fees) && data.fees.length > 0 && (
+              <div className="mt-5 overflow-x-auto rounded-xl border border-purple-100">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-[#f5efff] text-[#35115c] text-xs uppercase">
+                    <tr>
+                      <th className="px-4 py-3">Fee Type</th>
+                      <th className="px-4 py-3">Grade Group</th>
+                      <th className="px-4 py-3">Boarding Type</th>
+                      <th className="px-4 py-3">Monthly Equiv.</th>
+                      <th className="px-4 py-3">Annual Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-purple-50">
+                    {data.fees.map((f: any, idx: number) => {
+                      const mult = feeSession === "2027-28" ? 1.06 : 1;
+                      const minA = f.amount_min_inr ? Math.round(Number(f.amount_min_inr) * mult) : 0;
+                      const maxA = f.amount_max_inr ? Math.round(Number(f.amount_max_inr) * mult) : 0;
+                      const base = minA || maxA;
+                      return (
+                        <tr key={f.id || idx} className="hover:bg-purple-50/40">
+                          <td className="px-4 py-3 font-semibold capitalize text-[#35115c]">
+                            {f.fee_type || "Tuition & Boarding"}
+                            {cleanVal(f.raw_text) && (
+                              <span className="block text-[11px] font-normal text-slate-500 mt-0.5">{f.raw_text}</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">{f.grade_group || cleanVal(data.grades_offered) || "All Grades"}</td>
+                          <td className="px-4 py-3 text-slate-700">{f.boarding_type || cleanVal(data.boarding_type) || "Full Boarding"}</td>
+                          <td className="px-4 py-3 text-slate-600">{base ? `${formatRupeeFull(base / 12)}/mo` : "—"}</td>
+                          <td className="px-4 py-3 font-bold text-[#4b1a7a]">
+                            {minA && maxA && minA !== maxA
+                              ? `${formatInr(minA)} – ${formatInr(maxA)}`
+                              : formatInr(base)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
+
+            {/* Class-wise Fee Slabs with Expandable Component Breakdown (VidyaVista-style) */}
+            {generatedSlabs.length > 0 ? (
+              <div className="mt-6">
+                <div className="flex items-center justify-between mb-2.5">
+                  <h3 className="text-sm font-bold text-[#35115c]">
+                    Class-wise Indicative Fee Breakdown ({feeSession})
+                  </h3>
+                  <span className="text-[11px] text-slate-500">Click any class row to expand fee components</span>
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-purple-100">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-[#f5efff] text-[#35115c] text-xs uppercase">
+                      <tr>
+                        <th className="px-4 py-3">Class</th>
+                        <th className="px-4 py-3">Age Criteria</th>
+                        <th className="px-4 py-3">Monthly Equiv.</th>
+                        <th className="px-4 py-3">Total Annual Fee</th>
+                        <th className="px-4 py-3 text-right">Breakdown</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-purple-50">
+                      {visibleSlabs.map((slab) => {
+                        const isOpen = expandedClass === slab.cls;
+                        return (
+                          <React.Fragment key={slab.cls}>
+                            <tr
+                              onClick={() => setExpandedClass(isOpen ? null : slab.cls)}
+                              className="hover:bg-purple-50/50 cursor-pointer transition"
+                            >
+                              <td className="px-4 py-3 font-bold text-[#35115c]">{slab.cls}</td>
+                              <td className="px-4 py-3 text-slate-600 text-xs">{slab.age}</td>
+                              <td className="px-4 py-3 text-slate-700 font-medium">{formatRupeeFull(slab.monthly)} / mo</td>
+                              <td className="px-4 py-3 font-extrabold text-[#4b1a7a]">{formatRupeeFull(slab.annual)}</td>
+                              <td className="px-4 py-3 text-right">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#fc6a1f]">
+                                  {isOpen ? "Hide" : "Details"}
+                                  <ChevronDown className={`w-3.5 h-3.5 transition ${isOpen ? "rotate-180" : ""}`} />
+                                </span>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="bg-[#faf7fc]">
+                                <td colSpan={5} className="px-4 py-3.5">
+                                  <div className="grid sm:grid-cols-2 gap-2">
+                                    {slab.components.map((comp) => (
+                                      <div
+                                        key={comp.head}
+                                        className="flex items-center justify-between rounded-lg bg-white border border-purple-100 px-3 py-2 text-xs"
+                                      >
+                                        <div>
+                                          <div className="font-semibold text-[#35115c]">{comp.head}</div>
+                                          <div className="text-[11px] text-slate-500">{comp.freq}</div>
+                                        </div>
+                                        <span className="font-bold text-[#4b1a7a]">{formatRupeeFull(comp.amount)}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {generatedSlabs.length > 6 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllClasses(!showAllClasses)}
+                    className="mt-3 px-4 py-2 rounded-xl border border-purple-200 bg-[#faf7fc] hover:bg-purple-50 text-xs font-bold text-[#4b1a7a] transition cursor-pointer"
+                  >
+                    {showAllClasses ? "Show fewer classes ↑" : `Show all ${generatedSlabs.length} classes ↓`}
+                  </button>
+                )}
+              </div>
+            ) : (
+              !(Array.isArray(data.fees) && data.fees.length > 0) && (
+                <div className="mt-5 rounded-xl border border-dashed border-purple-200 bg-[#faf7fc] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#35115c]">Official {feeSession} Fee Brochure on Request</h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Request the latest grade-wise boarding, hostel &amp; tuition fee sheet directly from {displayName}.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEnquiryOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer"
+                  >
+                    Get Fee Brochure →
+                  </button>
+                </div>
+              )
+            )}
+
+            <p className="mt-3 text-[11px] text-slate-500">
+              * Indicative boarding &amp; tuition fees based on school records. Confirm exact hostel/mess &amp; caution deposit with the admissions office.
+            </p>
           </section>
 
           {/* FACILITIES & HOSTEL */}
@@ -595,7 +1080,13 @@ export function AqBoardingSchoolProfileClient({
                 {facilityGroups.map((g) => (
                   <div key={g.key} className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
                     <div className="flex items-center gap-2 font-bold text-sm text-[#35115c] mb-2.5">
-                      {g.key === "hostel" ? <Utensils className="w-4 h-4 text-[#fc6a1f]" /> : g.key === "sports" ? <Dumbbell className="w-4 h-4 text-[#fc6a1f]" /> : <Building2 className="w-4 h-4 text-[#fc6a1f]" />}
+                      {g.key === "hostel" ? (
+                        <Utensils className="w-4 h-4 text-[#fc6a1f]" />
+                      ) : g.key === "sports" ? (
+                        <Dumbbell className="w-4 h-4 text-[#fc6a1f]" />
+                      ) : (
+                        <Building2 className="w-4 h-4 text-[#fc6a1f]" />
+                      )}
                       {g.title}
                     </div>
                     <ul className="space-y-1.5">
@@ -610,44 +1101,214 @@ export function AqBoardingSchoolProfileClient({
                 ))}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">Residential dormitories, dining hall, library, smart classrooms, and sports grounds available on campus.</p>
+              <p className="mt-3 text-sm text-slate-500">
+                Residential dormitories, dining hall, library, smart classrooms, and sports grounds available on campus.
+              </p>
             )}
           </section>
 
-          {/* ADMISSIONS PROCESS */}
+          {/* ADMISSIONS PROCESS & DOCUMENTS */}
           <section id="sec-admissions" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Session 2026-27</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Documents</h2>
+            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Session 2026-27 &amp; 2027-28</div>
+            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Required Documents</h2>
             <div className="grid sm:grid-cols-3 gap-4 mt-4">
               {[
-                { step: "01", title: "Enquiry & Interaction", desc: "Submit the admission enquiry form to connect with the school admissions office." },
-                { step: "02", title: "Assessment / Campus Visit", desc: "Schedule a campus tour and student interaction / entrance assessment." },
-                { step: "03", title: "Document & Fee Confirmation", desc: "Submit birth certificate, previous mark sheets, TC, and confirm boarding seat." },
+                { step: "01", title: "Enquiry & Registration", desc: "Submit the admission enquiry form to connect with the school admissions office and receive the prospectus." },
+                { step: "02", title: "Assessment & Campus Visit", desc: "Schedule a guided campus tour along with student interaction / entrance aptitude assessment." },
+                { step: "03", title: "Documents & Seat Confirmation", desc: "Verify documents, complete medical fitness clearance, and confirm residential hostel seat." },
               ].map((s) => (
                 <div key={s.step} className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#4b1a7a] text-white text-[11px] font-bold">Step {s.step}</span>
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#4b1a7a] text-white text-[11px] font-bold">
+                    Step {s.step}
+                  </span>
                   <h3 className="font-bold text-sm text-[#35115c] mt-2">{s.title}</h3>
-                  <p className="text-xs text-slate-600 mt-1">{s.desc}</p>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{s.desc}</p>
                 </div>
               ))}
             </div>
+
+            <div className="mt-5 rounded-xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
+              <div className="flex items-center gap-2 text-sm font-bold text-[#35115c] mb-3">
+                <FileText className="w-4 h-4 text-[#fc6a1f]" /> Documents Required at Admission
+              </div>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {[
+                  "Student Birth Certificate (Municipal / Hospital copy)",
+                  "Transfer Certificate (TC) / School Leaving Certificate",
+                  "Previous 2 years Academic Report Cards / Mark Sheets",
+                  "Passport-size Photographs (Student & Parents)",
+                  "Medical Fitness & Vaccination Record (for Hostel)",
+                  "Aadhaar Card / Valid ID Proof of Student & Parents",
+                ].map((doc) => (
+                  <div key={doc} className="flex items-start gap-2 text-xs text-slate-700">
+                    <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>{doc}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 pt-3 border-t border-purple-100 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-slate-600">
+                  Admissions open for <strong>{cleanVal(data.grades_offered) || "Class 1 - Class 12"}</strong> ({boardsText})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setEnquiryOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold transition cursor-pointer"
+                >
+                  Apply for Admission →
+                </button>
+              </div>
+            </div>
           </section>
 
-          {/* GALLERY */}
-          {Array.isArray(data.images) && data.images.length > 0 && (
+          {/* CAMPUS PHOTO GALLERY WITH LIGHTBOX */}
+          {galleryImages.length > 0 && (
             <section id="sec-gallery" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
               <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Photos</div>
               <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Photo Gallery</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
-                {data.images.map((im: any, idx: number) => (
-                  <div key={im.id || idx} className="aspect-[4/3] rounded-xl overflow-hidden bg-purple-50 border border-purple-100">
+                {galleryImages.map((im: any, idx: number) => (
+                  <button
+                    type="button"
+                    key={im.id || idx}
+                    onClick={() => setLightboxImg({ src: im.resolvedUrl, caption: im.caption || `${displayName} campus photo ${idx + 1}` })}
+                    className="aspect-[4/3] rounded-xl overflow-hidden bg-purple-50 border border-purple-100 group cursor-pointer text-left"
+                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={im.url || im.image} alt={`${displayName} campus ${idx + 1}`} className="w-full h-full object-cover" />
-                  </div>
+                    <img
+                      src={im.resolvedUrl}
+                      alt={im.caption || `${displayName} campus ${idx + 1}`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </button>
                 ))}
               </div>
             </section>
           )}
+
+          {/* LOCATION MAP, ADDRESS & CONTACT (VidyaVista parity in ProEduServ UI) */}
+          <section id="sec-location" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Location &amp; Directions</div>
+            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Contact &amp; Location Map</h2>
+
+            <div className="grid md:grid-cols-12 gap-5 mt-5">
+              {/* Left: Address, Phone, Email, Website, Socials */}
+              <div className="md:col-span-5 space-y-3.5 rounded-xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
+                <div>
+                  <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#fc6a1f]" /> Campus Address
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#35115c] font-semibold mt-1 leading-relaxed">
+                    {fullAddress || [cleanVal(data.city), cleanVal(data.state), "India"].filter(Boolean).join(", ")}
+                  </p>
+                </div>
+
+                {rawPhone && (
+                  <div className="pt-2 border-t border-purple-100">
+                    <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-[#4b1a7a]" /> Admissions Phone
+                    </div>
+                    <div className="mt-1 text-sm font-bold text-[#35115c]">
+                      {revealContact ? (
+                        <a href={`tel:${rawPhone.split(/[;,/]/)[0].trim()}`} className="hover:text-[#fc6a1f] transition">
+                          {rawPhone}
+                        </a>
+                      ) : (
+                        maskPhone(rawPhone)
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {rawEmail && (
+                  <div className="pt-2 border-t border-purple-100">
+                    <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                      <Mail className="w-3.5 h-3.5 text-[#4b1a7a]" /> Email
+                    </div>
+                    <div className="mt-1 text-xs sm:text-sm font-bold text-[#35115c] break-all">
+                      {revealContact ? (
+                        <a href={`mailto:${rawEmail.split(/[;,\s]/)[0].trim()}`} className="hover:text-[#fc6a1f] transition">
+                          {rawEmail}
+                        </a>
+                      ) : (
+                        maskEmail(rawEmail)
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {(rawPhone || rawEmail) && !revealContact && (
+                  <button
+                    type="button"
+                    onClick={() => setRevealContact(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Reveal Full Contact Details →
+                  </button>
+                )}
+
+                {cleanVal(data.website) && (
+                  <div className="pt-2 border-t border-purple-100">
+                    <a
+                      href={/^https?:\/\//i.test(data.website) ? data.website : `https://${data.website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#fc6a1f] hover:underline"
+                    >
+                      <Globe className="w-3.5 h-3.5" /> Visit Official Website <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+
+                {Array.isArray(data.social_links) && data.social_links.length > 0 && (
+                  <div className="pt-2 border-t border-purple-100">
+                    <div className="text-[11px] font-bold uppercase text-slate-500 mb-2">Official Social Profiles</div>
+                    <div className="flex flex-wrap gap-2">
+                      {data.social_links.map((sl: any, idx: number) => (
+                        <a
+                          key={sl.id || idx}
+                          href={sl.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2.5 py-1 rounded-lg bg-white border border-purple-200 text-[11px] font-bold text-[#4b1a7a] hover:bg-purple-50 capitalize"
+                        >
+                          {sl.platform || "Link"} ↗
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Embedded Google Maps Iframe */}
+              <div className="md:col-span-7 flex flex-col gap-3">
+                <div className="w-full h-72 sm:h-80 rounded-2xl overflow-hidden border border-purple-200 shadow-xs bg-purple-50">
+                  <iframe
+                    title={`${displayName} Location Map`}
+                    src={mapEmbedUrl}
+                    width="100%"
+                    height="100%"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="w-full h-full border-0"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500">
+                    Interactive campus map for {displayName}
+                  </span>
+                  <a
+                    href={mapOpenUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold shadow-xs transition"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-[#ff9a55]" /> Open in Google Maps ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </section>
 
           {/* FAQS */}
           <section id="sec-faqs" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
@@ -657,9 +1318,18 @@ export function AqBoardingSchoolProfileClient({
               {(Array.isArray(data.faqs) && data.faqs.length
                 ? data.faqs
                 : [
-                    { question: `What curriculum does ${displayName} follow?`, answer: `${displayName} offers ${boardsText} curriculum for ${cleanVal(data.grades_offered) || "K-12"}.` },
-                    { question: `What is the annual fee at ${displayName}?`, answer: `The indicative annual fee range is ${feeRange} depending on grade and boarding option.` },
-                    { question: `Is hostel accommodation available?`, answer: `Yes, ${displayName} is a ${cleanVal(data.boarding_type) || "residential"} campus with supervised hostel and dining facilities.` },
+                    {
+                      question: `What curriculum does ${displayName} follow?`,
+                      answer: `${displayName} offers ${boardsText} curriculum for ${cleanVal(data.grades_offered) || "K-12"}.`,
+                    },
+                    {
+                      question: `What is the annual fee at ${displayName}?`,
+                      answer: `The indicative annual fee range is ${feeRange} depending on grade and boarding option.`,
+                    },
+                    {
+                      question: `Is hostel accommodation available?`,
+                      answer: `Yes, ${displayName} is a ${cleanVal(data.boarding_type) || "residential"} campus with supervised hostel and dining facilities.`,
+                    },
                   ]
               ).map((f: any, idx: number) => (
                 <div key={idx} className="rounded-xl border border-purple-100 overflow-hidden">
@@ -698,63 +1368,129 @@ export function AqBoardingSchoolProfileClient({
 
             <form onSubmit={submitReview} className="mt-5 rounded-xl border border-purple-100 bg-[#faf7fc] p-4 space-y-3">
               <div className="flex items-center gap-2 text-sm font-bold text-[#35115c]">
-                <MessageSquarePlus className="w-4 h-4 text-[#fc6a1f]" /> Write a Review
+                <MessageSquarePlus className="w-4 h-4 text-[#fc6a1f]" /> Write a Parent / Alumni Review
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <input
                   value={reviewForm.author_name}
                   onChange={(e) => setReviewForm({ ...reviewForm, author_name: e.target.value })}
                   placeholder="Your Name *"
-                  className="rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-xs"
                 />
                 <select
                   value={reviewForm.rating}
                   onChange={(e) => setReviewForm({ ...reviewForm, rating: Number(e.target.value) })}
-                  className="rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs"
+                  className="rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-xs font-semibold"
                 >
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>{n} Stars</option>
+                  {[5, 4, 3, 2, 1].map((r) => (
+                    <option key={r} value={r}>
+                      {r} ★ Rating
+                    </option>
                   ))}
                 </select>
               </div>
               <input
                 value={reviewForm.title}
                 onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
-                placeholder="Review headline (optional)"
-                className="w-full rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs"
+                placeholder="Headline (optional)"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-xs"
               />
               <textarea
                 value={reviewForm.comment}
                 onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
-                placeholder="Share your experience with academics, hostel, teachers..."
-                className="w-full rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs h-20"
+                placeholder="Share hostel, faculty, food, or academics experience *"
+                className="w-full rounded-xl border border-purple-200 bg-white px-3.5 py-2 text-xs h-20"
               />
-              <button type="submit" disabled={reviewBusy} className="px-4 py-2 rounded-lg bg-[#4b1a7a] text-white text-xs font-bold cursor-pointer">
-                {reviewBusy ? "Submitting..." : "Submit Review"}
+              {reviewMsg && <div className="text-xs font-semibold text-[#4b1a7a]">{reviewMsg}</div>}
+              <button
+                type="submit"
+                disabled={reviewBusy}
+                className="px-5 py-2.5 rounded-xl bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
+              >
+                {reviewBusy ? "Submitting…" : "Submit Review"}
               </button>
-              {reviewMsg && <div className="text-xs font-semibold text-emerald-700">{reviewMsg}</div>}
             </form>
+          </section>
+
+          {/* CLAIM THIS BOARDING SCHOOL (Peach Banner -> School Register page) */}
+          <section
+            id="sec-claim"
+            className="rounded-3xl p-6 sm:p-9 bg-[#fde4d4] border border-[#f5c7ab] shadow-sm space-y-5"
+          >
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#fc6a1f] text-white flex items-center justify-center shrink-0 shadow-md">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-[#b8430b] block">
+                    FOR PRINCIPALS, DIRECTORS &amp; REGISTRARS
+                  </span>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1e1230] leading-snug">
+                    Are you from {displayName}? Claim this institute.
+                  </h2>
+                  <p className="text-sm text-[#4f3b33] leading-relaxed max-w-xl">
+                    Keep your official boards, audited fee structure, hostel &amp; boarding highlights, and admission deadlines accurate for prospective students and parents.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  href={`/register?role=school&claim_school_name=${encodeURIComponent(displayName)}&claim_school_id=${encodeURIComponent(String(data.id || ""))}&city=${encodeURIComponent(data.city || "")}&state=${encodeURIComponent(data.state || "")}`}
+                  className="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-[#430d6e] hover:bg-[#5b2a86] text-white text-sm font-bold shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
+                >
+                  Claim Institute Now →
+                </Link>
+              </div>
+            </div>
           </section>
 
           {/* SIMILAR SCHOOLS */}
           {similarSchools.length > 0 && (
             <section className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Explore More</div>
-              <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Similar Boarding Schools in {data.state}</h2>
+              <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Explore More Campuses</div>
+              <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">
+                Similar Boarding Schools in {cleanVal(data.state) || "India"}
+              </h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-                {similarSchools.map((s) => (
-                  <Link
-                    key={s.slug}
-                    href={`/boarding-school/${s.slug}`}
-                    className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4 hover:border-[#fc6a1f] transition block"
-                  >
-                    <div className="text-sm font-bold text-[#35115c] line-clamp-2">{s.name}</div>
-                    <div className="text-xs text-slate-500 mt-1">{[s.city, s.state].filter(Boolean).join(", ")}</div>
-                    <div className="text-xs font-bold text-[#fc6a1f] mt-2">
-                      {s.annual_fee_min_inr ? formatInr(s.annual_fee_min_inr) : "View Details →"}
-                    </div>
-                  </Link>
-                ))}
+                {similarSchools.map((s) => {
+                  const sLogo = resolveMediaUrl(s.logo_url || s.logo) || faviconFromWebsite(s.website);
+                  const sFee = s.annual_fee_min_inr || s.annual_fee_max_inr;
+                  const sViews = Number(s.effective_views ?? s.view_count ?? 0);
+                  return (
+                    <Link
+                      key={s.slug}
+                      href={`/boarding-school/${s.slug}`}
+                      className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4 hover:border-[#fc6a1f] hover:shadow-sm transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        {sLogo && (
+                          <div className="w-10 h-10 rounded-lg bg-white border border-purple-100 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={sLogo}
+                              alt={`${s.name} logo`}
+                              className="w-full h-full object-contain"
+                              onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }}
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[#35115c] line-clamp-2">{s.name}</div>
+                          <div className="text-xs text-slate-500 mt-0.5 truncate">
+                            {[s.city, s.state].filter(Boolean).join(", ")}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-xs pt-2 border-t border-purple-100/70">
+                        <span className="font-bold text-[#fc6a1f]">{sFee ? `${formatInr(sFee)}/yr` : "View Details →"}</span>
+                        <span className="text-[11px] font-semibold text-slate-600">
+                          {Number(s.effective_rating ?? s.rating ?? 4.5).toFixed(1)} ★ {sViews > 0 ? `· ${sViews.toLocaleString("en-IN")} views` : ""}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -802,7 +1538,10 @@ export function AqBoardingSchoolProfileClient({
                     className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs h-20"
                   />
                   {enqErr && <div className="text-xs text-red-600 font-semibold">{enqErr}</div>}
-                  <button type="submit" className="w-full py-3 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white font-bold text-xs shadow-md cursor-pointer">
+                  <button
+                    type="submit"
+                    className="w-full py-3 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white font-bold text-xs shadow-md cursor-pointer"
+                  >
                     Request Callback &amp; Fee Brochure →
                   </button>
                 </form>
@@ -811,7 +1550,7 @@ export function AqBoardingSchoolProfileClient({
 
             <div className="bg-white rounded-2xl border border-purple-100 p-6 shadow-xs space-y-3 text-xs">
               <h4 className="font-serif text-base font-bold text-[#35115c]">Campus Address &amp; Contact</h4>
-              {cleanVal(data.address) && <p className="text-slate-600">{data.address}</p>}
+              {fullAddress && <p className="text-slate-600 leading-relaxed">{fullAddress}</p>}
               {rawPhone && (
                 <div>
                   <span className="text-slate-500">Phone: </span>
@@ -821,7 +1560,7 @@ export function AqBoardingSchoolProfileClient({
               {rawEmail && (
                 <div>
                   <span className="text-slate-500">Email: </span>
-                  <strong className="text-[#35115c]">{revealContact ? rawEmail : maskEmail(rawEmail)}</strong>
+                  <strong className="text-[#35115c] break-all">{revealContact ? rawEmail : maskEmail(rawEmail)}</strong>
                 </div>
               )}
               {(rawPhone || rawEmail) && !revealContact && (
@@ -833,13 +1572,21 @@ export function AqBoardingSchoolProfileClient({
                   Click to reveal full contact →
                 </button>
               )}
-              {cleanVal(data.website) && (
-                <div>
-                  <a href={data.website} target="_blank" rel="noopener noreferrer" className="font-bold text-[#fc6a1f] hover:underline">
-                    Visit Official Website ↗
+              <div className="pt-2 flex flex-wrap gap-3">
+                {cleanVal(data.website) && (
+                  <a
+                    href={/^https?:\/\//i.test(data.website) ? data.website : `https://${data.website}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-[#fc6a1f] hover:underline"
+                  >
+                    Official Website ↗
                   </a>
-                </div>
-              )}
+                )}
+                <a href={mapOpenUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-[#4b1a7a] hover:underline">
+                  View on Google Maps ↗
+                </a>
+              </div>
             </div>
           </div>
         </aside>
@@ -857,16 +1604,72 @@ export function AqBoardingSchoolProfileClient({
               </div>
             ) : (
               <form onSubmit={sendEnquiry} className="mt-4 space-y-3">
-                <input value={enqForm.name} onChange={(e) => setEnqForm({ ...enqForm, name: e.target.value })} placeholder="Your Name *" className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs" />
-                <input value={enqForm.phone} onChange={(e) => setEnqForm({ ...enqForm, phone: e.target.value })} placeholder="Mobile Number *" className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs" />
-                <input value={enqForm.email} onChange={(e) => setEnqForm({ ...enqForm, email: e.target.value })} placeholder="Email" className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs" />
-                <textarea value={enqForm.message} onChange={(e) => setEnqForm({ ...enqForm, message: e.target.value })} placeholder="Message" className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs h-20" />
+                <input
+                  value={enqForm.name}
+                  onChange={(e) => setEnqForm({ ...enqForm, name: e.target.value })}
+                  placeholder="Your Name *"
+                  className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs"
+                />
+                <input
+                  value={enqForm.phone}
+                  onChange={(e) => setEnqForm({ ...enqForm, phone: e.target.value })}
+                  placeholder="Mobile Number *"
+                  className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs"
+                />
+                <input
+                  value={enqForm.email}
+                  onChange={(e) => setEnqForm({ ...enqForm, email: e.target.value })}
+                  placeholder="Email"
+                  className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs"
+                />
+                <textarea
+                  value={enqForm.message}
+                  onChange={(e) => setEnqForm({ ...enqForm, message: e.target.value })}
+                  placeholder="Message"
+                  className="w-full rounded-xl border border-purple-200 px-3 py-2 text-xs h-20"
+                />
                 {enqErr && <div className="text-xs text-red-600">{enqErr}</div>}
                 <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => setEnquiryOpen(false)} className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer">Close</button>
-                  <button type="submit" className="px-5 py-2 rounded-xl bg-[#fc6a1f] text-white text-xs font-bold cursor-pointer">Submit Enquiry</button>
+                  <button
+                    type="button"
+                    onClick={() => setEnquiryOpen(false)}
+                    className="px-4 py-2 rounded-xl border text-xs font-semibold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                  <button type="submit" className="px-5 py-2 rounded-xl bg-[#fc6a1f] text-white text-xs font-bold cursor-pointer">
+                    Submit Enquiry
+                  </button>
                 </div>
               </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PHOTO GALLERY LIGHTBOX MODAL */}
+      {lightboxImg && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxImg(null)}
+        >
+          <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setLightboxImg(null)}
+              aria-label="Close photo preview"
+              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxImg.src}
+              alt={lightboxImg.caption || displayName}
+              className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
+            />
+            {lightboxImg.caption && (
+              <p className="text-center text-xs text-white/85 mt-3">{lightboxImg.caption}</p>
             )}
           </div>
         </div>

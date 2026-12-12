@@ -1,6 +1,7 @@
 import base64
 import os
 import random
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -134,19 +135,41 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
     """
     Single provider-agnostic email service built on Django SMTP (django.core.mail).
     Reads DB EmailConfig & Super Admin SiteConfig first, falling back to .env variables.
-    If SMTP is not configured, prints to console (local testing) and logs it.
+    Normalizes TLS/SSL for ports 465/587, Gmail App Password spacing, and From-email matching.
     """
     cfg = EmailConfig.objects.first()
     addrs = get_superadmin_email_addresses()
     env_user = os.getenv("EMAIL_HOST_USER", "").strip()
-    host = (cfg.host if cfg and cfg.host else os.getenv("EMAIL_HOST", "smtp.gmail.com" if env_user else "")).strip()
-    port = cfg.port if cfg and cfg.port else int(os.getenv("EMAIL_PORT", "587"))
-    username = (cfg.username if cfg and cfg.username else env_user).strip()
-    password = decode_secret(cfg.password_encrypted) if cfg and cfg.password_encrypted else os.getenv("EMAIL_HOST_PASSWORD", "")
-    use_tls = cfg.use_tls if cfg else os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
-    use_ssl = cfg.use_ssl if cfg else False
+    env_pass = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
+    has_db_smtp = bool(cfg and (cfg.host or "").strip() and (cfg.username or "").strip())
+
+    host = ((cfg.host or "").strip() if has_db_smtp else os.getenv("EMAIL_HOST", "smtp.gmail.com" if env_user else "")).strip()
+    try:
+        port = int(cfg.port) if (has_db_smtp and cfg.port) else int(os.getenv("EMAIL_PORT", "587"))
+    except (TypeError, ValueError):
+        port = 587
+    username = ((cfg.username or "").strip() if has_db_smtp else env_user).strip()
+    password = decode_secret(cfg.password_encrypted).strip() if (cfg and cfg.password_encrypted) else env_pass
+
+    if password and "gmail.com" in host.lower():
+        password = re.sub(r"\s+", "", password)
+
+    use_tls = bool(cfg.use_tls) if has_db_smtp else os.getenv("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+    use_ssl = bool(cfg.use_ssl) if has_db_smtp else os.getenv("EMAIL_USE_SSL", "False").lower() in ("true", "1", "yes")
+    if port == 465:
+        use_ssl = True
+        use_tls = False
+    elif port == 587:
+        use_tls = True
+        use_ssl = False
+    elif use_tls and use_ssl:
+        use_ssl = False
+
     from_name = (cfg.from_name if cfg and cfg.from_name else "ProEduServ").strip()
-    from_email = (from_email_override or addrs["from_email"] or "noreply@proeduserv.com").strip()
+    raw_from = (from_email_override or addrs["from_email"] or "").strip()
+    if (not raw_from or raw_from.lower() == "noreply@proeduserv.com") and "@" in username:
+        raw_from = username
+    from_email = raw_from or "noreply@proeduserv.com"
     formatted_from = f"{from_name} <{from_email}>" if "<" not in from_email else from_email
 
     if not recipient:
@@ -154,7 +177,6 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         return False, "Missing recipient email"
 
     if not host or not username:
-        # Localhost / unconfigured SMTP console fallback
         print(f"[ProEduServ SMTP Console] To: {recipient} | Subject: {subject} | {extra_console_note}")
         EmailLog.objects.create(
             recipient=recipient,
@@ -165,6 +187,20 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         )
         return True, "console"
 
+    if not password:
+        err_msg = "SMTP password / Gmail App Password is missing. Add it in Super Admin -> Settings -> Email or backend .env (EMAIL_HOST_PASSWORD)."
+        EmailLog.objects.create(
+            recipient=recipient,
+            subject=subject,
+            template_slug=template_slug,
+            status="failed",
+            error_message=err_msg,
+        )
+        return False, err_msg
+
+    plain_text = re.sub(r"<[^>]+>", " ", body_html or "")
+    plain_text = re.sub(r"\s+", " ", plain_text).strip() or subject
+
     try:
         conn = get_connection(
             backend="django.core.mail.backends.smtp.EmailBackend",
@@ -174,22 +210,25 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
             password=password,
             use_tls=use_tls,
             use_ssl=use_ssl,
+            timeout=15,
             fail_silently=False,
         )
-        msg = EmailMultiAlternatives(subject=subject, body=body_html, from_email=formatted_from, to=[recipient], connection=conn)
+        msg = EmailMultiAlternatives(subject=subject, body=plain_text, from_email=formatted_from, to=[recipient], connection=conn)
         msg.attach_alternative(body_html, "text/html")
         msg.send()
         EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
         return True, "sent"
     except Exception as exc:
+        err_str = str(exc)
+        print(f"[ProEduServ SMTP Error] To: {recipient} | Host: {host}:{port} | Error: {err_str}")
         EmailLog.objects.create(
             recipient=recipient,
             subject=subject,
             template_slug=template_slug,
             status="failed",
-            error_message=str(exc),
+            error_message=err_str,
         )
-        return False, str(exc)
+        return False, err_str
 
 
 def create_captcha_challenge():
@@ -248,10 +287,10 @@ def send_otp_code(email: str, purpose: str = "register") -> tuple[bool, str, str
         email=email, purpose=purpose, created_at__gt=timezone.now() - timedelta(seconds=30)
     ).first()
     if recent:
-        return False, "Please wait 30 seconds before requesting another OTP.", ""
+        return False, "Please wait 30 seconds before requesting another OTP.", "cooldown"
 
     code = f"{random.randint(100000, 999999)}"
-    OtpChallenge.objects.create(
+    otp_obj = OtpChallenge.objects.create(
         email=email,
         purpose=purpose,
         code=code,
@@ -264,7 +303,12 @@ def send_otp_code(email: str, purpose: str = "register") -> tuple[bool, str, str
         {"otp": code, "email": email},
     )
     ok, mode = send_portal_email(email, subject, body, template_slug="otp", extra_console_note=f"OTP={code}")
-    return True, f"Verification code sent to {email}." + (f" (Console/Test OTP: {code})" if mode == "console" else ""), mode
+    if not ok:
+        otp_obj.delete()
+        return False, f"Failed to send OTP email: {mode}", "failed"
+    if mode == "console":
+        return True, f"SMTP not configured — local test OTP: {code} (Configure SMTP in Super Admin Settings or .env to send real emails).", mode
+    return True, f"Verification code sent to {email}. Please check Inbox or Spam.", mode
 
 
 def send_email(event: str, receiver_type: str, data: dict | None = None) -> tuple[bool, str]:

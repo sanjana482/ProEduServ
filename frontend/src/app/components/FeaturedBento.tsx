@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { formatViews } from "../lib/formatViews";
 
 /**
  * Homepage "Featured" section – Bento Spotlight layout.
@@ -228,11 +229,21 @@ export default function FeaturedBento({
             <span className="fb-pop inline-flex items-center rounded-full bg-[#fc6a1f] px-4 py-1.5 text-sm font-bold shadow">
               {active.badge}
             </span>
-            <span className="fb-pop inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur px-3.5 py-1.5 text-sm font-semibold" style={{ animationDelay: "120ms" }}>
-              <span className="text-amber-400">★</span>
-              {active.rating.toFixed(1)}
-              {active.reviews > 0 && <span className="font-normal text-white/80">({active.reviews}+ parent reviews)</span>}
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <span
+                className="fb-pop inline-flex items-center gap-1 rounded-full bg-black/45 backdrop-blur px-3 py-1.5 text-sm font-semibold"
+                style={{ animationDelay: "100ms" }}
+                title={`${active.views.toLocaleString("en-IN")} views`}
+              >
+                <span className="material-symbols-outlined text-base text-amber-300">visibility</span>
+                {active.views === 1 ? "1 view" : `${formatViews(active.views)} views`}
+              </span>
+              <span className="fb-pop inline-flex items-center gap-1.5 rounded-full bg-black/45 backdrop-blur px-3.5 py-1.5 text-sm font-semibold" style={{ animationDelay: "120ms" }}>
+                <span className="text-amber-400">★</span>
+                {active.rating.toFixed(1)}
+                {active.reviews > 0 && <span className="font-normal text-white/80">({active.reviews}+ parent reviews)</span>}
+              </span>
+            </div>
           </div>
 
           <div>
@@ -311,9 +322,18 @@ export default function FeaturedBento({
               <div className="flex-1 min-w-0 flex flex-col justify-between">
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-[#c2410c] truncate">{item.tag}</span>
-                  <span className="text-xs font-bold text-slate-700 shrink-0">
-                    <span className="text-amber-500">★</span> {item.rating.toFixed(1)}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-600"
+                      title={`${item.views.toLocaleString("en-IN")} views`}
+                    >
+                      <span className="material-symbols-outlined text-sm text-[#430d6e]">visibility</span>
+                      {formatViews(item.views)}
+                    </span>
+                    <span className="text-xs font-bold text-slate-700">
+                      <span className="text-amber-500">★</span> {item.rating.toFixed(1)}
+                    </span>
+                  </div>
                 </div>
                 <div className="min-w-0">
                   <h4 className="font-serif text-lg font-bold text-[#430d6e] leading-snug truncate">{item.name}</h4>

@@ -92,6 +92,8 @@ export const SuperAdminEnterpriseTabs: React.FC<{
     seo_description: '',
     status: 'published',
     scheduled_at: '',
+    extra_views: 0,
+    view_count: 0,
   });
 
   // Landing Pages & Redirects
@@ -928,7 +930,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                   type="button"
                   onClick={() => {
                     setEditingContentId(null);
-                    setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '' });
+                    setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '', extra_views: 0, view_count: 0 });
                   }}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
                 >
@@ -950,6 +952,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 ...newContent,
                 content_type: contentType,
                 scheduled_at: newContent.scheduled_at || null,
+                extra_views: Math.max(0, Number(newContent.extra_views || 0)),
               };
               if (editingContentId) {
                 await api.put(`/superadmin/content/${editingContentId}/`, payload);
@@ -959,7 +962,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 onNotify('Blog saved successfully!');
               }
               setEditingContentId(null);
-              setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '' });
+              setNewContent({ title: '', category: '', author_name: 'ProEduServ Editorial', excerpt: '', image_url: '', body: '', seo_title: '', seo_description: '', status: 'published', scheduled_at: '', extra_views: 0, view_count: 0 });
               loadTab();
             }}
             className="space-y-4"
@@ -985,6 +988,21 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                   onChange={(e) => setNewContent({ ...newContent, scheduled_at: e.target.value })}
                   className="flex-1 rounded-lg border px-3 py-2 text-xs"
                 />
+              </div>
+              <div className="md:col-span-3 flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 border border-purple-200/70 px-3.5 py-2.5 text-xs">
+                <label className="font-bold text-primary whitespace-nowrap">Extra Views (Manual Boost):</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newContent.extra_views ?? 0}
+                  onChange={(e) => setNewContent({ ...newContent, extra_views: Math.max(0, Number(e.target.value) || 0) })}
+                  className="w-28 rounded-lg border bg-white px-3 py-1.5 text-xs font-bold text-primary"
+                />
+                <span className="text-slate-600">
+                  Real views: <strong className="text-primary">{Number(newContent.view_count || 0).toLocaleString('en-IN')}</strong>
+                  {" + "}Extra views: <strong className="text-primary">{Number(newContent.extra_views || 0).toLocaleString('en-IN')}</strong>
+                  {" = "}Total shown: <strong className="text-secondary">{(Number(newContent.view_count || 0) + Number(newContent.extra_views || 0)).toLocaleString('en-IN')}</strong>
+                </span>
               </div>
             </div>
 
@@ -1060,6 +1078,9 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                       {c.status}
                     </span>
                     {c.scheduled_at && <span className="ml-2 text-slate-500">({new Date(c.scheduled_at).toLocaleString('en-IN')})</span>}
+                    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                      Views: {Number(c.view_count || 0).toLocaleString('en-IN')} real + {Number(c.extra_views || 0).toLocaleString('en-IN')} extra = <strong>{Number(c.total_views ?? (Number(c.view_count || 0) + Number(c.extra_views || 0))).toLocaleString('en-IN')} total</strong>
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1078,6 +1099,8 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                         seo_description: c.seo_description || '',
                         status: c.status || 'published',
                         scheduled_at: c.scheduled_at ? String(c.scheduled_at).slice(0, 16) : '',
+                        extra_views: Number(c.extra_views || 0),
+                        view_count: Number(c.view_count || 0),
                       });
                     }}
                     className="rounded bg-primary/10 px-2.5 py-1 font-bold text-primary hover:bg-primary/20 cursor-pointer"

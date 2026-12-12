@@ -1846,13 +1846,12 @@ export function AqCollegeProfileClient({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowClaimForm((v) => !v)}
-                    className="px-6 py-3.5 rounded-2xl bg-[#430d6e] hover:bg-[#5b2a86] text-white text-sm font-bold shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
+                  <Link
+                    href={`/register?role=school&claim_school_name=${encodeURIComponent(displayName)}&claim_school_id=${encodeURIComponent(String(data.id || ""))}&city=${encodeURIComponent(data.city || "")}&state=${encodeURIComponent(data.state || "")}`}
+                    className="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-[#430d6e] hover:bg-[#5b2a86] text-white text-sm font-bold shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
                   >
-                    {showClaimForm ? "Close Form" : "Claim Institute Now →"}
-                  </button>
+                    Claim Institute Now →
+                  </Link>
 
                 </div>
               </div>

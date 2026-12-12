@@ -155,8 +155,11 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
         headers,
         cache: "no-store",
       });
-      if (res.status === 404) {
-        return (await handleMockPortalRequest(path, options)) as T;
+      if (res.status === 404 && !path.includes("/send-otp") && !path.includes("/verify-otp")) {
+        if (path.includes("/send-otp") || path.includes("/verify-otp")) {
+        throw new Error(`Could not reach backend server at ${API_URL}. Please make sure the Django backend is running.`);
+      }
+      return (await handleMockPortalRequest(path, options)) as T;
       }
       if ([502, 503, 504].includes(res.status) && attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, 3000));

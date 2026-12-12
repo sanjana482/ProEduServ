@@ -1361,9 +1361,22 @@ export function StateCategoryListingClient({
                             </div>
                           </div>
 
-                          <h3 className="font-serif text-xl sm:text-2xl text-primary font-bold group-hover:text-secondary transition-colors">
-                            <Link href={inst.category === "boarding" ? `/institution/${inst.slug}` : `/college/${inst.slug}`}>{inst.name}</Link>
-                          </h3>
+                          <div className="flex items-center gap-3 mt-1">
+                            {inst.logoUrl && (
+                              <div className="w-11 h-11 rounded-xl bg-white border border-purple-100 shadow-xs p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={inst.logoUrl}
+                                  alt={`${inst.name} logo`}
+                                  className="w-full h-full object-contain"
+                                  onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }}
+                                />
+                              </div>
+                            )}
+                            <h3 className="font-serif text-xl sm:text-2xl text-primary font-bold group-hover:text-secondary transition-colors">
+                              <Link href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}>{inst.name}</Link>
+                            </h3>
+                          </div>
                           <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-1">
                             <span className="material-symbols-outlined text-xs text-secondary">location_on</span>
                             <span>{inst.area ? `${inst.area}, ` : ""}{inst.city}, {inst.state}</span>
@@ -1397,19 +1410,23 @@ export function StateCategoryListingClient({
                               Annual Fee
                             </span>
                             <span className="font-serif text-lg sm:text-xl font-bold text-primary">
-                              {firstCourse ? `₹${(firstCourse.annualFee / 100000).toFixed(2)} Lakhs` : "Contact Campus"}
+                              {firstCourse && firstCourse.annualFee > 0
+                                ? firstCourse.annualFee >= 100000
+                                  ? `₹${(firstCourse.annualFee / 100000).toFixed(2)} Lakhs`
+                                  : `₹${firstCourse.annualFee.toLocaleString("en-IN")}`
+                                : "Contact Campus"}
                             </span>
                             <span className="text-xs text-on-surface-variant"> / year</span>
                           </div>
                           <div className="flex items-center gap-2.5">
                             <Link
-                              href={inst.category === "boarding" ? `/institution/${inst.slug}` : `/college/${inst.slug}`}
+                              href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
                               className="px-4 py-2.5 rounded-xl text-xs font-semibold text-primary bg-surface-container-low hover:bg-surface-container transition-colors"
                             >
                               View Details
                             </Link>
                             <Link
-                              href={inst.category === "boarding" ? `/institution/${inst.slug}#enquiry` : `/college/${inst.slug}#enquiry`}
+                              href={inst.category === "boarding" ? `/boarding-school/${inst.slug}#enquiry` : `/college/${inst.slug}#enquiry`}
                               className="px-5 py-2.5 rounded-xl text-xs font-semibold text-on-primary bg-primary-container hover:bg-primary transition-all shadow-sm"
                             >
                               Apply / Enquire
@@ -1591,7 +1608,7 @@ export function StateCategoryListingClient({
                 return (
                   <Link
                     key={`top-${inst.id}`}
-                    href={inst.category === "boarding" ? `/institution/${inst.slug}` : `/college/${inst.slug}`}
+                    href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
                     className="group bg-white rounded-2xl p-4 sm:p-5 border border-primary-container/15 hover:border-primary hover:shadow-md transition-all duration-200 flex items-center gap-4"
                   >
                     <span className="w-9 h-9 rounded-full bg-purple-50 text-primary font-bold text-sm flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">

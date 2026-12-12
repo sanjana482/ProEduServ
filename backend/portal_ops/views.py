@@ -10,7 +10,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -89,6 +89,7 @@ def _jwt_for_user(user):
 
 
 @api_view(["GET"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_captcha(request):
     ensure_defaults()
@@ -96,6 +97,7 @@ def portal_captcha(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_send_otp(request):
     email = (request.data.get("email") or "").strip().lower()
@@ -105,18 +107,19 @@ def portal_send_otp(request):
 
     if not email or "@" not in email:
         return Response({"error": "Valid email address is required."}, status=400)
-    if purpose == "register" and User.objects.filter(Q(username=email) | Q(email__iexact=email)).exists():
+    if purpose in ("register", "parent_register", "school_register") and User.objects.filter(Q(username=email) | Q(email__iexact=email)).exists():
         return Response({"error": "This email is already registered. Please login instead."}, status=400)
     if cap_token and not verify_captcha_challenge(cap_token, cap_ans):
         return Response({"error": "Incorrect security CAPTCHA answer."}, status=400)
 
-    ok, msg, _ = send_otp_code(email, purpose)
+    ok, msg, mode = send_otp_code(email, purpose)
     if not ok:
-        return Response({"error": msg}, status=429)
-    return Response({"ok": True, "message": msg})
+        return Response({"error": msg}, status=429 if mode == "cooldown" else 502)
+    return Response({"ok": True, "message": msg, "mode": mode})
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_verify_otp(request):
     email = (request.data.get("email") or "").strip().lower()
@@ -128,6 +131,7 @@ def portal_verify_otp(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_parent_register(request):
     data = request.data
@@ -180,6 +184,7 @@ def portal_parent_register(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_school_register(request):
     data = request.data
@@ -250,6 +255,7 @@ def portal_school_register(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_login(request):
     identifier = (request.data.get("identifier") or "").strip()
@@ -292,6 +298,7 @@ def portal_login(request):
 
 
 @api_view(["POST"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_reset_password(request):
     email = (request.data.get("email") or "").strip().lower()
@@ -950,6 +957,9 @@ def superadmin_content(request):
                         "author_name": c.author_name,
                         "status": c.status,
                         "scheduled_at": c.scheduled_at,
+                        "view_count": int(c.view_count or 0),
+                        "extra_views": int(c.extra_views or 0),
+                        "total_views": c.total_views,
                         "created_at": c.created_at,
                         "updated_at": c.updated_at,
                     }
@@ -985,6 +995,7 @@ def superadmin_content(request):
         author_name=d.get("author_name") or "ProEduServ Editorial",
         status=d.get("status") or "published",
         scheduled_at=d.get("scheduled_at") or None,
+        extra_views=max(0, int(d.get("extra_views") or 0)),
     )
     create_snapshot("content", c.id, c.title, "create", {}, {"title": c.title, "status": c.status}, request.user.username)
     log_audit(request, "content", "create", c.id, c.title)
@@ -1013,6 +1024,11 @@ def superadmin_content_detail(request, item_id):
     for fld in ["title", "slug", "excerpt", "body", "category", "tags", "image_url", "video_url", "seo_title", "seo_description", "author_name", "status", "scheduled_at"]:
         if fld in request.data:
             setattr(c, fld, request.data[fld])
+    if "extra_views" in request.data:
+        try:
+            c.extra_views = max(0, int(request.data.get("extra_views") or 0))
+        except (TypeError, ValueError):
+            pass
     c.save()
     create_snapshot("content", c.id, c.title, "edit", before, {"title": c.title, "status": c.status}, request.user.username)
     log_audit(request, "content", "edit", c.id, c.title, before, {"title": c.title})
@@ -1348,11 +1364,24 @@ def superadmin_email_settings(request):
     cfg.username = str(d.get("username", cfg.username) or "").strip()
     raw_password = d.get("password")
     if raw_password and raw_password != "••••••••":
-        cfg.password_encrypted = encode_secret(str(raw_password).strip())
+        cleaned_pw = str(raw_password).strip()
+        if "gmail.com" in cfg.host.lower():
+            cleaned_pw = re.sub(r"\s+", "", cleaned_pw)
+        cfg.password_encrypted = encode_secret(cleaned_pw)
     cfg.use_tls = bool(d.get("use_tls", cfg.use_tls))
     cfg.use_ssl = bool(d.get("use_ssl", cfg.use_ssl))
+    if cfg.port == 465:
+        cfg.use_ssl = True
+        cfg.use_tls = False
+    elif cfg.port == 587:
+        cfg.use_tls = True
+        cfg.use_ssl = False
+    elif cfg.use_tls and cfg.use_ssl:
+        cfg.use_ssl = False
     cfg.from_name = str(d.get("from_name", cfg.from_name) or "ProEduServ").strip()
     cfg.from_email = str(d.get("from_email", cfg.from_email) or "").strip()
+    if (not cfg.from_email or cfg.from_email.lower() == "noreply@proeduserv.com") and "@" in cfg.username:
+        cfg.from_email = cfg.username
     cfg.save()
     log_audit(request, "settings", "email_config", cfg.id, cfg.host)
     return Response({"ok": True})
@@ -1907,6 +1936,7 @@ def superadmin_enquiry_status(request, enq_id):
 
 
 @api_view(["GET"])
+@authentication_classes([])
 @permission_classes([AllowAny])
 def portal_check_email(request):
     email = (request.GET.get("email") or "").strip().lower()

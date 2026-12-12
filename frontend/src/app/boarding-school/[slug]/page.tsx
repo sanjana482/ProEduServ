@@ -6,8 +6,8 @@ import { API_URL } from "../../lib/api";
 async function fetchSchoolAndReviews(slug: string) {
   try {
     const [bsRes, revRes] = await Promise.all([
-      fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { next: { revalidate: 300 } }),
-      fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(slug)}`, { next: { revalidate: 120 } }),
+      fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { cache: "no-store" }),
+      fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(slug)}`, { cache: "no-store" }),
     ]);
     const school = bsRes.ok ? await bsRes.json() : null;
     const revJson = revRes.ok ? await revRes.json() : null;
@@ -20,7 +20,7 @@ async function fetchSchoolAndReviews(slug: string) {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   try {
     const res = await fetch(`${API_URL}/boarding-schools/${encodeURIComponent(params.slug)}/`, {
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
     if (res.ok) {
       const s = await res.json();

@@ -1,8 +1,8 @@
 from datetime import timedelta
 
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -615,6 +615,9 @@ def public_blogs_list(request):
                     "tags": b.tags,
                     "image_url": b.image_url,
                     "author_name": b.author_name,
+                    "views": b.total_views,
+                    "view_count": int(b.view_count or 0),
+                    "extra_views": int(b.extra_views or 0),
                     "created_at": b.created_at,
                 }
                 for b in qs[:50]
@@ -643,7 +646,28 @@ def public_blog_detail(request, slug):
             "author_name": b.author_name,
             "seo_title": b.seo_title,
             "seo_description": b.seo_description,
+            "views": b.total_views,
+            "view_count": int(b.view_count or 0),
+            "extra_views": int(b.extra_views or 0),
             "created_at": b.created_at,
+        }
+    )
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def public_blog_track_view(request, slug):
+    b = ContentItem.objects.filter(content_type="blog", slug=slug, status="published").first()
+    if not b:
+        return Response({"error": "Blog post not found."}, status=404)
+    ContentItem.objects.filter(pk=b.pk).update(view_count=F("view_count") + 1)
+    b.refresh_from_db(fields=["view_count", "extra_views"])
+    return Response(
+        {
+            "views": b.total_views,
+            "view_count": int(b.view_count or 0),
+            "extra_views": int(b.extra_views or 0),
         }
     )
 

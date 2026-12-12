@@ -84,7 +84,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         return CollegeDetailSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
+        qs = super().get_queryset().prefetch_related('fees', 'facilities', 'images').annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         if self.action == 'list':
             qs = qs.prefetch_related('courses', 'fees', 'scholarships', 'entrance_exams', 'rankings')
         else:
@@ -227,7 +227,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             'exams': sorted({e.strip() for e in exams if e and e.strip()}),
         })
 
-    @action(detail=True, methods=['post'], url_path='view', permission_classes=[AllowAny])
+    @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])
     def record_view(self, request, *args, **kwargs):
         obj = self.get_object()
         College.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)
@@ -438,7 +438,7 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
             'boards': sorted(boards_set),
         })
 
-    @action(detail=True, methods=['post'], url_path='view', permission_classes=[AllowAny])
+    @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])
     def record_view(self, request, *args, **kwargs):
         obj = self.get_object()
         BoardingSchool.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)

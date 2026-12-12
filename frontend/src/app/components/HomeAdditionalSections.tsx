@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { formatViews } from "../lib/formatViews";
 import EngineeringDiscoveryWidgets from "./EngineeringDiscoveryWidgets";
 import { readPreference, PREF_EVENT } from "../lib/preferences";
 import { useHomepageCms } from "../lib/useHomepageCms";
@@ -288,10 +289,17 @@ export default function HomeAdditionalSections() {
                         <span className="absolute top-3 left-3 bg-purple-900/90 text-white text-[11px] font-bold px-3 py-1 rounded-full backdrop-blur-md shadow-sm">
                           {item.badge || "Recommended"}
                         </span>
-                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white text-xs font-bold">
+                        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-white text-xs font-bold">
                           <span className="flex items-center gap-1 bg-black/40 px-2.5 py-0.5 rounded-lg backdrop-blur-sm">
                             <span className="material-symbols-outlined text-amber-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                             {Number(item.rating || 4.7).toFixed(1)}
+                          </span>
+                          <span
+                            className="flex items-center gap-1 bg-black/40 px-2.5 py-0.5 rounded-lg backdrop-blur-sm"
+                            title={`${Number(item.views ?? item.effective_views ?? (Number(item.view_count || 0) + Number(item.extra_views || 0))).toLocaleString("en-IN")} views`}
+                          >
+                            <span className="material-symbols-outlined text-amber-300 text-sm">visibility</span>
+                            {formatViews(Number(item.views ?? item.effective_views ?? (Number(item.view_count || 0) + Number(item.extra_views || 0))))} views
                           </span>
                         </div>
                       </div>
@@ -610,7 +618,10 @@ export default function HomeAdditionalSections() {
                     </div>
                     <div>
                       <h4 className="text-sm font-bold text-white">{blog.author_name || "ProEduServ Desk"}</h4>
-                      <p className="text-xs text-purple-200">Published Guide</p>
+                      <p className="text-xs text-purple-200 inline-flex items-center gap-1">
+                        <span className="material-symbols-outlined text-xs text-amber-300">visibility</span>
+                        {Number(blog.views || 0) === 1 ? "1 view" : `${formatViews(Number(blog.views || 0))} views`}
+                      </p>
                     </div>
                   </div>
                   <Link
@@ -760,6 +771,7 @@ export default function HomeAdditionalSections() {
                 const isSchool = item._kind === "boarding_school";
                 const effRating = Number(item.effective_rating ?? item.manual_rating ?? item.rating ?? 4.5).toFixed(1);
                 const revs = Number(item.effective_reviews_count ?? item.extra_reviews ?? 0);
+                const viewsCount = Number(item.effective_views ?? item.views ?? (Number(item.view_count || 0) + Number(item.extra_views || 0)));
                 const href = isSchool ? `/boarding-school/${item.slug}` : `/college/${item.slug}`;
                 const badgeText = isSchool
                   ? "Boarding School"
@@ -773,9 +785,18 @@ export default function HomeAdditionalSections() {
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-primary">
                           {badgeText}
                         </span>
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
-                          {effRating} ★ {revs > 0 ? `(${revs})` : ""}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-purple-50 text-primary border border-purple-200/70"
+                            title={`${viewsCount.toLocaleString("en-IN")} views`}
+                          >
+                            <span className="material-symbols-outlined text-sm text-secondary">visibility</span>
+                            {formatViews(viewsCount)}
+                          </span>
+                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900">
+                            {effRating} ★ {revs > 0 ? `(${revs})` : ""}
+                          </span>
+                        </div>
                       </div>
                       <div>
                         <h3 className="font-serif text-2xl font-bold text-primary line-clamp-2">{item.name}</h3>

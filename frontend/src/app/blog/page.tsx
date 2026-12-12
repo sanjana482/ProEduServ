@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { API_URL } from "../lib/api";
-import { ArrowRight, BookOpen, Calendar, Search } from "lucide-react";
+import { formatViews } from "../lib/formatViews";
+import { ArrowRight, BookOpen, Calendar, Eye, Search } from "lucide-react";
 
 export default function BlogListPage() {
   const [blogs, setBlogs] = useState<any[]>([]);
@@ -101,11 +102,20 @@ export default function BlogListPage() {
                   {b.excerpt && <p className="mt-2 text-xs text-on-surface-variant line-clamp-3">{b.excerpt}</p>}
                 </div>
               </div>
-              <div className="px-5 py-3 border-t border-outline-variant/40 flex items-center justify-between text-xs text-on-surface-variant">
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {new Date(b.created_at).toLocaleDateString("en-IN")}
-                </span>
+              <div className="px-5 py-3 border-t border-outline-variant/40 flex items-center justify-between gap-2 text-xs text-on-surface-variant">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5" />
+                    {new Date(b.created_at).toLocaleDateString("en-IN")}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1 font-semibold text-primary"
+                    title={`${Number(b.views || 0).toLocaleString("en-IN")} views`}
+                  >
+                    <Eye className="h-3.5 w-3.5 text-secondary" />
+                    {Number(b.views || 0) === 1 ? "1 view" : `${formatViews(Number(b.views || 0))} views`}
+                  </span>
+                </div>
                 <span className="font-bold text-secondary inline-flex items-center gap-1">
                   Read <ArrowRight className="h-3.5 w-3.5" />
                 </span>

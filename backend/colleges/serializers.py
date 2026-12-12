@@ -252,21 +252,94 @@ class BoardingSchoolImageSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+def _abs_media(url, request):
+    if not url:
+        return ''
+    s = str(url).strip()
+    if not s or s.lower() in ('null', 'undefined', 'none'):
+        return ''
+    if s.startswith(('http://', 'https://', 'data:', 'blob:')):
+        return s
+    if s.startswith('//'):
+        return 'https:' + s
+    if request:
+        return request.build_absolute_uri(s if s.startswith('/') else '/' + s)
+    return s
+
+
+def _resolve_bs_media_and_fees(obj, rep, request):
+    imgs = list(obj.images.all()) if hasattr(obj, 'images') else []
+
+    # Resolve logo_url from logo_url -> logo file -> images[kind=logo]
+    logo_val = (rep.get('logo_url') or '').strip()
+    if not logo_val and rep.get('logo'):
+        logo_val = str(rep.get('logo')).strip()
+    if not logo_val:
+        for im in imgs:
+            if (getattr(im, 'kind', '') or '').lower() == 'logo':
+                cand = (getattr(im, 'url', '') or '').strip() or (im.image.url if getattr(im, 'image', None) else '')
+                if cand:
+                    logo_val = cand
+                    break
+    rep['logo_url'] = _abs_media(logo_val, request)
+
+    # Resolve cover_image_url from cover_image_url -> cover_image file -> first non-logo image
+    cover_val = (rep.get('cover_image_url') or '').strip()
+    if not cover_val and rep.get('cover_image'):
+        cover_val = str(rep.get('cover_image')).strip()
+    if not cover_val:
+        for im in imgs:
+            if (getattr(im, 'kind', '') or '').lower() != 'logo':
+                cand = (getattr(im, 'url', '') or '').strip() or (im.image.url if getattr(im, 'image', None) else '')
+                if cand:
+                    cover_val = cand
+                    break
+    rep['cover_image_url'] = _abs_media(cover_val, request)
+
+    # Resolve min/max annual fees from BoardingSchoolFee rows if school columns are empty/0
+    fee_min = rep.get('annual_fee_min_inr')
+    fee_max = rep.get('annual_fee_max_inr')
+    if not fee_min or not fee_max:
+        fee_rows = list(obj.fees.all()) if hasattr(obj, 'fees') else []
+        amounts = []
+        for f in fee_rows:
+            if getattr(f, 'amount_min_inr', None) and f.amount_min_inr > 0:
+                amounts.append(int(f.amount_min_inr))
+            if getattr(f, 'amount_max_inr', None) and f.amount_max_inr > 0:
+                amounts.append(int(f.amount_max_inr))
+        if amounts:
+            if not fee_min:
+                rep['annual_fee_min_inr'] = min(amounts)
+            if not fee_max:
+                rep['annual_fee_max_inr'] = max(amounts)
+    if rep.get('annual_fee_min_inr') and not rep.get('annual_fee_max_inr'):
+        rep['annual_fee_max_inr'] = rep['annual_fee_min_inr']
+    elif rep.get('annual_fee_max_inr') and not rep.get('annual_fee_min_inr'):
+        rep['annual_fee_min_inr'] = rep['annual_fee_max_inr']
+    return rep
+
+
 class BoardingSchoolListSerializer(serializers.ModelSerializer):
     short_description = serializers.SerializerMethodField()
     effective_rating = serializers.SerializerMethodField()
     effective_reviews_count = serializers.SerializerMethodField()
     effective_views = serializers.SerializerMethodField()
+    facilities_list = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardingSchool
         fields = [
             'id', 'canonical_key', 'name', 'popular_name', 'slug', 'section',
-            'country', 'state', 'city', 'locality', 'boards', 'boarding_type',
+            'country', 'state', 'city', 'locality', 'address', 'pincode',
+            'latitude', 'longitude', 'boards', 'boarding_type',
             'gender_type', 'grades_offered', 'medium_of_instruction', 'ownership',
-            'established_year', 'annual_fee_min_inr', 'annual_fee_max_inr',
+            'established_year', 'campus_area_acres', 'student_teacher_ratio', 'total_students',
+            'annual_fee_min_inr', 'annual_fee_max_inr', 'admission_fee_inr',
+            'website', 'phone', 'email',
             'logo', 'logo_url', 'cover_image', 'cover_image_url', 'image_alt_text',
-            'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count', 'view_count', 'extra_views', 'effective_views', 'is_verified', 'status', 'short_description', 'created_at', 'updated_at',
+            'rating', 'manual_rating', 'extra_reviews', 'effective_rating', 'effective_reviews_count',
+            'view_count', 'extra_views', 'effective_views', 'is_verified', 'status',
+            'short_description', 'facilities_list', 'created_at', 'updated_at',
         ]
 
     def get_effective_rating(self, obj):
@@ -284,6 +357,13 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
             return ''
         return desc[:180].rsplit(' ', 1)[0] + ('…' if len(desc) > 180 else '')
 
+    def get_facilities_list(self, obj):
+        return [f.facility for f in obj.facilities.all() if getattr(f, 'facility', None)][:12]
+
+    def to_representation(self, instance):
+        rep = super().to_representation(instance)
+        return _resolve_bs_media_and_fees(instance, rep, self.context.get('request'))
+
 
 class BoardingSchoolDetailSerializer(serializers.ModelSerializer):
     fees = BoardingSchoolFeeSerializer(many=True, read_only=True)
@@ -293,10 +373,30 @@ class BoardingSchoolDetailSerializer(serializers.ModelSerializer):
     faqs = BoardingSchoolFAQSerializer(many=True, read_only=True)
     images = BoardingSchoolImageSerializer(many=True, read_only=True)
 
+    effective_rating = serializers.SerializerMethodField()
+    effective_reviews_count = serializers.SerializerMethodField()
     effective_views = serializers.SerializerMethodField()
+
+    def get_effective_rating(self, obj):
+        return obj.manual_rating if obj.manual_rating is not None else obj.rating
+
+    def get_effective_reviews_count(self, obj):
+        return int(getattr(obj, 'extra_reviews', 0) or 0)
 
     def get_effective_views(self, obj):
         return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
+
+    def to_representation(self, instance):
+        rep = super().to_representation(instance)
+        request = self.context.get('request')
+        _resolve_bs_media_and_fees(instance, rep, request)
+        if isinstance(rep.get('images'), list):
+            for im in rep['images']:
+                if im.get('url'):
+                    im['url'] = _abs_media(im['url'], request)
+                if im.get('image'):
+                    im['image'] = _abs_media(im['image'], request)
+        return rep
 
     class Meta:
         model = BoardingSchool

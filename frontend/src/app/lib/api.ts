@@ -128,6 +128,79 @@ export async function fetchInstitutionsByCategory(
       const colleges = await fetchCollegesFromApi(`section=${category}`, category);
       if (colleges.length > 0) return colleges;
     } else {
+      const origin = API_URL.replace(/\/api\/?$/, "");
+      const resolveMediaOriginUrl = (u?: string | null): string => {
+        if (!u) return "";
+        const s = String(u).trim();
+        if (!s || s === "null" || s === "undefined") return "";
+        if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
+        if (s.startsWith("//")) return `https:${s}`;
+        return `${origin}${s.startsWith("/") ? s : `/${s}`}`;
+      };
+
+      const bsRows: any[] = [];
+      let nextBsUrl: string | null = `${API_URL}/boarding-schools/?page_size=1000`;
+      let bsPage = 0;
+      while (nextBsUrl && bsPage < 6) {
+        bsPage += 1;
+        const bsRes: Response = await fetch(nextBsUrl, { cache: "no-store" });
+        if (!bsRes.ok) break;
+        const bsData: any = await bsRes.json();
+        const chunk = Array.isArray(bsData) ? bsData : bsData.results || [];
+        bsRows.push(...chunk);
+        nextBsUrl = bsData && typeof bsData === "object" && !Array.isArray(bsData) ? bsData.next : null;
+      }
+
+      if (bsRows.length > 0) {
+        return bsRows.map((b: any) => {
+          const boardsArr = Array.isArray(b.boards) && b.boards.length ? b.boards.map(String) : ["CBSE"];
+          const annualFee = Number(b.annual_fee_min_inr || b.annual_fee_max_inr || 0);
+          const resolvedLogo = resolveMediaOriginUrl(b.logo_url || b.logo);
+          const resolvedCover = resolveMediaOriginUrl(b.cover_image_url || b.cover_image);
+          return {
+            id: `bs-${b.id}`,
+            slug: b.slug,
+            name: b.name,
+            category: "boarding",
+            streams: ["Boarding"],
+            shortDescription: b.short_description || b.description || "",
+            state: b.state || "",
+            city: b.city || "",
+            area: b.locality || "",
+            establishedYear: Number(b.established_year) || 0,
+            rating: Number(b.effective_rating ?? b.manual_rating ?? b.rating) || 4.5,
+            reviewsCount: Number(b.effective_reviews_count ?? b.extra_reviews ?? 0) || 0,
+            viewsCount: Number(b.effective_views ?? b.view_count ?? 0) || 0,
+            featured: Boolean(b.is_verified),
+            image: resolvedCover || resolvedLogo || "/images/school-placeholder.svg",
+            logoUrl: resolvedLogo || undefined,
+            ownership: normalizeOwnership(b.ownership),
+            instituteType: b.boarding_type || "Boarding School",
+            boards: boardsArr,
+            boardingDetails: {
+              board: boardsArr.join(" / "),
+              gender: b.gender_type || "Co-ed",
+              boardingType: b.boarding_type || "Full Residential",
+              classRange: b.grades_offered || "Class 1 - Class 12",
+              campusAcreage: Number(b.campus_area_acres) || 0,
+              studentTeacherRatio: b.student_teacher_ratio || "",
+            },
+            facilities: Array.isArray(b.facilities_list) ? b.facilities_list : [],
+            courses: annualFee > 0
+              ? [
+                  {
+                    degree: `${boardsArr[0]} Boarding`,
+                    branchOrSpecialization: b.grades_offered || "Class 1 - Class 12",
+                    duration: "Annual",
+                    annualFee,
+                    examsAccepted: [],
+                  },
+                ]
+              : [],
+          };
+        });
+      }
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 20000);
       const res = await fetch(`${API_URL}/institutions/?category=${category}&all=true`, {
@@ -143,35 +216,6 @@ export async function fetchInstitutionsByCategory(
             ...item,
             id: String(item.id),
             rating: Number(item.rating) || 4.5,
-          }));
-        }
-      }
-      const bsRes = await fetch(`${API_URL}/boarding-schools/?page_size=1000`, { cache: "no-store" });
-      if (bsRes.ok) {
-        const bsData = await bsRes.json();
-        const bsRows = Array.isArray(bsData) ? bsData : bsData.results || [];
-        if (bsRows.length > 0) {
-          return bsRows.map((b: any) => ({
-            id: `bs-${b.id}`,
-            slug: b.slug,
-            name: b.name,
-            category: "boarding",
-            streams: ["Boarding"],
-            shortDescription: b.short_description || b.description || "",
-            state: b.state || "",
-            city: b.city || "",
-            area: b.locality || "",
-            establishedYear: Number(b.established_year) || 0,
-            rating: Number(b.effective_rating ?? b.manual_rating ?? b.rating) || 4.5,
-            reviewsCount: Number(b.effective_reviews_count ?? b.extra_reviews ?? 0) || 0,
-            viewsCount: Number(b.effective_views ?? b.view_count ?? 0) || 0,
-            featured: Boolean(b.is_verified),
-            image: b.cover_image_url || b.logo_url || "/images/school-placeholder.svg",
-            ownership: normalizeOwnership(b.ownership),
-            instituteType: b.boarding_type || "Boarding School",
-            boards: Array.isArray(b.boards) ? b.boards : [],
-            facilities: [],
-            courses: [],
           }));
         }
       }

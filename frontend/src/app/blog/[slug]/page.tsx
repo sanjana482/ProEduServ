@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Calendar, UserRound } from "lucide-react";
+import { ArrowLeft, Calendar, Eye, UserRound } from "lucide-react";
 import { API_URL } from "../../lib/api";
+import { formatViews } from "../../lib/formatViews";
 
 export default function BlogDetailPage() {
   const params = useParams();
   const slug = String(params?.slug || "");
   const [post, setPost] = useState<any>(null);
+  const [views, setViews] = useState<number>(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,6 +20,7 @@ export default function BlogDetailPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         setPost(d);
+        if (d && typeof d.views === "number") setViews(d.views);
         if (d && typeof document !== "undefined") {
           document.title = d.seo_title || d.title || "Blog | ProEduServ";
           if (d.seo_description || d.excerpt) {
@@ -34,6 +37,40 @@ export default function BlogDetailPage() {
       .catch(() => setPost(null))
       .finally(() => setLoading(false));
   }, [slug]);
+
+  useEffect(() => {
+    if (!slug || !post) return;
+    const sessionKey = `pes_blog_viewed_${slug}`;
+    try {
+      if (typeof window !== "undefined" && sessionStorage.getItem(sessionKey)) {
+        return;
+      }
+    } catch {
+      // ignore
+    }
+    let cancelled = false;
+    fetch(`${API_URL}/blogs/${encodeURIComponent(slug)}/view/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        if (typeof d.views === "number") {
+          setViews(d.views);
+          try {
+            if (typeof window !== "undefined") sessionStorage.setItem(sessionKey, "1");
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, post?.id]);
 
   if (loading) {
     return <div className="max-w-4xl mx-auto px-4 py-16 text-center text-sm font-bold text-primary">Loading article...</div>;
@@ -83,6 +120,13 @@ export default function BlogDetailPage() {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-primary" /> {new Date(post.created_at).toLocaleDateString("en-IN")}
+          </span>
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-0.5 font-bold text-primary"
+            title={`${views.toLocaleString("en-IN")} views`}
+          >
+            <Eye className="h-3.5 w-3.5 text-secondary" />
+            {views === 1 ? "1 view" : `${formatViews(views)} views`}
           </span>
         </div>
       </header>
