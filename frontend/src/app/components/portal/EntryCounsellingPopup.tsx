@@ -137,7 +137,8 @@ export const EntryCounsellingPopup: React.FC = () => {
 
               <div className="flex items-center gap-2">
                 <div className="h-10 rounded-xl overflow-hidden border border-outline-variant shrink-0" dangerouslySetInnerHTML={{ __html: captcha?.svg || '' }} />
-                <input required maxLength={6} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} placeholder="Captcha code" className="h-10 flex-1 rounded-xl border border-outline-variant px-3 text-xs" />
+                <input required maxLength={6} autoComplete="off" autoCorrect="off" spellCheck={false} value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value.replace(/\s+/g, "").toUpperCase())} placeholder="Captcha code" className="h-10 flex-1 rounded-xl border border-outline-variant px-3 text-xs uppercase" />
+                <button type="button" onClick={() => { setCaptchaAnswer(''); fetchCaptcha().then(setCaptcha).catch(() => {}); }} className="text-[11px] font-bold text-primary hover:underline shrink-0">Refresh</button>
               </div>
 
               <div className="flex gap-2">
@@ -158,7 +159,12 @@ export const EntryCounsellingPopup: React.FC = () => {
                       });
                       setOtpSent(true);
                     } catch (e: any) {
-                      setErr(e.message || 'Could not send OTP.');
+                      const msg = String(e?.message || 'Could not send OTP.');
+                      if (e?.code === 'captcha_invalid' || msg.toLowerCase().includes('captcha')) {
+                        setCaptchaAnswer('');
+                        fetchCaptcha().then(setCaptcha).catch(() => {});
+                      }
+                      setErr(msg);
                     }
                   }}
                   className="h-10 shrink-0 rounded-xl bg-primary px-3 text-xs font-bold text-white"

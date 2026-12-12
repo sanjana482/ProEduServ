@@ -112,6 +112,50 @@ class CollegeImageSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 
+
+def _get_approved_parent_review_count(serializer, obj) -> int:
+    """Counts real approved ParentReview rows for an institution with 1 cached query per serializer context."""
+    ctx = getattr(serializer, 'context', None)
+    if not isinstance(ctx, dict):
+        ctx = {}
+    cache = ctx.get('_approved_review_counts_cache')
+    if cache is None:
+        by_slug = {}
+        by_id = {}
+        by_name = {}
+        try:
+            from django.db.models import Q
+            from portal_ops.models import ParentReview
+            rows = ParentReview.objects.filter(
+                Q(is_approved=True) | Q(status__iexact='approved')
+            ).values('institution_id', 'institution_slug', 'institution_name')
+            for r in rows:
+                sl = (r.get('institution_slug') or '').strip().lower()
+                if sl:
+                    by_slug[sl] = by_slug.get(sl, 0) + 1
+                iid = r.get('institution_id')
+                if iid:
+                    by_id[int(iid)] = by_id.get(int(iid), 0) + 1
+                nm = (r.get('institution_name') or '').strip().lower()
+                if nm:
+                    by_name[nm] = by_name.get(nm, 0) + 1
+        except Exception:
+            pass
+        cache = {'by_slug': by_slug, 'by_id': by_id, 'by_name': by_name}
+        ctx['_approved_review_counts_cache'] = cache
+
+    slug_key = (getattr(obj, 'slug', '') or '').strip().lower()
+    if slug_key and slug_key in cache['by_slug']:
+        return cache['by_slug'][slug_key]
+    obj_id = getattr(obj, 'id', None)
+    if obj_id and int(obj_id) in cache['by_id']:
+        return cache['by_id'][int(obj_id)]
+    name_key = (getattr(obj, 'name', '') or '').strip().lower()
+    if name_key and name_key in cache['by_name']:
+        return cache['by_name'][name_key]
+    return 0
+
+
 class CollegeListSerializer(serializers.ModelSerializer):
     courses_count = serializers.SerializerMethodField()
     scholarships_count = serializers.SerializerMethodField()
@@ -141,7 +185,7 @@ class CollegeListSerializer(serializers.ModelSerializer):
         return obj.manual_rating if obj.manual_rating is not None else obj.rating
 
     def get_effective_reviews_count(self, obj):
-        return int(getattr(obj, 'extra_reviews', 0) or 0)
+        return int(getattr(obj, 'extra_reviews', 0) or 0) + _get_approved_parent_review_count(self, obj)
 
     def get_effective_views(self, obj):
         return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
@@ -157,12 +201,6 @@ class CollegeListSerializer(serializers.ModelSerializer):
 
     def get_exams(self, obj):
         return list(dict.fromkeys(e.exam for e in obj.entrance_exams.all() if e.exam))[:3]
-
-    def get_effective_rating(self, obj):
-        return obj.manual_rating if obj.manual_rating is not None else obj.rating
-
-    def get_effective_reviews_count(self, obj):
-        return int(getattr(obj, 'extra_reviews', 0) or 0)
 
     def get_short_description(self, obj):
         desc = (obj.description or '').strip()
@@ -204,7 +242,15 @@ class CollegeDetailSerializer(serializers.ModelSerializer):
     documents = CollegeDocumentSerializer(many=True, read_only=True)
     images = CollegeImageSerializer(many=True, read_only=True)
 
+    effective_rating = serializers.SerializerMethodField()
+    effective_reviews_count = serializers.SerializerMethodField()
     effective_views = serializers.SerializerMethodField()
+
+    def get_effective_rating(self, obj):
+        return obj.manual_rating if obj.manual_rating is not None else obj.rating
+
+    def get_effective_reviews_count(self, obj):
+        return int(getattr(obj, 'extra_reviews', 0) or 0) + _get_approved_parent_review_count(self, obj)
 
     def get_effective_views(self, obj):
         return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
@@ -346,7 +392,7 @@ class BoardingSchoolListSerializer(serializers.ModelSerializer):
         return obj.manual_rating if obj.manual_rating is not None else obj.rating
 
     def get_effective_reviews_count(self, obj):
-        return int(getattr(obj, 'extra_reviews', 0) or 0)
+        return int(getattr(obj, 'extra_reviews', 0) or 0) + _get_approved_parent_review_count(self, obj)
 
     def get_effective_views(self, obj):
         return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)
@@ -381,7 +427,7 @@ class BoardingSchoolDetailSerializer(serializers.ModelSerializer):
         return obj.manual_rating if obj.manual_rating is not None else obj.rating
 
     def get_effective_reviews_count(self, obj):
-        return int(getattr(obj, 'extra_reviews', 0) or 0)
+        return int(getattr(obj, 'extra_reviews', 0) or 0) + _get_approved_parent_review_count(self, obj)
 
     def get_effective_views(self, obj):
         return int(getattr(obj, 'view_count', 0) or 0) + int(getattr(obj, 'extra_views', 0) or 0)

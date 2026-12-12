@@ -5,9 +5,12 @@ from . import portal_views as pv
 urlpatterns = [
     # Portal Auth (used by /login, /register, /parent, /school & Entry Popup)
     path("portal/auth/captcha", views.portal_captcha),
+    path("portal/auth/captcha/", views.portal_captcha),
     path("portal/auth/check-email", views.portal_check_email),
     path("portal/auth/send-otp", views.portal_send_otp),
+    path("portal/auth/send-otp/", views.portal_send_otp),
     path("portal/auth/verify-otp", views.portal_verify_otp),
+    path("portal/auth/verify-otp/", views.portal_verify_otp),
     path("portal/auth/parent/register", views.portal_parent_register),
     path("portal/auth/school/register", views.portal_school_register),
     path("portal/auth/login", views.portal_login),

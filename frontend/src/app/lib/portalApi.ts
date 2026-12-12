@@ -145,8 +145,9 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
     !["localhost", "127.0.0.1"].includes(window.location.hostname);
   const pointsToLocalhost =
     API_URL.includes("127.0.0.1") || API_URL.includes("localhost");
+  const isAuthPath = path.startsWith("/portal/auth/");
 
-  const maxAttempts = isProdSite && !pointsToLocalhost ? 3 : 1;
+  const maxAttempts = isProdSite && !pointsToLocalhost ? 3 : isAuthPath ? 2 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -155,14 +156,11 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
         headers,
         cache: "no-store",
       });
-      if (res.status === 404 && !path.includes("/send-otp") && !path.includes("/verify-otp")) {
-        if (path.includes("/send-otp") || path.includes("/verify-otp")) {
-        throw new Error(`Could not reach backend server at ${API_URL}. Please make sure the Django backend is running.`);
-      }
-      return (await handleMockPortalRequest(path, options)) as T;
+      if (res.status === 404 && !isAuthPath) {
+        return (await handleMockPortalRequest(path, options)) as T;
       }
       if ([502, 503, 504].includes(res.status) && attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, isProdSite ? 2500 : 1000));
         continue;
       }
       const text = await res.text();
@@ -181,11 +179,11 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
       }
       return data as T;
     } catch (err: any) {
-      if (err?.status && err.status !== 404) {
+      if (err?.status && (err.status !== 404 || isAuthPath)) {
         throw err;
       }
       if (attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 3000));
+        await new Promise((r) => setTimeout(r, isProdSite ? 2500 : 1000));
         continue;
       }
       if (isProdSite) {
@@ -195,6 +193,9 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
             : "Unable to reach the ProEduServ server. Please wait 20 seconds (server waking up) and try again."
         );
       }
+      if (isAuthPath) {
+        throw new Error(`Could not reach backend server at ${API_URL}. Please make sure the Django backend is running.`);
+      }
       return (await handleMockPortalRequest(path, options)) as T;
     }
   }
@@ -202,7 +203,7 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
 }
 
 export async function fetchCaptcha(): Promise<CaptchaChallenge> {
-  return portalApi<CaptchaChallenge>("/portal/auth/captcha");
+  return portalApi<CaptchaChallenge>(`/portal/auth/captcha?_t=${Date.now()}`);
 }
 
 export async function portalUpload(file: File): Promise<{ url: string; path?: string; name?: string }> {

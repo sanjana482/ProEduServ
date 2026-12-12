@@ -28,9 +28,24 @@ import { NotificationBell } from '../portal/NotificationBell';
 type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | 'one-shot-seo' | 'email-broadcast' | WebsiteBuilderTab | EnterpriseTabId;
 type ImportMode = 'form' | 'excel' | 'csv' | 'json';
 
+const SUPER_ADMIN_TAB_KEY = 'pes_superadmin_active_tab';
+const SUPER_ADMIN_EDIT_KEY = 'pes_superadmin_edit_target';
+const SUPER_ADMIN_ADVANCED_TABS = new Set<string>([
+  'review-queue', 'duplicates', 'tickets', 'rankings', 'team', 'master-data', 'logs',
+]);
+const SUPER_ADMIN_VALID_TABS = new Set<string>([
+  'overview', 'cms', 'colleges', 'edit-institution', 'review-queue', 'seo', 'add-new', 'leads',
+  'one-shot-seo', 'email-broadcast',
+  'footer-builder', 'counselling-modal', 'cookie-banner', 'entrance-exams', 'master-locations',
+  'approvals', 'registered-parents', 'reviews-activity', 'institution-enquiries',
+  'content', 'landing-pages', 'rankings', 'plans', 'team', 'site-control',
+  'master-data', 'logs', 'duplicates', 'tickets',
+]);
+
 export const SuperAdminDashboard: React.FC = () => {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>('overview');
+  const [tabHydrated, setTabHydrated] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [showAdvancedTools, setShowAdvancedTools] = useState(false);
   const [stats, setStats] = useState<any>(null);
@@ -299,6 +314,110 @@ export const SuperAdminDashboard: React.FC = () => {
     }, 250);
     return () => clearTimeout(t);
   }, [instSearch, instSectionFilter, instStatusFilter]);
+
+  // Restore active Super Admin page/tab from URL ?tab= or sessionStorage on refresh
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const restoreFromLocation = () => {
+      const sp = new URLSearchParams(window.location.search);
+      const urlTab = (sp.get('tab') || '').trim();
+      let savedTab = '';
+      try {
+        savedTab = sessionStorage.getItem(SUPER_ADMIN_TAB_KEY) || '';
+      } catch {
+        savedTab = '';
+      }
+      const chosen = SUPER_ADMIN_VALID_TABS.has(urlTab)
+        ? urlTab
+        : SUPER_ADMIN_VALID_TABS.has(savedTab)
+        ? savedTab
+        : 'overview';
+
+      if (SUPER_ADMIN_ADVANCED_TABS.has(chosen)) {
+        setShowAdvancedTools(true);
+      }
+
+      if (chosen === 'edit-institution') {
+        const editKind = sp.get('editKind') || (() => {
+          try { return JSON.parse(sessionStorage.getItem(SUPER_ADMIN_EDIT_KEY) || '{}').kind || ''; } catch { return ''; }
+        })();
+        const editId = sp.get('editId') || (() => {
+          try { return String(JSON.parse(sessionStorage.getItem(SUPER_ADMIN_EDIT_KEY) || '{}').id || ''); } catch { return ''; }
+        })();
+        if (editKind && editId) {
+          setTab('edit-institution');
+          const endpoint = editKind === 'boarding_school' ? `/boarding-schools/${editId}/` : `/colleges/${editId}/`;
+          api.get(endpoint)
+            .then((res) => {
+              if (editKind === 'boarding_school') {
+                setEditingCollege(null);
+                setEditingSchool(res.data);
+              } else {
+                setEditingSchool(null);
+                setEditingCollege(res.data);
+              }
+            })
+            .catch(() => {
+              setTab('colleges');
+            });
+        } else {
+          setTab('colleges');
+        }
+      } else {
+        setTab(chosen as TabId);
+      }
+      setTabHydrated(true);
+    };
+
+    restoreFromLocation();
+    window.addEventListener('popstate', restoreFromLocation);
+    return () => window.removeEventListener('popstate', restoreFromLocation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist active tab (and editing institution target) to URL query + sessionStorage
+  useEffect(() => {
+    if (!tabHydrated || typeof window === 'undefined') return;
+    try {
+      sessionStorage.setItem(SUPER_ADMIN_TAB_KEY, tab);
+    } catch {
+      // Ignore storage quota errors
+    }
+    const sp = new URLSearchParams(window.location.search);
+    if (tab === 'overview') {
+      sp.delete('tab');
+    } else {
+      sp.set('tab', tab);
+    }
+
+    if (tab === 'edit-institution') {
+      const editKind = editingSchool?.id ? 'boarding_school' : editingCollege?.id ? 'college' : '';
+      const editId = editingSchool?.id || editingCollege?.id || '';
+      if (editKind && editId) {
+        sp.set('editKind', editKind);
+        sp.set('editId', String(editId));
+        try {
+          sessionStorage.setItem(SUPER_ADMIN_EDIT_KEY, JSON.stringify({ kind: editKind, id: editId }));
+        } catch {
+          // Ignore
+        }
+      }
+    } else {
+      sp.delete('editKind');
+      sp.delete('editId');
+      try {
+        sessionStorage.removeItem(SUPER_ADMIN_EDIT_KEY);
+      } catch {
+        // Ignore
+      }
+    }
+
+    const qs = sp.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}`;
+    if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [tab, tabHydrated, editingCollege?.id, editingSchool?.id]);
 
   useEffect(() => {
     if (!localStorage.getItem('aq_access_token')) {

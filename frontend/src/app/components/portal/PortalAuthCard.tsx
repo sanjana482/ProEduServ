@@ -170,6 +170,9 @@ export default function PortalAuthCard({
 
   // Captcha
   const [captcha, setCaptcha] = useState<CaptchaChallenge | null>(null);
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+  const [captchaError, setCaptchaError] = useState("");
+  const captchaReqIdRef = useRef(0);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [signupCaptchaAnswer, setSignupCaptchaAnswer] = useState("");
 
@@ -254,13 +257,21 @@ export default function PortalAuthCard({
   const [showSuPw, setShowSuPw] = useState(false);
 
   const loadNewCaptcha = useCallback(async () => {
+    const reqId = ++captchaReqIdRef.current;
+    setCaptchaLoading(true);
+    setCaptchaError("");
     try {
       const data = await fetchCaptcha();
+      if (reqId !== captchaReqIdRef.current) return;
       setCaptcha(data);
       setCaptchaAnswer("");
       setSignupCaptchaAnswer("");
-    } catch {
-      // ignore
+    } catch (err: any) {
+      if (reqId !== captchaReqIdRef.current) return;
+      setCaptcha(null);
+      setCaptchaError(err?.message || "Could not load CAPTCHA. Click Refresh.");
+    } finally {
+      if (reqId === captchaReqIdRef.current) setCaptchaLoading(false);
     }
   }, []);
 
@@ -360,7 +371,7 @@ export default function PortalAuthCard({
           password: loginPassword,
           role,
           captchaToken: captcha?.token || "",
-          captchaAnswer: captchaAnswer.trim(),
+          captchaAnswer: captchaAnswer.replace(/\s+/g, "").trim(),
         }),
       });
       setPortalSession(res.token, res.user);
@@ -396,7 +407,7 @@ export default function PortalAuthCard({
           purpose: "forgot_password",
           role,
           captchaToken: captcha?.token || "",
-          captchaAnswer: captchaAnswer.trim(),
+          captchaAnswer: captchaAnswer.replace(/\s+/g, "").trim(),
         }),
       });
       setLoginStatus("idle");
@@ -460,7 +471,12 @@ export default function PortalAuthCard({
     if (!activeSuEmail.trim() || !activeSuEmail.includes("@")) {
       return triggerSignupError("Enter a valid email address for OTP.", "suEmail");
     }
-    if (!signupCaptchaAnswer.trim()) {
+    const cleanCaptcha = signupCaptchaAnswer.replace(/\s+/g, "").trim();
+    if (!captcha?.token || captchaLoading) {
+      await loadNewCaptcha();
+      return triggerSignupError("Security CAPTCHA refreshed. Please enter the code shown.", "suCaptcha");
+    }
+    if (!cleanCaptcha) {
       return triggerSignupError("Enter the CAPTCHA characters shown.", "suCaptcha");
     }
 
@@ -472,16 +488,22 @@ export default function PortalAuthCard({
         body: JSON.stringify({
           email: activeSuEmail.trim(),
           purpose: role === "school" ? "school_register" : "parent_register",
-          captchaToken: captcha?.token || "",
-          captchaAnswer: signupCaptchaAnswer.trim(),
+          captchaToken: captcha.token,
+          captchaAnswer: cleanCaptcha,
         }),
       });
       setOtpSent(true);
       setOtpCountdown(60);
       setSignupMsg({ text: res.message || `6-digit OTP sent to ${activeSuEmail.trim()}.`, ok: true });
     } catch (err: any) {
-      loadNewCaptcha();
-      triggerSignupError(err.message || "Could not send OTP.", "suCaptcha");
+      const msg = String(err?.message || "Could not send OTP.");
+      const isCapErr = err?.code === "captcha_invalid" || msg.toLowerCase().includes("captcha");
+      if (isCapErr) {
+        await loadNewCaptcha();
+        triggerSignupError(msg, "suCaptcha");
+      } else {
+        triggerSignupError(msg, "suEmail");
+      }
     } finally {
       setSendingOtp(false);
     }
@@ -725,9 +747,13 @@ export default function PortalAuthCard({
                   <input
                     type="text"
                     maxLength={6}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
                     value={captchaAnswer}
                     onChange={(e) => {
-                      setCaptchaAnswer(e.target.value);
+                      setCaptchaAnswer(e.target.value.replace(/\s+/g, "").toUpperCase());
                       setLoginErrField("");
                     }}
                     placeholder="Enter code"
@@ -1060,22 +1086,35 @@ export default function PortalAuthCard({
                   <div
                     className="q"
                     dangerouslySetInnerHTML={{
-                      __html: captcha?.svg || "<span style='font-size:12px;color:#4a1272'>Loading...</span>",
+                      __html:
+                        captchaLoading
+                          ? "<span style='font-size:12px;color:#4a1272'>Loading...</span>"
+                          : captcha?.svg || "<span style='font-size:11px;color:#dc2626'>Tap Refresh</span>",
                     }}
                   />
                   <div className={`pes-field${signupErrField === "suCaptcha" ? " err" : ""}`}>
                     <input
                       type="text"
                       maxLength={6}
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
                       value={signupCaptchaAnswer}
-                      onChange={(e) => setSignupCaptchaAnswer(e.target.value)}
+                      onChange={(e) => {
+                        setSignupCaptchaAnswer(e.target.value.replace(/\s+/g, "").toUpperCase());
+                        if (signupErrField === "suCaptcha") setSignupErrField("");
+                      }}
                       placeholder="Enter code"
                     />
                   </div>
-                  <button type="button" className="pes-link" onClick={loadNewCaptcha}>
-                    Refresh
+                  <button type="button" className="pes-link" disabled={captchaLoading} onClick={loadNewCaptcha}>
+                    {captchaLoading ? "..." : "Refresh"}
                   </button>
                 </div>
+                {captchaError && (
+                  <p className="text-[11px] font-bold text-rose-600 mb-2 px-1">{captchaError}</p>
+                )}
 
                 {/* Email + Send OTP */}
                 <div className="flex gap-2 items-center mb-1">

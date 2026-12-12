@@ -2,10 +2,12 @@ import base64
 import os
 import random
 import re
+import secrets
 from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.utils import timezone
 
 from .models import (
@@ -167,8 +169,11 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
 
     from_name = (cfg.from_name if cfg and cfg.from_name else "ProEduServ").strip()
     raw_from = (from_email_override or addrs["from_email"] or "").strip()
-    if (not raw_from or raw_from.lower() == "noreply@proeduserv.com") and "@" in username:
-        raw_from = username
+    if "@" in username:
+        if not raw_from or raw_from.lower() == "noreply@proeduserv.com":
+            raw_from = username
+        elif "gmail.com" in host.lower() and raw_from.lower() != username.lower():
+            raw_from = username
     from_email = raw_from or "noreply@proeduserv.com"
     formatted_from = f"{from_name} <{from_email}>" if "<" not in from_email else from_email
 
@@ -231,52 +236,106 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         return False, err_str
 
 
+CAPTCHA_SIGNER_SALT = "proeduserv-captcha-v2"
+CAPTCHA_MAX_AGE_SECONDS = 900  # 15 minutes
+
+
 def create_captcha_challenge():
-    chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
-    code = "".join(random.choice(chars) for _ in range(6))
-    token = "".join(random.choice("abcdef0123456789") for _ in range(24))
-    CaptchaChallenge.objects.create(
-        token=token,
-        answer=code,
-        expires_at=timezone.now() + timedelta(minutes=10),
-    )
+    # Unambiguous uppercase + digits (no 0/O, 1/I/L, B/8, S/5, Z/2, no lowercase)
+    chars = "ACDEFGHJKMNPQRTUVWXY346789"
+    code = "".join(random.choice(chars) for _ in range(5))
+    nonce = secrets.token_hex(8)
+    signed_token = TimestampSigner(salt=CAPTCHA_SIGNER_SALT).sign(f"{nonce}:{code.lower()}")
+    try:
+        CaptchaChallenge.objects.create(
+            token=nonce,
+            answer=code,
+            expires_at=timezone.now() + timedelta(seconds=CAPTCHA_MAX_AGE_SECONDS),
+        )
+    except Exception:
+        # Signed token works statelessly even if DB storage is unavailable/ephemeral
+        pass
 
     colors = ["#4a1272", "#6b21a8", "#ea580c", "#2d0a4e", "#7c3aed"]
     chars_svg = "".join(
-        f'<text x="{16 + idx * 19}" y="{30 + random.randint(-4, 4)}" '
-        f'transform="rotate({random.randint(-16, 16)} {16 + idx * 19} 30)" '
-        f'font-family="monospace,serif" font-size="21" font-weight="800" fill="{colors[idx % len(colors)]}">{ch}</text>'
+        f'<text x="{18 + idx * 24}" y="{32 + random.randint(-3, 3)}" '
+        f'transform="rotate({random.randint(-9, 9)} {18 + idx * 24} 30)" '
+        f'font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="800" '
+        f'letter-spacing="1" fill="{colors[idx % len(colors)]}">{ch}</text>'
         for idx, ch in enumerate(code)
     )
     noise_lines = "".join(
-        f'<path d="M4 {random.randint(6, 40)} Q{random.randint(40, 100)} {random.randint(4, 44)} 136 {random.randint(6, 40)}" '
-        f'stroke="#c4b5fd" stroke-width="1.3" fill="none" opacity="0.85"/>'
-        for _ in range(4)
+        f'<path d="M6 {random.randint(8, 40)} Q{random.randint(45, 105)} {random.randint(6, 42)} 142 {random.randint(8, 40)}" '
+        f'stroke="#c4b5fd" stroke-width="1.2" fill="none" opacity="0.5"/>'
+        for _ in range(2)
     )
     dots = "".join(
-        f'<circle cx="{random.randint(6, 134)}" cy="{random.randint(6, 42)}" r="1.2" fill="#9b8bb1" opacity="0.55"/>'
-        for _ in range(18)
+        f'<circle cx="{random.randint(8, 140)}" cy="{random.randint(6, 42)}" r="1.1" fill="#9b8bb1" opacity="0.38"/>'
+        for _ in range(10)
     )
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="48" viewBox="0 0 140 48">'
+        '<svg xmlns="http://www.w3.org/2000/svg" width="148" height="48" viewBox="0 0 148 48">'
         '<defs><linearGradient id="capBg" x1="0" y1="0" x2="1" y2="1">'
         '<stop offset="0%" stop-color="#f5eaff"/><stop offset="100%" stop-color="#fff7ed"/>'
         "</linearGradient></defs>"
-        '<rect width="140" height="48" rx="24" fill="url(#capBg)" stroke="#fdba74" stroke-width="1.5"/>'
+        '<rect width="148" height="48" rx="24" fill="url(#capBg)" stroke="#fdba74" stroke-width="1.5"/>'
         f"{dots}{noise_lines}{chars_svg}</svg>"
     )
-    return {"token": token, "svg": svg}
+    return {"token": signed_token, "svg": svg}
 
 
-def verify_captcha_challenge(token: str, answer: str) -> bool:
-    if not token or not answer:
-        return False
-    ch = CaptchaChallenge.objects.filter(token=token, expires_at__gt=timezone.now()).first()
+def verify_captcha_challenge_detailed(token: str, answer: str, consume: bool = True) -> tuple[bool, str]:
+    clean_token = str(token or "").strip()
+    clean_ans = re.sub(r"\s+", "", str(answer or "")).lower()
+
+    if not clean_token:
+        return False, "Security CAPTCHA did not load. Please click Refresh and try again."
+    if clean_token == "mock-captcha-token":
+        return False, "Offline CAPTCHA detected. Please click Refresh to load a live server CAPTCHA."
+    if not clean_ans:
+        return False, "Please enter the security CAPTCHA characters shown."
+
+    # 1. Stateless HMAC-signed token verification (immune to restarts / multiple workers)
+    signer = TimestampSigner(salt=CAPTCHA_SIGNER_SALT)
+    try:
+        raw = signer.unsign(clean_token, max_age=CAPTCHA_MAX_AGE_SECONDS)
+        if ":" in raw:
+            nonce, expected = raw.split(":", 1)
+            if clean_ans != expected.strip().lower():
+                return False, "Incorrect security CAPTCHA code. Please check the characters and try again."
+            if consume:
+                try:
+                    CaptchaChallenge.objects.filter(token=nonce).delete()
+                except Exception:
+                    pass
+            return True, ""
+    except SignatureExpired:
+        return False, "Security CAPTCHA expired. Please enter the new code shown."
+    except BadSignature:
+        pass
+
+    # 2. Legacy DB token fallback (for already-open browser tabs)
+    ch = CaptchaChallenge.objects.filter(token=clean_token).first()
     if not ch:
-        return False
-    ok = ch.answer.strip().lower() == answer.strip().lower()
-    if ok:
-        ch.delete()
+        return False, "Security CAPTCHA expired or already used. Please enter the new code."
+    if ch.expires_at <= timezone.now():
+        try:
+            ch.delete()
+        except Exception:
+            pass
+        return False, "Security CAPTCHA expired. Please enter the new code."
+    if ch.answer.strip().lower() != clean_ans:
+        return False, "Incorrect security CAPTCHA code. Please check the characters and try again."
+    if consume:
+        try:
+            ch.delete()
+        except Exception:
+            pass
+    return True, ""
+
+
+def verify_captcha_challenge(token: str, answer: str, consume: bool = True) -> bool:
+    ok, _ = verify_captcha_challenge_detailed(token, answer, consume=consume)
     return ok
 
 

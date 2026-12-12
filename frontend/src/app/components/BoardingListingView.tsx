@@ -662,12 +662,10 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
                         </span>
                         {school.rating.toFixed(1)} ({school.reviewsCount})
                       </span>
-                      {typeof school.viewsCount === "number" && school.viewsCount > 0 && (
-                        <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-white text-[11px] font-semibold flex items-center gap-1" title={`${school.viewsCount.toLocaleString("en-IN")} views`}>
-                          <span className="material-symbols-outlined text-xs leading-none">visibility</span>
-                          {formatViews(school.viewsCount)} views
-                        </span>
-                      )}
+                      <span className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur text-white text-[11px] font-semibold flex items-center gap-1" title={`${Number(school.viewsCount || 0).toLocaleString("en-IN")} views`}>
+                        <span className="material-symbols-outlined text-xs leading-none">visibility</span>
+                        {Number(school.viewsCount || 0) === 1 ? "1 view" : `${formatViews(Number(school.viewsCount || 0))} views`}
+                      </span>
                     </div>
 
                     {/* School Content & Facets */}

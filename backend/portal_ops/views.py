@@ -61,6 +61,7 @@ from .services import (
     send_email,
     send_portal_email,
     verify_captcha_challenge,
+    verify_captcha_challenge_detailed,
     verify_otp_code,
 )
 
@@ -93,7 +94,11 @@ def _jwt_for_user(user):
 @permission_classes([AllowAny])
 def portal_captcha(request):
     ensure_defaults()
-    return Response(create_captcha_challenge())
+    resp = Response(create_captcha_challenge())
+    resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp["Pragma"] = "no-cache"
+    resp["Expires"] = "0"
+    return resp
 
 
 @api_view(["POST"])
@@ -109,12 +114,14 @@ def portal_send_otp(request):
         return Response({"error": "Valid email address is required."}, status=400)
     if purpose in ("register", "parent_register", "school_register") and User.objects.filter(Q(username=email) | Q(email__iexact=email)).exists():
         return Response({"error": "This email is already registered. Please login instead."}, status=400)
-    if cap_token and not verify_captcha_challenge(cap_token, cap_ans):
-        return Response({"error": "Incorrect security CAPTCHA answer."}, status=400)
+    cap_ok, cap_err = verify_captcha_challenge_detailed(cap_token, cap_ans, consume=False)
+    if not cap_ok:
+        return Response({"error": cap_err or "Incorrect security CAPTCHA code.", "code": "captcha_invalid"}, status=400)
 
     ok, msg, mode = send_otp_code(email, purpose)
     if not ok:
         return Response({"error": msg}, status=429 if mode == "cooldown" else 502)
+    verify_captcha_challenge_detailed(cap_token, cap_ans, consume=True)
     return Response({"ok": True, "message": msg, "mode": mode})
 
 
@@ -264,8 +271,10 @@ def portal_login(request):
     cap_token = request.data.get("captchaToken") or ""
     cap_ans = request.data.get("captchaAnswer") or ""
 
-    if cap_token and not verify_captcha_challenge(cap_token, cap_ans):
-        return Response({"error": "Incorrect security CAPTCHA answer."}, status=400)
+    if cap_token:
+        cap_ok, cap_err = verify_captcha_challenge_detailed(cap_token, cap_ans, consume=True)
+        if not cap_ok:
+            return Response({"error": cap_err or "Incorrect security CAPTCHA code.", "code": "captcha_invalid"}, status=400)
 
     acc = PortalAccount.objects.filter(Q(email__iexact=identifier) | Q(mobile=identifier)).first()
     username = acc.user.username if acc and acc.user else identifier

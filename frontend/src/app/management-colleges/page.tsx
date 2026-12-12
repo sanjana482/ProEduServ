@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 import { fetchInstitutionsByCategory } from "../lib/api";
 import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 

@@ -7,7 +7,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { getStateMetadata, STATE_DATA_MAP } from "../data/stateCities";
 import { InstantSearchBar } from "./InstantSearchBar";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
-import { API_URL, fetchCollegesFromApi } from "../lib/api";
+import { API_URL, fetchBoardingSchoolsFromApi, fetchCollegesFromApi } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
 import FeaturedCarousel from "./FeaturedCarousel";
 import { formatViews } from "../lib/formatViews";
@@ -186,7 +186,10 @@ export function StateCategoryListingClient({
       try {
         const controller = new AbortController();
         const tid = setTimeout(() => controller.abort(), 20000);
-        const [instRes, collegesRes] = await Promise.allSettled([
+        const stateQuery = isAllIndia ? "" : `state=${encodeURIComponent(stateTitle)}`;
+        const [bsRes, collegesRes, instRes] = await Promise.allSettled([
+          fetchBoardingSchoolsFromApi(stateQuery),
+          fetchCollegesFromApi(stateQuery),
           fetch(`${API_URL}/institutions/${isAllIndia ? "?all=true" : `?state=${encodeURIComponent(stateTitle)}&all=true`}`, {
             cache: "no-store",
             signal: controller.signal,
@@ -197,18 +200,30 @@ export function StateCategoryListingClient({
             return list.map((item: any) => ({
               ...item,
               id: String(item.id),
-              rating: Number(item.rating) || 4.5,
+              rating: Number(item.effective_rating ?? item.manual_rating ?? item.rating) || 4.5,
+              reviewsCount: Number(item.effective_reviews_count ?? item.extra_reviews ?? item.reviewsCount ?? item.reviews_count ?? 0) || 0,
+              viewsCount: Number(item.effective_views ?? item.viewsCount ?? item.views_count ?? item.view_count ?? 0) || 0,
             })) as Institution[];
           }),
-          fetchCollegesFromApi(isAllIndia ? "" : `state=${encodeURIComponent(stateTitle)}`),
         ]);
         clearTimeout(tid);
 
         const combined: Institution[] = [];
-        if (instRes.status === "fulfilled") combined.push(...instRes.value);
-        if (collegesRes.status === "fulfilled") combined.push(...collegesRes.value);
+        const seenSlugs = new Set<string>();
+        const pushUnique = (rows: Institution[]) => {
+          for (const row of rows) {
+            const key = `${row.category}:${(row.slug || row.id || "").toLowerCase()}`;
+            if (seenSlugs.has(key)) continue;
+            seenSlugs.add(key);
+            combined.push(row);
+          }
+        };
+        // Prefer live BoardingSchool & College endpoints so updated reviews, ratings, views, logos & fees always show
+        if (bsRes.status === "fulfilled") pushUnique(bsRes.value);
+        if (collegesRes.status === "fulfilled") pushUnique(collegesRes.value);
+        if (instRes.status === "fulfilled") pushUnique(instRes.value);
 
-        if (instRes.status === "fulfilled" || collegesRes.status === "fulfilled") {
+        if (bsRes.status === "fulfilled" || collegesRes.status === "fulfilled" || instRes.status === "fulfilled") {
           if (alive) {
             setInstitutions(combined);
             setLoading(false);
@@ -1342,21 +1357,21 @@ export function StateCategoryListingClient({
 
                             {/* Views pill placed directly to the left of the Rating/Review pill */}
                             <div className="flex items-center gap-2 shrink-0">
-                              {resolvedViews > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1 bg-surface-container px-2.5 py-1 rounded-full text-[11px] font-semibold text-on-surface-variant"
-                                  title={`${resolvedViews.toLocaleString("en-IN")} views`}
-                                >
-                                  <span className="material-symbols-outlined text-sm leading-none">visibility</span>
-                                  <span>{formatViews(resolvedViews)} views</span>
-                                </span>
-                              )}
+                              <span
+                                className="inline-flex items-center gap-1 bg-surface-container px-2.5 py-1 rounded-full text-[11px] font-semibold text-on-surface-variant"
+                                title={`${resolvedViews.toLocaleString("en-IN")} views`}
+                              >
+                                <span className="material-symbols-outlined text-sm leading-none">visibility</span>
+                                <span>{resolvedViews === 1 ? "1 view" : `${formatViews(resolvedViews)} views`}</span>
+                              </span>
                               <div className="flex items-center gap-1 bg-secondary-fixed/50 px-2.5 py-1 rounded-full text-xs font-bold text-on-secondary-fixed">
                                 <span className="material-symbols-outlined text-secondary-container text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
                                   star
                                 </span>
-                                <span>{inst.rating.toFixed(1)}</span>
-                                <span className="text-on-surface-variant font-normal text-[11px]">({inst.reviewsCount})</span>
+                                <span>{Number(inst.rating || 0).toFixed(1)}</span>
+                                <span className="text-on-surface-variant font-normal text-[11px]">
+                                  ({Number(inst.reviewsCount || 0)} {Number(inst.reviewsCount || 0) === 1 ? "review" : "reviews"})
+                                </span>
                               </div>
                             </div>
                           </div>
