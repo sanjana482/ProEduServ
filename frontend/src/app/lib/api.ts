@@ -176,11 +176,12 @@ export async function fetchInstitutionsByCategory(
             logoUrl: resolvedLogo || undefined,
             ownership: normalizeOwnership(b.ownership),
             instituteType: b.boarding_type || "Boarding School",
-            boards: boardsArr,
+            isAutonomous: false,
+            accreditations: [],
             boardingDetails: {
-              board: boardsArr.join(" / "),
-              gender: b.gender_type || "Co-ed",
-              boardingType: b.boarding_type || "Full Residential",
+              board: (boardsArr.join(" / ") || "CBSE") as any,
+              gender: (b.gender_type || "Co-ed") as any,
+              boardingType: (b.boarding_type || "Full Residential") as any,
               classRange: b.grades_offered || "Class 1 - Class 12",
               campusAcreage: Number(b.campus_area_acres) || 0,
               studentTeacherRatio: b.student_teacher_ratio || "",
@@ -197,7 +198,7 @@ export async function fetchInstitutionsByCategory(
                   },
                 ]
               : [],
-          };
+          } as Institution;
         });
       }
 

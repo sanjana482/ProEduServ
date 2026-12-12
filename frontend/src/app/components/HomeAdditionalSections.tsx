@@ -15,6 +15,10 @@ interface ShowcaseItem {
   city: string;
   state: string;
   rating: number;
+  views?: number;
+  effective_views?: number;
+  view_count?: number;
+  extra_views?: number;
   badge?: string;
   kind: "college" | "boarding_school";
 }
@@ -26,6 +30,9 @@ interface BlogItem {
   excerpt: string;
   category: string;
   author_name?: string;
+  views?: number;
+  view_count?: number;
+  extra_views?: number;
   created_at?: string;
 }
 
