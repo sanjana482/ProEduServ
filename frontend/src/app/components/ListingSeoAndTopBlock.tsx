@@ -60,7 +60,7 @@ export function ListingSeoAndTopBlock({
           if (rb !== ra) return rb - ra;
           return Number(b.extra_reviews || 0) - Number(a.extra_reviews || 0);
         });
-        setTopItems(sorted.slice(0, 6));
+        setTopItems(sorted.slice(0, 50));
       })
       .catch(() => {});
 
@@ -101,12 +101,12 @@ export function ListingSeoAndTopBlock({
         <section className="rounded-2xl border border-purple-100 bg-white p-6 shadow-xs">
           <div className="flex items-center justify-between gap-2 mb-4">
             <h3 className="font-serif text-lg md:text-xl font-bold text-[#35115c]">
-              Top {category} {[city, state].filter(Boolean).length ? `in ${[city, state].filter(Boolean).join(", ")}` : "in India"} (By Ratings &amp; Reviews)
+              Top {Math.min(topItems.length, Number(seo?.topCount || 10))} {category} {[city, state].filter(Boolean).length ? `in ${[city, state].filter(Boolean).join(", ")}` : "in India"} (By Ratings &amp; Reviews)
             </h3>
             <span className="text-[11px] font-bold uppercase text-[#fc6a1f]">Verified Ranking</span>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {topItems.map((item: any, idx: number) => {
+            {topItems.slice(0, Number(seo?.topCount || 10)).map((item: any, idx: number) => {
               const rating = Number(item.effective_rating ?? item.manual_rating ?? item.rating ?? 4.5).toFixed(1);
               const revs = Number(item.effective_reviews_count ?? item.extra_reviews ?? 0);
               const href = kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`;

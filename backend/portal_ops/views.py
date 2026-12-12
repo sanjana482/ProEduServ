@@ -58,6 +58,8 @@ from .services import (
     log_audit,
     notify_user,
     send_otp_code,
+    resolve_institution,
+    resolve_linked_institution,
     send_email,
     send_portal_email,
     verify_captcha_challenge,
@@ -222,9 +224,19 @@ def portal_school_register(request):
         status="pending",
         school_link_status="pending_claim" if selected_id else "pending_new",
     )
+    _matched_obj, _matched_kind = resolve_institution(
+        sid=selected_id,
+        name=institution_name,
+        kind=(data.get("selectedSchoolKind") or data.get("institutionKind") or ""),
+    )
+    if _matched_obj:
+        selected_id = _matched_obj.id
+        acc.linked_school_id = _matched_obj.id
+        acc.save(update_fields=["linked_school_id"])
     PendingChangeRequest.objects.create(
         owner=acc,
         institution_id=selected_id,
+        institution_kind=_matched_kind if _matched_obj else (data.get("selectedSchoolKind") or "school"),
         request_type="claim_school" if selected_id else "new_school",
         title=f"{'Claim' if selected_id else 'New School'} Request: {institution_name}",
         old_data={},
@@ -627,13 +639,19 @@ def superadmin_approval_decide(request, req_id):
             req_obj.owner.linked_school_id = col.id
             req_obj.save(update_fields=["institution_id"])
         req_obj.owner.save()
-        if req_obj.institution_id:
-            col = College.objects.filter(id=req_obj.institution_id).first()
-            if col:
-                for field, val in req_obj.new_data.items():
-                    if hasattr(col, field) and val not in (None, ""):
-                        setattr(col, field, val)
-                col.save()
+        target_obj, target_kind = resolve_institution(
+            sid=req_obj.institution_id or req_obj.owner.linked_school_id,
+            name=req_obj.owner.institution_name or (req_obj.new_data or {}).get("institutionName", ""),
+            kind=req_obj.institution_kind or "",
+        )
+        if target_obj:
+            req_obj.owner.linked_school_id = target_obj.id
+            req_obj.owner.save(update_fields=["linked_school_id"])
+            if req_obj.request_type == "profile_edit":
+                for field, val in (req_obj.new_data or {}).items():
+                    if field not in ("id", "pk", "slug", "canonical_key") and hasattr(target_obj, field) and val not in (None, ""):
+                        setattr(target_obj, field, val)
+                target_obj.save()
     else:
         req_obj.owner.edit_approval_status = "rejected"
         req_obj.owner.save()
@@ -654,12 +672,6 @@ def superadmin_approval_decide(request, req_id):
         {"name": req_obj.owner.full_name, "email": req_obj.owner.email, "institution": req_obj.owner.institution_name or req_obj.title, "reason": reason},
     )
     notify_user(req_obj.owner.email, f"Submission {req_obj.status.title()}: {req_obj.title}", reason, "approval", "/school")
-    send_portal_email(
-        req_obj.owner.email,
-        f"ProEduServ Submission {req_obj.status.title()}: {req_obj.title}",
-        f"<p>Hello {req_obj.owner.full_name},</p><p>Your submission <b>{req_obj.title}</b> was <b>{req_obj.status}</b>.</p><p>Reason: {reason}</p>",
-        "approval" if req_obj.status == "approved" else "rejection",
-    )
     return Response({"ok": True, "status": req_obj.status, "snapshot_id": snap.id})
 
 
@@ -1817,6 +1829,20 @@ def entry_popup_api(request):
     cfg["submits"] = int(cfg.get("submits", 0)) + 1
     cfg_obj.value = cfg
     cfg_obj.save()
+    try:
+        c_ctx = {
+            "name": (d.get("name") or "Student/Parent").strip(),
+            "email": email,
+            "phone": (d.get("phone") or "").strip(),
+            "interest": (d.get("interest") or "Admissions").strip(),
+            "city": (d.get("city") or "India").strip(),
+            "message": "Entry Counselling Popup Request",
+        }
+        if email:
+            send_email("counsellor_request", "parent", c_ctx)
+        send_email("counsellor_request", "admin", c_ctx)
+    except Exception:
+        pass
     return Response({"ok": True, "message": "Thank you! Our admission counselor will contact you shortly."})
 
 
@@ -1879,8 +1905,22 @@ def portal_enquiries_create(request):
     )
     notify_user("", f"New Institution Enquiry: {inst_name}", f"{parent_name} ({child_name} - {class_name})", "enquiry", "/super-admin")
     log_audit(request, "enquiries", "create", enq.id, f"{parent_name} -> {inst_name}")
-    send_email("user_registration", "lead", {"name": parent_name, "email": enq.email, "institution": inst_name})
-    send_email("user_registration", "admin", {"name": parent_name, "email": enq.email or mobile, "institution": f"Lead: {inst_name}"})
+    enq_ctx = {
+        "name": parent_name,
+        "email": enq.email,
+        "institution": inst_name,
+        "child_name": child_name,
+        "class_name": enq.class_name,
+        "city": enq.user_city or enq.institution_city or "India",
+    }
+    if enq.email:
+        send_email("enquiry_submitted", "parent", enq_ctx)
+    owner_acc = PortalAccount.objects.filter(role="school").filter(
+        Q(institution_name__iexact=inst_name) | (Q(linked_school_id=enq.institution_id) if enq.institution_id else Q(pk=-1))
+    ).first()
+    if owner_acc and owner_acc.email:
+        send_email("enquiry_submitted", "school", {**enq_ctx, "email": owner_acc.email})
+    send_email("user_registration", "admin", {"name": parent_name, "email": enq.email or mobile, "institution": f"Enquiry: {inst_name}"})
     return Response({"ok": True, "id": enq.id, "message": "Enquiry submitted successfully!"})
 
 
@@ -2034,10 +2074,18 @@ def superadmin_portal_users(request):
             .values("id", "request_type", "title", "status", "review_reason", "old_data", "new_data", "created_at", "institution_id")
         )
         linked_colleges = []
-        if acc.linked_school_id:
-            c = College.objects.filter(id=acc.linked_school_id).values("id", "name", "city", "state", "slug", "sections").first()
-            if c:
-                linked_colleges.append(c)
+        if acc.linked_school_id or acc.institution_name:
+            l_obj, l_kind = resolve_linked_institution(acc)
+            if l_obj:
+                linked_colleges.append({
+                    "id": l_obj.id,
+                    "kind": l_kind,
+                    "name": l_obj.name,
+                    "city": l_obj.city,
+                    "state": l_obj.state,
+                    "slug": l_obj.slug,
+                    "sections": getattr(l_obj, "sections", ["boarding_school"] if l_kind == "boarding_school" else []),
+                })
         rows.append(
             {
                 "id": acc.id,
@@ -2348,3 +2396,71 @@ def superadmin_listing_overrides(request):
     cfg.save()
     log_audit(request, "seo", "listing_override", path, path, {}, payload)
     return Response({"ok": True, "path": path, "override": payload, "allPaths": sorted(overrides.keys())})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_user_approve_stage(request, acc_id):
+    """
+    Separate 2-step approval for Institution Owners:
+      - stage="owner"  -> Approves/Rejects Owner Profile (Stage 1) and sends Owner Approval email.
+      - stage="school" -> Approves/Rejects School Listing/Claim (Stage 2), links right BoardingSchool/College,
+                          and sends School Approval email.
+    """
+    denied = _require_admin_perm(request, "approvals", "approve")
+    if denied:
+        return denied
+    acc = PortalAccount.objects.select_related("user").filter(id=acc_id).first()
+    if not acc:
+        return Response({"error": "Account not found."}, status=404)
+
+    stage = (request.data.get("stage") or "owner").strip().lower()
+    decision = (request.data.get("decision") or "approve").strip().lower()
+    reason = (request.data.get("reason") or "").strip() or ("Approved by Super Admin" if decision == "approve" else "Rejected by Super Admin")
+
+    inst_obj, inst_kind = resolve_linked_institution(acc)
+    inst_name = (inst_obj.name if inst_obj else acc.institution_name) or "Your Institution"
+
+    if stage == "owner":
+        acc.status = "approved" if decision == "approve" else "rejected"
+        acc.save(update_fields=["status"])
+        if decision == "approve":
+            send_email("owner_approved", "school", {"name": acc.full_name, "email": acc.email, "institution": inst_name, "reason": reason})
+            notify_user(acc.email, "Owner Account Approved", f"Your owner account for {inst_name} is approved. {reason}", "approval", "/school")
+        else:
+            send_email("admin_rejection", "school", {"name": acc.full_name, "email": acc.email, "institution": inst_name, "reason": reason})
+            notify_user(acc.email, "Owner Account Rejected", reason, "approval", "/school")
+        log_audit(request, "approvals", f"owner_{decision}", acc.id, f"{acc.full_name} ({inst_name})", reason=reason)
+        return Response({"ok": True, "stage": "owner", "status": acc.status, "school_link_status": acc.school_link_status})
+
+    # stage == "school"
+    if decision == "approve":
+        if inst_obj:
+            acc.linked_school_id = inst_obj.id
+            acc.institution_name = inst_obj.name
+        acc.school_link_status = "approved"
+        acc.edit_approval_status = "approved"
+        acc.save(update_fields=["linked_school_id", "institution_name", "school_link_status", "edit_approval_status"])
+        PendingChangeRequest.objects.filter(owner=acc, status="pending", request_type__in=("claim_school", "new_school")).update(
+            status="approved",
+            review_reason=reason,
+            reviewed_by=request.user.username,
+            reviewed_at=timezone.now(),
+        )
+        send_email("admin_approval", "school", {"name": acc.full_name, "email": acc.email, "institution": inst_name, "reason": reason})
+        notify_user(acc.email, f"School Listing Approved: {inst_name}", reason, "approval", "/school")
+    else:
+        acc.school_link_status = "rejected"
+        acc.save(update_fields=["school_link_status"])
+        PendingChangeRequest.objects.filter(owner=acc, status="pending", request_type__in=("claim_school", "new_school")).update(
+            status="rejected",
+            review_reason=reason,
+            reviewed_by=request.user.username,
+            reviewed_at=timezone.now(),
+        )
+        send_email("admin_rejection", "school", {"name": acc.full_name, "email": acc.email, "institution": inst_name, "reason": reason})
+        notify_user(acc.email, f"School Listing Rejected: {inst_name}", reason, "approval", "/school")
+
+    log_audit(request, "approvals", f"school_{decision}", acc.id, inst_name, reason=reason)
+    return Response({"ok": True, "stage": "school", "status": acc.status, "school_link_status": acc.school_link_status})
+

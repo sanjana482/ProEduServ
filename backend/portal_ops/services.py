@@ -609,6 +609,498 @@ def send_otp_code(email: str, purpose: str = "register") -> tuple[bool, str, str
     return True, f"Verification code sent to {email}. Please check Inbox or Spam.", mode
 
 
+
+# ---------------------------------------------------------------------------
+# Institution Resolver (Prevents BoardingSchool vs College Numeric ID Collision)
+# ---------------------------------------------------------------------------
+def resolve_institution(sid=None, slug: str = "", name: str = "", kind: str = ""):
+    """
+    Safely resolve (obj, resolved_kind) across BoardingSchool and College without
+    numeric PK collision (e.g., BoardingSchool #12 vs College #12).
+    """
+    from colleges.models import BoardingSchool, College
+
+    clean_kind = str(kind or "").strip().lower()
+    clean_slug = str(slug or "").strip()
+    clean_name = str(name or "").strip()
+    try:
+        clean_id = int(sid) if sid not in (None, "", 0, "0") else None
+    except (TypeError, ValueError):
+        clean_id = None
+
+    def _name_matches(obj_name: str, target: str) -> bool:
+        if not obj_name or not target:
+            return False
+        a = re.sub(r"\s+", " ", obj_name.strip().lower())
+        b = re.sub(r"\s+", " ", target.strip().lower())
+        return a == b or (len(b) >= 5 and (b in a or a in b))
+
+    # 1. Explicit kind check first
+    if clean_kind in ("boarding", "boarding_school", "school"):
+        if clean_slug:
+            bs = BoardingSchool.objects.filter(slug=clean_slug).first()
+            if bs:
+                return bs, "boarding_school"
+        if clean_id:
+            bs = BoardingSchool.objects.filter(id=clean_id).first()
+            if bs and (not clean_name or _name_matches(bs.name, clean_name)):
+                return bs, "boarding_school"
+        if clean_name:
+            bs = BoardingSchool.objects.filter(name__iexact=clean_name).first() or BoardingSchool.objects.filter(name__icontains=clean_name).first()
+            if bs:
+                return bs, "boarding_school"
+        if clean_id:
+            bs = BoardingSchool.objects.filter(id=clean_id).first()
+            if bs:
+                return bs, "boarding_school"
+
+    if clean_kind in ("college", "engineering", "management"):
+        if clean_slug:
+            col = College.objects.filter(slug=clean_slug).first()
+            if col:
+                return col, "college"
+        if clean_id:
+            col = College.objects.filter(id=clean_id).first()
+            if col and (not clean_name or _name_matches(col.name, clean_name)):
+                return col, "college"
+        if clean_name:
+            col = College.objects.filter(name__iexact=clean_name).first() or College.objects.filter(name__icontains=clean_name).first()
+            if col:
+                return col, "college"
+        if clean_id:
+            col = College.objects.filter(id=clean_id).first()
+            if col:
+                return col, "college"
+
+    # 2. Exact slug match (globally unique per table)
+    if clean_slug:
+        bs = BoardingSchool.objects.filter(slug=clean_slug).first()
+        col = College.objects.filter(slug=clean_slug).first()
+        if bs and not col:
+            return bs, "boarding_school"
+        if col and not bs:
+            return col, "college"
+        if bs and col:
+            if clean_name and _name_matches(bs.name, clean_name):
+                return bs, "boarding_school"
+            return col, "college"
+
+    # 3. ID match disambiguated by name
+    bs_by_id = BoardingSchool.objects.filter(id=clean_id).first() if clean_id else None
+    col_by_id = College.objects.filter(id=clean_id).first() if clean_id else None
+
+    if clean_name:
+        if bs_by_id and _name_matches(bs_by_id.name, clean_name):
+            return bs_by_id, "boarding_school"
+        if col_by_id and _name_matches(col_by_id.name, clean_name):
+            return col_by_id, "college"
+        bs_by_name = BoardingSchool.objects.filter(name__iexact=clean_name).first()
+        if bs_by_name:
+            return bs_by_name, "boarding_school"
+        col_by_name = College.objects.filter(name__iexact=clean_name).first()
+        if col_by_name:
+            return col_by_name, "college"
+        bs_like = BoardingSchool.objects.filter(name__icontains=clean_name).first()
+        if bs_like:
+            return bs_like, "boarding_school"
+        col_like = College.objects.filter(name__icontains=clean_name).first()
+        if col_like:
+            return col_like, "college"
+
+    if col_by_id:
+        return col_by_id, "college"
+    if bs_by_id:
+        return bs_by_id, "boarding_school"
+    return None, clean_kind or "college"
+
+
+def resolve_linked_institution(acc):
+    """Resolve the exact linked BoardingSchool or College for a PortalAccount."""
+    if not acc:
+        return None, "college"
+    from .models import PendingChangeRequest
+
+    latest_req = (
+        PendingChangeRequest.objects.filter(owner=acc)
+        .exclude(institution_kind="")
+        .order_by("-created_at")
+        .first()
+    )
+    hint_kind = ""
+    if latest_req and latest_req.institution_kind in ("boarding_school", "college"):
+        hint_kind = latest_req.institution_kind
+    return resolve_institution(
+        sid=acc.linked_school_id,
+        name=acc.institution_name or "",
+        kind=hint_kind,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Branded ProEduServ HTML Email Shell
+# ---------------------------------------------------------------------------
+def render_branded_email(
+    badge: str,
+    title: str,
+    subtitle: str,
+    body_html: str,
+    cta_text: str = "",
+    cta_url: str = "https://pro-edu-serv.vercel.app",
+    accent: str = "#ea580c",
+) -> str:
+    cta_block = ""
+    if cta_text and cta_url:
+        cta_block = (
+            '<div style="margin:26px 0 8px;text-align:center;">'
+            f'<a href="{cta_url}" style="display:inline-block;background:linear-gradient(90deg,#430d6e,{accent});'
+            'color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:999px;">'
+            f"{cta_text}</a></div>"
+        )
+    return (
+        '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f5f0fb;font-family:Arial,Helvetica,sans-serif;color:#1e1b2e;">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f5f0fb;padding:28px 12px;">'
+        '<tr><td align="center">'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #e7dcf5;box-shadow:0 8px 28px rgba(67,13,110,0.08);">'
+        '<tr><td style="background:linear-gradient(135deg,#2d0a4e 0%,#4b1a7a 60%,#6b21a8 100%);padding:26px 30px;color:#ffffff;">'
+        '<div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#fdba74;">ProEduServ · Verified Education Portal</div>'
+        f'<div style="display:inline-block;margin-top:10px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:700;color:#ffffff;">{badge}</div>'
+        f'<h1 style="margin:12px 0 6px;font-size:22px;line-height:1.3;color:#ffffff;font-weight:800;">{title}</h1>'
+        f'<p style="margin:0;font-size:13px;line-height:1.5;color:#e9d5ff;">{subtitle}</p>'
+        '</td></tr>'
+        f'<tr><td style="padding:26px 30px;font-size:14px;line-height:1.65;color:#334155;">{body_html}{cta_block}</td></tr>'
+        '<tr><td style="background:#faf7fc;border-top:1px solid #ede4f7;padding:18px 30px;text-align:center;font-size:12px;color:#64748b;">'
+        '<div style="font-weight:700;color:#430d6e;">ProEduServ Admissions &amp; Institution Support</div>'
+        '<div style="margin-top:4px;">Verified Boarding Schools, Engineering &amp; Management Colleges across India</div>'
+        '<div style="margin-top:6px;"><a href="https://pro-edu-serv.vercel.app" style="color:#ea580c;text-decoration:none;font-weight:600;">pro-edu-serv.vercel.app</a></div>'
+        '</td></tr></table></td></tr></table></body></html>'
+    )
+
+
+def _proeduserv_branded_templates():
+    return [
+        (
+            "otp",
+            "otp",
+            "parent",
+            "Email OTP Verification",
+            "ProEduServ Verification Code: {{otp}}",
+            render_branded_email(
+                "EMAIL VERIFICATION",
+                "Your 6-Digit Verification Code",
+                "Use this one-time password to verify your email address on ProEduServ.",
+                '<p style="margin:0 0 14px;">Hello,</p>'
+                '<p style="margin:0 0 16px;">Enter the 6-digit verification code below to continue your registration or request:</p>'
+                '<div style="margin:20px 0;padding:18px;background:#faf5ff;border:2px dashed #7c3aed;border-radius:14px;text-align:center;">'
+                '<span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#430d6e;font-family:monospace;">{{otp}}</span>'
+                '</div>'
+                '<p style="margin:0;font-size:12px;color:#64748b;">This OTP is valid for <strong>10 minutes</strong>. Do not share this code with anyone.</p>',
+                "",
+                "",
+            ),
+            ["otp", "email"],
+        ),
+        (
+            "user_registration_parent",
+            "user_registration",
+            "parent",
+            "Parent Registration Congratulations",
+            "Congratulations {{name}}! Welcome to ProEduServ",
+            render_branded_email(
+                "ACCOUNT READY",
+                "Congratulations, {{name}}!",
+                "Your ProEduServ Parent & Student account is now active.",
+                '<p style="margin:0 0 14px;">Dear <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Congratulations on creating your ProEduServ account! You now have full access to verified fees, rankings, reviews, and direct institution enquiries.</p>'
+                '<div style="background:#faf7fc;border-left:4px solid #ea580c;border-radius:10px;padding:14px 16px;margin:16px 0;">'
+                '<div style="font-weight:700;color:#430d6e;margin-bottom:6px;">What you can do right now:</div>'
+                '<ul style="margin:0;padding-left:18px;font-size:13px;color:#475569;">'
+                '<li>Shortlist your favourite boarding schools &amp; colleges</li>'
+                '<li>Write verified parent &amp; student reviews</li>'
+                '<li>Track all your admission enquiries in one dashboard</li>'
+                '</ul></div>',
+                "Open Parent Dashboard",
+                "https://pro-edu-serv.vercel.app/parent",
+            ),
+            ["name", "email"],
+        ),
+        (
+            "user_registration_school",
+            "user_registration",
+            "school",
+            "School Owner Registration Pending Approval",
+            "Registration Received (Pending Admin Approval) — {{institution}}",
+            render_branded_email(
+                "STAGE 1 & 2 PENDING",
+                "Registration Received for {{institution}}",
+                "Your Institution Owner account is currently under Super Admin review.",
+                '<p style="margin:0 0 14px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Thank you for registering <strong>{{institution}}</strong> on ProEduServ. Our verification team reviews every partner in two steps:</p>'
+                '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:14px 16px;margin:16px 0;">'
+                '<p style="margin:0 0 6px;font-size:13px;"><strong>Step 1 — Owner Account Approval:</strong> Pending Super Admin verification.</p>'
+                '<p style="margin:0;font-size:13px;"><strong>Step 2 — School Listing Approval:</strong> Once verified, your school profile will be linked &amp; published live.</p>'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">You will receive separate confirmation emails as soon as the Super Admin approves your Owner account and your School listing.</p>',
+                "View Owner Portal Status",
+                "https://pro-edu-serv.vercel.app/school",
+            ),
+            ["name", "institution", "email"],
+        ),
+        (
+            "owner_approved_school",
+            "owner_approved",
+            "school",
+            "Owner Account Approved (Stage 1)",
+            "Owner Account Approved — {{name}} | ProEduServ",
+            render_branded_email(
+                "STAGE 1 APPROVED",
+                "Your Owner Profile is Approved!",
+                "Welcome aboard as a verified ProEduServ institution representative.",
+                '<p style="margin:0 0 14px;">Congratulations <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Your Institution Owner account for <strong>{{institution}}</strong> has been <strong>approved by the Super Admin</strong>.</p>'
+                '<div style="background:#ecfdf5;border-left:4px solid #10b981;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13px;color:#065f46;">'
+                '<strong>Admin Note:</strong> {{reason}}'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Next Step: Once your School Listing claim/profile is also approved by the Super Admin, you will receive a separate School Approval confirmation email.</p>',
+                "Open Institution Dashboard",
+                "https://pro-edu-serv.vercel.app/school",
+                "#10b981",
+            ),
+            ["name", "institution", "reason"],
+        ),
+        (
+            "admin_approval_school",
+            "admin_approval",
+            "school",
+            "School Listing Approved (Stage 2)",
+            "Congratulations! {{institution}} is Approved & Live on ProEduServ",
+            render_branded_email(
+                "SCHOOL APPROVED & LIVE",
+                "{{institution}} is Now Approved!",
+                "Your institution listing has been verified and linked to your Owner Portal.",
+                '<p style="margin:0 0 14px;">Congratulations <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Your school/institution submission for <strong>{{institution}}</strong> has been <strong>approved by the ProEduServ Super Admin</strong> and is now linked &amp; live.</p>'
+                '<div style="background:#ecfdf5;border-left:4px solid #10b981;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13px;color:#065f46;">'
+                '<strong>Admin Note:</strong> {{reason}}'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">You can now manage fees, gallery photos, incoming parent enquiries, and respond to parent reviews directly from your dashboard.</p>',
+                "Manage Your Institution",
+                "https://pro-edu-serv.vercel.app/school",
+                "#10b981",
+            ),
+            ["name", "institution", "reason"],
+        ),
+        (
+            "admin_rejection_school",
+            "admin_rejection",
+            "school",
+            "School / Owner Submission Rejected",
+            "Action Required: Update on {{institution}} | ProEduServ",
+            render_branded_email(
+                "ACTION REQUIRED",
+                "Update on Your Submission for {{institution}}",
+                "Our verification team needs a quick update before approving.",
+                '<p style="margin:0 0 14px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Your submission for <strong>{{institution}}</strong> could not be approved at this time.</p>'
+                '<div style="background:#fef2f2;border-left:4px solid #ef4444;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13px;color:#991b1b;">'
+                '<strong>Reason:</strong> {{reason}}'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Please log in to your Owner Dashboard to update your details or reply to this email for support.</p>',
+                "Review in Owner Portal",
+                "https://pro-edu-serv.vercel.app/school",
+                "#dc2626",
+            ),
+            ["name", "institution", "reason"],
+        ),
+        (
+            "user_registration_lead",
+            "enquiry_submitted",
+            "parent",
+            "Admission Enquiry Confirmation (Parent)",
+            "Enquiry Sent to {{institution}} — ProEduServ",
+            render_branded_email(
+                "ENQUIRY CONFIRMED",
+                "Your Enquiry for {{institution}} is Sent!",
+                "The admissions office has received your request.",
+                '<p style="margin:0 0 14px;">Dear <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Thank you for submitting an admission enquiry for <strong>{{institution}}</strong> on ProEduServ.</p>'
+                '<div style="background:#faf7fc;border:1px solid #e7dcf5;border-radius:12px;padding:14px 16px;margin:16px 0;font-size:13px;">'
+                '<p style="margin:0 0 6px;"><strong>Institution:</strong> {{institution}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Student / Class:</strong> {{child_name}} ({{class_name}})</p>'
+                '<p style="margin:0;"><strong>City:</strong> {{city}}</p>'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">You can track responses and updates anytime inside your Parent Dashboard.</p>',
+                "Track My Enquiries",
+                "https://pro-edu-serv.vercel.app/parent",
+            ),
+            ["name", "institution", "child_name", "class_name", "city", "email"],
+        ),
+        (
+            "enquiry_submitted_school",
+            "enquiry_submitted",
+            "school",
+            "New Admission Enquiry Alert (School)",
+            "New Admission Enquiry for {{institution}} ({{class_name}})",
+            render_branded_email(
+                "NEW ADMISSION LEAD",
+                "New Parent Enquiry for {{institution}}",
+                "A prospective family has enquired about admissions.",
+                '<p style="margin:0 0 14px;">Hello <strong>{{institution}}</strong> Team,</p>'
+                '<p style="margin:0 0 14px;">You have received a new admission enquiry on ProEduServ:</p>'
+                '<div style="background:#fff7ed;border-left:4px solid #ea580c;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13px;">'
+                '<p style="margin:0 0 6px;"><strong>Parent:</strong> {{name}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Student / Class:</strong> {{child_name}} ({{class_name}})</p>'
+                '<p style="margin:0;"><strong>City:</strong> {{city}}</p>'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Log in to your Institution Dashboard to unlock and respond to this lead.</p>',
+                "View Lead in Dashboard",
+                "https://pro-edu-serv.vercel.app/school",
+            ),
+            ["name", "institution", "child_name", "class_name", "city", "email"],
+        ),
+        (
+            "shortlist_added_parent",
+            "shortlist_added",
+            "parent",
+            "Institution Shortlisted Confirmation",
+            "Shortlisted: {{institution}} saved to your ProEduServ list",
+            render_branded_email(
+                "SHORTLIST SAVED",
+                "You Shortlisted {{institution}}",
+                "Compare fees, ratings, and facilities side-by-side anytime.",
+                '<p style="margin:0 0 14px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;"><strong>{{institution}}</strong> ({{city}}) has been saved to your ProEduServ Shortlist.</p>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Visit your Parent Dashboard to compare shortlisted campuses or request direct admission info.</p>',
+                "View My Shortlist",
+                "https://pro-edu-serv.vercel.app/parent",
+            ),
+            ["name", "institution", "city", "email"],
+        ),
+        (
+            "review_submitted_parent",
+            "review_submitted",
+            "parent",
+            "Review Submitted Thank You (Parent)",
+            "Thank you for reviewing {{institution}} on ProEduServ!",
+            render_branded_email(
+                "REVIEW RECEIVED",
+                "Thank You for Your Review!",
+                "Your feedback helps thousands of families choose the right campus.",
+                '<p style="margin:0 0 14px;">Dear <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Thank you for sharing your <strong>{{rating}}★ review</strong> for <strong>{{institution}}</strong>.</p>'
+                '<div style="background:#faf7fc;border-left:4px solid #7c3aed;border-radius:10px;padding:14px 16px;margin:16px 0;font-size:13px;color:#334155;">'
+                '&ldquo;{{review_text}}&rdquo;'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Our moderation team is reviewing it and it will appear live on the website shortly.</p>',
+                "Visit ProEduServ",
+                "https://pro-edu-serv.vercel.app/parent",
+            ),
+            ["name", "institution", "rating", "review_text", "email"],
+        ),
+        (
+            "review_submitted_admin",
+            "review_submitted",
+            "admin",
+            "New Review Pending Moderation (Admin)",
+            "New {{rating}}★ Review Pending Approval: {{institution}}",
+            render_branded_email(
+                "MODERATION NEEDED",
+                "New Parent Review for {{institution}}",
+                "Submitted by {{name}} ({{email}}) — awaiting Super Admin approval.",
+                '<p style="margin:0 0 12px;"><strong>Institution:</strong> {{institution}}</p>'
+                '<p style="margin:0 0 12px;"><strong>Rating:</strong> {{rating}} / 5 ★</p>'
+                '<div style="background:#faf7fc;border:1px solid #e7dcf5;border-radius:10px;padding:14px;font-size:13px;">{{review_text}}</div>',
+                "Moderate in Super Admin",
+                "https://pro-edu-serv.vercel.app/super-admin?tab=reviews-activity",
+            ),
+            ["name", "institution", "rating", "review_text", "email"],
+        ),
+        (
+            "counsellor_request_parent",
+            "counsellor_request",
+            "parent",
+            "Free Counselling Request Confirmation",
+            "Your Free Admission Counselling Request is Confirmed — ProEduServ",
+            render_branded_email(
+                "COUNSELLING CONFIRMED",
+                "We Received Your Counselling Request!",
+                "A senior ProEduServ admission counsellor will reach out shortly.",
+                '<p style="margin:0 0 14px;">Dear <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Thank you for requesting 1-on-1 free admission counselling on ProEduServ. Here is a summary of your request:</p>'
+                '<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:14px 16px;margin:16px 0;font-size:13px;">'
+                '<p style="margin:0 0 6px;"><strong>Interest / Stream:</strong> {{interest}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Preferred City:</strong> {{city}}</p>'
+                '<p style="margin:0;"><strong>Phone:</strong> {{phone}}</p>'
+                '</div>'
+                '<p style="margin:0;font-size:13px;color:#475569;">Our expert counsellor will call you with verified fee structures, eligibility guidance, and shortlisted campuses.</p>',
+                "Explore Top Institutions",
+                "https://pro-edu-serv.vercel.app",
+            ),
+            ["name", "interest", "city", "phone", "email"],
+        ),
+        (
+            "counsellor_request_admin",
+            "counsellor_request",
+            "admin",
+            "New Counsellor Callback Request (Admin)",
+            "New Counselling Lead: {{name}} ({{interest}})",
+            render_branded_email(
+                "NEW COUNSELLING LEAD",
+                "Callback Requested by {{name}}",
+                "A student/parent requested free admission counselling.",
+                '<div style="background:#faf7fc;border:1px solid #e7dcf5;border-radius:12px;padding:14px 16px;font-size:13px;">'
+                '<p style="margin:0 0 6px;"><strong>Name:</strong> {{name}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Phone:</strong> {{phone}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Email:</strong> {{email}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Interest:</strong> {{interest}}</p>'
+                '<p style="margin:0 0 6px;"><strong>City:</strong> {{city}}</p>'
+                '<p style="margin:0;"><strong>Message:</strong> {{message}}</p>'
+                '</div>',
+                "Open Super Admin Leads",
+                "https://pro-edu-serv.vercel.app/super-admin",
+            ),
+            ["name", "phone", "email", "interest", "city", "message"],
+        ),
+        (
+            "user_registration_admin",
+            "user_registration",
+            "admin",
+            "New Registration Alert (Admin)",
+            "New Registration Requires Review: {{institution}}",
+            render_branded_email(
+                "ADMIN ALERT",
+                "New Registration: {{institution}}",
+                "Submitted by {{name}} ({{email}}).",
+                '<div style="background:#faf7fc;border:1px solid #e7dcf5;border-radius:12px;padding:14px 16px;font-size:13px;">'
+                '<p style="margin:0 0 6px;"><strong>Name:</strong> {{name}}</p>'
+                '<p style="margin:0 0 6px;"><strong>Email:</strong> {{email}}</p>'
+                '<p style="margin:0;"><strong>Institution / Role:</strong> {{institution}}</p>'
+                '</div>',
+                "Review in Super Admin",
+                "https://pro-edu-serv.vercel.app/super-admin?tab=approvals",
+            ),
+            ["name", "institution", "email"],
+        ),
+        (
+            "plan_purchase_school",
+            "plan_purchase",
+            "school",
+            "School Plan Activated",
+            "ProEduServ Plan Activated: {{plan_name}}",
+            render_branded_email(
+                "PLAN ACTIVATED",
+                "{{plan_name}} is Now Active!",
+                "Your lead credits and featured benefits are ready to use.",
+                '<p style="margin:0 0 14px;">Congratulations <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">Your <strong>{{plan_name}}</strong> subscription for <strong>{{institution}}</strong> is now active in your Institution Dashboard.</p>',
+                "Open Institution Dashboard",
+                "https://pro-edu-serv.vercel.app/school",
+                "#10b981",
+            ),
+            ["name", "institution", "plan_name"],
+        ),
+    ]
+
+
 def send_email(event: str, receiver_type: str, data: dict | None = None) -> tuple[bool, str]:
     """
     Common template-wise email dispatcher:
@@ -727,27 +1219,21 @@ def ensure_defaults():
         Coupon.objects.create(code="PRO20", discount_percent=20, max_discount_inr=6000)
         Coupon.objects.create(code="SAVE10", discount_percent=10, max_discount_inr=3000)
 
-    event_templates = [
-        ("otp", "otp", "parent", "Email OTP Verification", "ProEduServ Verification Code: {{otp}}", "<p>Your ProEduServ OTP is <b>{{otp}}</b>. Valid for 10 minutes.</p>", ["otp", "email"]),
-        ("user_registration_parent", "user_registration", "parent", "Parent Registration Confirmed", "Welcome to ProEduServ, {{name}}!", "<p>Hello {{name}}, your parent account is now active on ProEduServ.</p>", ["name", "email"]),
-        ("user_registration_lead", "user_registration", "lead", "Lead Enquiry Confirmation", "Thank you for your enquiry, {{name}}", "<p>Hello {{name}}, we received your enquiry for <b>{{institution}}</b>. Our team will contact you shortly.</p>", ["name", "institution", "email"]),
-        ("user_registration_school", "user_registration", "school", "School Registration Received", "ProEduServ Registration Pending Approval — {{institution}}", "<p>Hello {{name}}, your school registration for <b>{{institution}}</b> is received and pending Super Admin approval.</p>", ["name", "institution", "email"]),
-        ("user_registration_admin", "user_registration", "admin", "New Registration Alert (Admin)", "New Registration Requires Review: {{institution}}", "<p>New registration submitted by <b>{{name}}</b> ({{email}}) for <b>{{institution}}</b>.</p>", ["name", "institution", "email"]),
-        ("admin_approval_parent", "admin_approval", "parent", "Parent Request Approved", "Your ProEduServ Request is Approved", "<p>Hello {{name}}, your request on ProEduServ has been approved.</p>", ["name", "reason"]),
-        ("admin_approval_lead", "admin_approval", "lead", "Lead Status Approved", "Your Counselling / Admission Lead is Approved", "<p>Hello {{name}}, your enquiry for {{institution}} has been approved. {{reason}}</p>", ["name", "institution", "reason"]),
-        ("admin_approval_school", "admin_approval", "school", "School Approved by Admin", "Congratulations! {{institution}} is Approved on ProEduServ", "<p>Hello {{name}}, your changes/registration for <b>{{institution}}</b> are now live. Note: {{reason}}</p>", ["name", "institution", "reason"]),
-        ("admin_rejection_parent", "admin_rejection", "parent", "Parent Request Rejected", "Update on Your ProEduServ Request", "<p>Hello {{name}}, your request could not be approved. Reason: {{reason}}</p>", ["name", "reason"]),
-        ("admin_rejection_lead", "admin_rejection", "lead", "Lead Status Rejected", "Update on Your Enquiry for {{institution}}", "<p>Hello {{name}}, update on your enquiry for {{institution}}: {{reason}}</p>", ["name", "institution", "reason"]),
-        ("admin_rejection_school", "admin_rejection", "school", "School Rejected by Admin", "Action Required: {{institution}} Submission Update", "<p>Hello {{name}}, your submission for {{institution}} was not approved. Reason: {{reason}}</p>", ["name", "institution", "reason"]),
-        ("plan_purchase_parent", "plan_purchase", "parent", "Parent Plan Activated", "Plan Activated: {{plan_name}}", "<p>Hello {{name}}, your plan <b>{{plan_name}}</b> is now active.</p>", ["name", "plan_name"]),
-        ("plan_purchase_lead", "plan_purchase", "lead", "Lead Plan Activated", "Plan Activated: {{plan_name}}", "<p>Hello {{name}}, plan <b>{{plan_name}}</b> has been activated.</p>", ["name", "plan_name"]),
-        ("plan_purchase_school", "plan_purchase", "school", "School Plan Activated", "ProEduServ Plan Activated: {{plan_name}}", "<p>Hello {{name}}, your plan <b>{{plan_name}}</b> for <b>{{institution}}</b> is now active!</p>", ["name", "institution", "plan_name"]),
-    ]
-    for slug, ev, rt, name, subj, body, vars_list in event_templates:
-        EmailTemplate.objects.update_or_create(
-            slug=slug,
-            defaults={"event": ev, "receiver_type": rt, "name": name, "subject": subj, "body_html": body, "variables": vars_list},
-        )
+    for slug, ev, rt, name, subj, body, vars_list in _proeduserv_branded_templates():
+        existing = EmailTemplate.objects.filter(slug=slug).first()
+        if not existing:
+            EmailTemplate.objects.create(
+                slug=slug, event=ev, receiver_type=rt, name=name, subject=subj, body_html=body, variables=vars_list
+            )
+        elif '<!DOCTYPE html>' not in (existing.body_html or ''):
+            # Upgrade legacy plain-<p> defaults to branded HTML UI while keeping custom HTML untouched
+            existing.event = ev
+            existing.receiver_type = rt
+            existing.name = name
+            existing.subject = subj
+            existing.body_html = body
+            existing.variables = vars_list
+            existing.save()
 
     default_templates = [
         ("popup_verify", "Entry Popup Verification", "Verify your ProEduServ Counselling Request", "<p>Your verification code is <b>{{otp}}</b>.</p>", ["otp", "name"]),

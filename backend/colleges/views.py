@@ -500,3 +500,21 @@ class CounsellingLeadViewSet(viewsets.ModelViewSet):
         if self.action == 'create':
             return [AllowAny()]
         return [IsSuperUserOnly()]
+
+    def perform_create(self, serializer):
+        lead = serializer.save()
+        try:
+            from portal_ops.services import send_email
+            ctx = {
+                'name': lead.name or 'Student/Parent',
+                'email': lead.email or '',
+                'phone': lead.phone or '',
+                'interest': lead.stream_interest or 'Admissions',
+                'city': lead.city_preference or 'India',
+                'message': lead.message or 'Counselling Request',
+            }
+            if lead.email:
+                send_email('counsellor_request', 'parent', ctx)
+            send_email('counsellor_request', 'admin', ctx)
+        except Exception:
+            pass

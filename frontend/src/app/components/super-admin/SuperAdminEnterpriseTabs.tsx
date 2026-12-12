@@ -201,7 +201,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
     if (!reason.trim()) return onNotify('Reason is mandatory.');
     await api.post(`/superadmin/approvals/${id}/decide/`, { decision, reason });
     setDecisionReason('');
-    onNotify(`Submission ${decision}ed.`);
+    onNotify(`Submission ${decision === 'approve' ? 'approved' : 'rejected'}.`);
     loadTab();
   };
 
@@ -457,6 +457,51 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                     </div>
                   </div>
                 )}
+
+                {/* 2-Step Separate Approval: Stage 1 (Owner) & Stage 2 (School) */}
+                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-2.5">
+                  <p className="text-xs font-bold text-primary">2-Step Approval (Sends Separate Branded Emails)</p>
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-lg bg-white border border-purple-100 p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-800">Stage 1: Owner Account</div>
+                        <div className="text-[11px] text-slate-500">Status: <strong className="uppercase">{selectedOwner.status}</strong></div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = decisionReason.trim() || 'Owner account verified and approved by Super Admin.';
+                          await api.post(`/superadmin/portal-users/${selectedOwner.id}/approve-stage/`, { stage: 'owner', decision: 'approve', reason: r });
+                          setSelectedOwner({ ...selectedOwner, status: 'approved' });
+                          onNotify('Owner account approved! Owner approval email sent.');
+                          loadTab();
+                        }}
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer shrink-0"
+                      >
+                        Approve Owner
+                      </button>
+                    </div>
+                    <div className="rounded-lg bg-white border border-purple-100 p-3 flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-800">Stage 2: School Listing</div>
+                        <div className="text-[11px] text-slate-500">Status: <strong className="uppercase">{selectedOwner.school_link_status || 'pending'}</strong></div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const r = decisionReason.trim() || 'School listing verified and linked live by Super Admin.';
+                          await api.post(`/superadmin/portal-users/${selectedOwner.id}/approve-stage/`, { stage: 'school', decision: 'approve', reason: r });
+                          setSelectedOwner({ ...selectedOwner, school_link_status: 'approved' });
+                          onNotify('School listing approved! School approval email sent.');
+                          loadTab();
+                        }}
+                        className="rounded-lg bg-primary hover:bg-primary-container px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer shrink-0"
+                      >
+                        Approve School
+                      </button>
+                    </div>
+                  </div>
+                </div>
 
                 {/* Approval Reason + Requests */}
                 <div className="space-y-3">

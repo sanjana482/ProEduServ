@@ -576,6 +576,7 @@ export default function PortalAuthCard({
             designation: designation.trim(),
             institutionName: institutionName.trim(),
             selectedSchoolId,
+            selectedSchoolKind,
             mobile: schoolMobile.trim(),
             email: schoolEmail.trim(),
             password: schoolPassword,
@@ -1014,6 +1015,7 @@ export default function PortalAuthCard({
                         onChange={(e) => {
                           setInstitutionName(e.target.value);
                           setSelectedSchoolId(null);
+                          setSelectedSchoolKind("");
                         }}
                         placeholder="Search or enter institution name *"
                       />
@@ -1027,6 +1029,7 @@ export default function PortalAuthCard({
                               onClick={() => {
                                 setInstitutionName(sc.name);
                                 setSelectedSchoolId(sc.schoolId || sc.id);
+                                setSelectedSchoolKind(sc.kind || "");
                                 if (sc.city) setSchoolCity(sc.city);
                                 if (sc.state) setSchoolState(sc.state || "");
                                 setShowSuggestions(false);

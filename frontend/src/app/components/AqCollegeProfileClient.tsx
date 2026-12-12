@@ -442,7 +442,7 @@ export function AqCollegeProfileClient({
     try {
       const res = await aqApi.post(
         "/portal/parent/shortlist/toggle",
-        { schoolId: data?.id || 0, slug, schoolName: data?.name || "" },
+        { schoolId: data?.id || 0, slug, schoolName: data?.name || "", institutionKind: "college" },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       setShortlisted(Boolean(res.data?.shortlisted));
@@ -515,6 +515,7 @@ export function AqCollegeProfileClient({
           schoolId: data?.id || null,
           slug,
           institutionName: data?.name || slug,
+          institutionKind: "college",
           rating: reviewForm.rating,
           text: reviewForm.comment.trim(),
         },

@@ -84,10 +84,10 @@ def portal_schools_search(request):
         .values("id", "name", "slug", "city", "state", "boards")
     )
     out = [
-        {"schoolId": c["id"], "id": c["id"], "name": c["name"], "slug": c["slug"], "city": c["city"], "state": c["state"], "board": c["institution_type"] or "College"}
+        {"schoolId": c["id"], "id": c["id"], "kind": "college", "name": c["name"], "slug": c["slug"], "city": c["city"], "state": c["state"], "board": c["institution_type"] or "College"}
         for c in cols
     ] + [
-        {"schoolId": b["id"], "id": b["id"], "name": b["name"], "slug": b["slug"], "city": b["city"], "state": b["state"], "board": ", ".join(b["boards"] or ["CBSE"])}
+        {"schoolId": b["id"], "id": b["id"], "kind": "boarding_school", "name": b["name"], "slug": b["slug"], "city": b["city"], "state": b["state"], "board": ", ".join(b["boards"] or ["CBSE"])}
         for b in bss
     ]
     return Response({"data": out[:15]})
@@ -212,14 +212,12 @@ def portal_parent_dashboard(request):
 def portal_parent_shortlist_toggle(request):
     acc = _get_account(request.user)
     sid = int(request.data.get("schoolId") or 0)
-    slug = (request.data.get("slug") or "").strip()
-    col = College.objects.filter(id=sid).first() if sid else (College.objects.filter(slug=slug).first() if slug else None)
-    bs = (
-        BoardingSchool.objects.filter(id=sid).first()
-        if (sid and not col)
-        else (BoardingSchool.objects.filter(slug=slug).first() if (slug and not col) else None)
-    )
-    obj = col or bs
+    slug = (request.data.get("slug") or request.data.get("institutionSlug") or "").strip()
+    req_kind = (request.data.get("institutionKind") or request.data.get("kind") or "").strip()
+    req_name = (request.data.get("schoolName") or request.data.get("institutionName") or "").strip()
+    obj, resolved_kind = resolve_institution(sid=sid, slug=slug, name=req_name, kind=req_kind)
+    col = obj if resolved_kind == "college" else None
+    bs = obj if resolved_kind == "boarding_school" else None
     if not sid and obj:
         sid = obj.id
     if not acc or not sid:
@@ -254,6 +252,19 @@ def portal_parent_shortlist_toggle(request):
         "shortlist",
         "/school?tab=dashboard",
     )
+    try:
+        send_email(
+            "shortlist_added",
+            "parent",
+            {
+                "name": actor,
+                "email": acc.email,
+                "institution": inst_name,
+                "city": (obj.city if obj else "") or "India",
+            },
+        )
+    except Exception:
+        pass
     return Response({"ok": True, "shortlisted": True, "message": "Added to Shortlisted Schools."})
 
 
@@ -265,9 +276,12 @@ def portal_school_dashboard(request):
     if not acc:
         return Response({"error": "School account not found."}, status=404)
 
-    linked_col = College.objects.filter(id=acc.linked_school_id).first() if acc.linked_school_id else None
-    linked_bs = BoardingSchool.objects.filter(id=acc.linked_school_id).first() if (acc.linked_school_id and not linked_col) else None
-    linked_obj = linked_col or linked_bs
+    linked_obj, linked_kind = resolve_linked_institution(acc)
+    linked_col = linked_obj if linked_kind == "college" else None
+    linked_bs = linked_obj if linked_kind == "boarding_school" else None
+    if linked_obj and acc.linked_school_id != linked_obj.id:
+        acc.linked_school_id = linked_obj.id
+        acc.save(update_fields=["linked_school_id"])
     sub = Subscription.objects.filter(owner_email__iexact=acc.email, status="active").order_by("-created_at").first()
     leads_total = sub.leads_allocated if sub else 0
     leads_used = sub.leads_used if sub else 0
@@ -846,18 +860,14 @@ def public_institution_reviews(request):
         rating = max(1, min(5, int(d.get("rating") or 5)))
     except (TypeError, ValueError):
         rating = 5
-    slug = str(d.get("slug") or "").strip()
+    slug = str(d.get("slug") or d.get("institutionSlug") or "").strip()
     sid = int(d.get("schoolId") or d.get("institution_id") or 0) or None
-    col = College.objects.filter(id=sid).first() if sid else (College.objects.filter(slug=slug).first() if slug else None)
-    bs = (
-        BoardingSchool.objects.filter(id=sid).first()
-        if (sid and not col)
-        else (BoardingSchool.objects.filter(slug=slug).first() if (slug and not col) else None)
-    )
-    obj = col or bs
+    req_kind = str(d.get("institutionKind") or d.get("kind") or "").strip()
+    req_name = str(d.get("institutionName") or "").strip()
+    obj, resolved_kind = resolve_institution(sid=sid, slug=slug, name=req_name, kind=req_kind)
     inst_id = obj.id if obj else sid
-    inst_name = obj.name if obj else str(d.get("institutionName") or slug or "Institution").strip()
-    inst_kind = "boarding_school" if bs and not col else ("college" if col else str(d.get("institutionKind") or "college"))
+    inst_name = obj.name if obj else (req_name or slug or "Institution")
+    inst_kind = resolved_kind if obj else (req_kind or "college")
     inst_slug = obj.slug if obj else slug
 
     rev = ParentReview.objects.create(
@@ -888,6 +898,12 @@ def public_institution_reviews(request):
         "review",
         "/school?tab=reviews",
     )
+    try:
+        rev_ctx = {"name": actor, "email": acc.email, "institution": inst_name, "rating": str(rating), "review_text": text[:500]}
+        send_email("review_submitted", "parent", rev_ctx)
+        send_email("review_submitted", "admin", rev_ctx)
+    except Exception:
+        pass
     return Response(
         {
             "ok": True,
@@ -961,16 +977,18 @@ def public_listing_seo(request):
 
     def _sub(text: str) -> str:
         s = str(text or "")
-        for k, v in {
-            "{category}": cat or "Institutions",
-            "{type}": cat or "Institutions",
-            "{location}": location,
-            "{state}": state or "India",
-            "{city}": city or location,
-            "{count}": str(count),
-            "{year}": year,
-        }.items():
-            s = s.replace(k, v)
+        tokens = {
+            "category": cat or "Institutions",
+            "type": cat or "Institutions",
+            "location": location,
+            "state": state or "India",
+            "city": city or location,
+            "count": str(count),
+            "year": year,
+        }
+        for k, v in tokens.items():
+            s = s.replace("{" + k + "}", v).replace("{{" + k + "}}", v)
+            s = s.replace("{" + k.upper() + "}", v)
         return s
 
     vis_default = one_shot.get("visibility") if isinstance(one_shot.get("visibility"), dict) else {}
@@ -1002,11 +1020,20 @@ def public_listing_seo(request):
             "seoTitle": _sub(ov.get("metaTitle") or one_shot.get("listingTitleTemplate") or f"Best {cat or 'Institutions'} in {location} {year} | ProEduServ"),
             "seoDescription": _sub(ov.get("metaDescription") or one_shot.get("listingDescTemplate") or f"Compare {count}+ verified {cat or 'institutions'} in {location} by fees, rankings and reviews."),
             "aboutHeading": _sub(ov.get("aboutHeading") or one_shot.get("aboutHeading") or f"About {cat or 'Institutions'} in {location}"),
-            "aboutBody": _sub(ov.get("aboutBody") or one_shot.get("aboutBody") or ""),
+            "topCount": max(1, min(50, int(ov.get("topCount") or one_shot.get("topCount") or 10))),
+            "aboutBody": _sub(
+                ov.get("aboutBody")
+                or one_shot.get("aboutBody")
+                or (
+                    f"{location} is one of India's most sought-after destinations for {cat or 'institutions'}, offering {count}+ verified campuses for the {year} academic session. "
+                    f"Families and aspirants exploring {cat or 'institutions'} in {location} can compare transparent annual tuition and hostel fee structures, affiliation and accreditation credentials, faculty strength, campus safety, and authentic student-parent reviews side by side.\n\n"
+                    f"Whether you are shortlisting campuses in {city or state or 'India'} for academic excellence, co-curricular balance, or strong placement outcomes, use ProEduServ filters to narrow your options and connect directly with verified admissions offices."
+                )
+            ),
             "highlightsHeading": _sub(ov.get("highlightsHeading") or one_shot.get("highlightsHeading") or f"Key Highlights in {location}"),
             "highlights": [_sub(h) for h in raw_highlights if str(h).strip()],
             "faqHeading": _sub(ov.get("faqHeading") or one_shot.get("faqHeading") or f"FAQs about {cat or 'Institutions'} in {location}"),
-            "faqs": [{"q": _sub(f.get("q") or f.get("question") or ""), "a": _sub(f.get("a") or f.get("answer") or "")} for f in raw_faqs if isinstance(f, dict)],
+            "faqs": [{"q": _sub(f.get("q") or f.get("question") or ""), "a": _sub(f.get("a") or f.get("answer") or "")} for f in raw_faqs if isinstance(f, dict) and (_sub(f.get("q") or f.get("question") or "")).strip()],
             "visibility": visibility,
         }
     )

@@ -24,6 +24,7 @@ const DEFAULT_SEO_TPL = {
     { q: 'How do I choose the best {category} in {location}?', a: 'Compare fees, accreditation/board, student reviews, and campus facilities on ProEduServ.' },
     { q: 'Is admission counselling free on ProEduServ?', a: 'Yes, 100% free unbiased counselling is available for parents and students.' },
   ],
+  topCount: 10,
   visibility: {
     showTop: true,
     showAbout: true,
@@ -87,6 +88,7 @@ export const OneShotAndCommStudio: React.FC<{
     aboutBody: '',
     highlightsHeading: '',
     highlights: [] as string[],
+    topCount: '',
     faqHeading: '',
     faqs: [] as { q: string; a: string }[],
     visibility: {
@@ -147,6 +149,7 @@ export const OneShotAndCommStudio: React.FC<{
           aboutBody: res.override.aboutBody || '',
           highlightsHeading: res.override.highlightsHeading || '',
           highlights: Array.isArray(res.override.highlights) ? res.override.highlights : [],
+          topCount: res.override.topCount || '',
           faqHeading: res.override.faqHeading || '',
           faqs: Array.isArray(res.override.faqs) ? res.override.faqs : [],
           visibility: {
@@ -169,6 +172,7 @@ export const OneShotAndCommStudio: React.FC<{
           aboutBody: '',
           highlightsHeading: '',
           highlights: [],
+          topCount: '',
           faqHeading: '',
           faqs: [],
           visibility: { showTop: 'inherit', showAbout: 'inherit', showHighlights: 'inherit', showFaqs: 'inherit', showReviews: 'inherit', showFilters: 'inherit' },
@@ -334,6 +338,7 @@ export const OneShotAndCommStudio: React.FC<{
           {/* FAQs Repeater */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
             <div className="flex items-center justify-between">
+              <div className="w-full mb-1 text-[11px] text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-2.5 py-1.5">Placeholders auto-apply to every state/city FAQ: <code>{location}</code>, <code>{state}</code>, <code>{city}</code>, <code>{type}</code>, <code>{category}</code>, <code>{count}</code>, <code>{year}</code></div>
               <DefaultField label="FAQs Section Heading Template" value={seoTpl.faqHeading} defaultValue={DEFAULT_SEO_TPL.faqHeading} onChange={(v) => setSeoTpl({ ...seoTpl, faqHeading: v })} />
               <button type="button" onClick={() => setSeoTpl({ ...seoTpl, faqs: [...(seoTpl.faqs || []), { q: '', a: '' }] })}
                 className="rounded-lg bg-purple-100 px-2.5 py-1 font-bold text-[#4F1D85] cursor-pointer shrink-0">+ Add FAQ</button>
@@ -356,6 +361,21 @@ export const OneShotAndCommStudio: React.FC<{
 
           {/* Show or Hide Page Parts */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3 pb-3 border-b border-slate-200">
+              <div>
+                <div className="font-bold text-slate-800">Top Ranked Institutions Count on Listing Pages</div>
+                <div className="text-[11px] text-slate-500">Choose how many top institutions appear (e.g. Top 5, Top 10, Top 15, Top 20).</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {[5, 10, 15, 20].map((n) => (
+                  <button key={n} type="button" onClick={() => setSeoTpl({ ...seoTpl, topCount: n })}
+                    className={`rounded-lg px-2.5 py-1 font-bold cursor-pointer ${Number(seoTpl.topCount || 10) === n ? "bg-[#4F1D85] text-white" : "bg-white border border-slate-300 text-slate-700"}`}>Top {n}</button>
+                ))}
+                <input type="number" min={1} max={50} value={seoTpl.topCount || 10}
+                  onChange={(e) => setSeoTpl({ ...seoTpl, topCount: Math.max(1, Math.min(50, Number(e.target.value) || 10)) })}
+                  className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-bold" />
+              </div>
+            </div>
             <div className="font-bold text-slate-800 mb-2">Show or Hide a Part of the Listing Page (Global Default)</div>
             <div className="flex flex-wrap gap-4">
               {[
@@ -503,6 +523,12 @@ export const OneShotAndCommStudio: React.FC<{
 
           {/* Override Show/Hide */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2 mb-3 pb-2 border-b border-slate-200 text-xs">
+              <label className="font-bold text-slate-700">Override Top List Count (blank = inherit default):</label>
+              <input type="number" min={1} max={50} placeholder={String(seoTpl.topCount || 10)} value={ovForm.topCount || ''}
+                onChange={(e) => setOvForm({ ...ovForm, topCount: e.target.value ? Math.max(1, Math.min(50, Number(e.target.value))) : '' })}
+                className="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold" />
+            </div>
             <div className="font-bold text-slate-700 mb-2">Show / Hide Parts for {ovPath}</div>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
               {[

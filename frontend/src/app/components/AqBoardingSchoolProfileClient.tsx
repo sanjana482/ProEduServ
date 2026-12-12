@@ -268,6 +268,53 @@ export function AqBoardingSchoolProfileClient({
   const [reviewForm, setReviewForm] = useState({ author_name: "", rating: 5, title: "", comment: "" });
   const [reviewMsg, setReviewMsg] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [shortlisted, setShortlisted] = useState(false);
+  const [shortlistMsg, setShortlistMsg] = useState("");
+  const [isParentLoggedIn, setIsParentLoggedIn] = useState(false);
+
+  const getAuthToken = () => {
+    if (typeof window === "undefined") return null;
+    return localStorage.getItem("vv_portal_token") || localStorage.getItem("proeduserv_access") || null;
+  };
+
+  const redirectToParentLogin = () => {
+    if (typeof window === "undefined") return;
+    const nextUrl = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.href = `/login?role=parent&next=${nextUrl}`;
+  };
+
+  useEffect(() => {
+    const token = getAuthToken();
+    setIsParentLoggedIn(Boolean(token));
+    if (!token) return;
+    aqApi
+      .get("/portal/parent/dashboard", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => {
+        const list = res.data?.shortlisted || [];
+        if (list.some((s: any) => s.slug === slug)) setShortlisted(true);
+      })
+      .catch(() => {});
+  }, [slug]);
+
+  const toggleShortlist = async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setShortlistMsg("Please login as a Parent to shortlist schools.");
+      redirectToParentLogin();
+      return;
+    }
+    try {
+      const res = await aqApi.post(
+        "/portal/parent/shortlist/toggle",
+        { schoolId: data?.id || 0, slug, schoolName: data?.name || slug, institutionKind: "boarding_school" },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setShortlisted(Boolean(res.data?.shortlisted));
+      setShortlistMsg(res.data?.message || "");
+    } catch (err: any) {
+      if (err?.response?.status === 401) redirectToParentLogin();
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -440,23 +487,42 @@ export function AqBoardingSchoolProfileClient({
 
   const submitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewForm.author_name.trim() || !reviewForm.comment.trim()) {
-      setReviewMsg("Please enter your name and review.");
+    const token = getAuthToken();
+    if (!token) {
+      setReviewMsg("Please login as a Parent to submit a review.");
+      redirectToParentLogin();
+      return;
+    }
+    if (!reviewForm.comment.trim()) {
+      setReviewMsg("Please write your review.");
       return;
     }
     setReviewBusy(true);
     setReviewMsg("");
     try {
-      await aqApi.post("/portal/reviews/", {
-        institutionSlug: slug,
-        institutionName: data?.name || slug,
-        institutionKind: "boarding_school",
-        ...reviewForm,
-      });
-      setReviewMsg("Thank you! Your review has been submitted for moderation.");
+      const res = await aqApi.post(
+        "/portal/reviews/",
+        {
+          schoolId: data?.id || null,
+          slug,
+          institutionSlug: slug,
+          institutionName: data?.name || slug,
+          institutionKind: "boarding_school",
+          rating: reviewForm.rating,
+          title: reviewForm.title,
+          text: reviewForm.comment.trim(),
+          comment: reviewForm.comment.trim(),
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setReviewMsg(res.data?.message || "Thank you! Your review has been sent to Super Admin for approval.");
       setReviewForm({ author_name: "", rating: 5, title: "", comment: "" });
-    } catch {
-      setReviewMsg("Could not submit review right now.");
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        redirectToParentLogin();
+        return;
+      }
+      setReviewMsg(err?.response?.data?.error || "Could not submit review right now.");
     } finally {
       setReviewBusy(false);
     }
@@ -761,6 +827,16 @@ export function AqBoardingSchoolProfileClient({
               >
                 <MapPin className="w-4 h-4 text-[#ff9a55]" /> Location Map
               </a>
+              <button
+                type="button"
+                aria-pressed={shortlisted}
+                onClick={toggleShortlist}
+                className={`px-5 py-3 rounded-xl font-semibold text-sm backdrop-blur-xs transition cursor-pointer ${
+                  shortlisted ? "bg-rose-500 text-white shadow-md" : "bg-white/15 hover:bg-white/25 text-white"
+                }`}
+              >
+                {shortlisted ? "♥ Shortlisted" : "♡ Shortlist"}
+              </button>
             </div>
           </div>
         </div>
@@ -1356,7 +1432,7 @@ export function AqBoardingSchoolProfileClient({
                 {approvedReviews.map((rv: any, idx: number) => (
                   <div key={rv.id || idx} className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
                     <div className="flex items-center justify-between">
-                      <strong className="text-sm text-[#35115c]">{rv.author_name || "Parent"}</strong>
+                      <strong className="text-sm text-[#35115c]">{rv.author || rv.author_name || "Verified Parent"}</strong>
                       <span className="text-xs font-bold text-[#fc6a1f]">{rv.rating || 5} ★</span>
                     </div>
                     {rv.title && <div className="text-xs font-semibold text-slate-800 mt-1">{rv.title}</div>}
@@ -1407,7 +1483,7 @@ export function AqBoardingSchoolProfileClient({
                 disabled={reviewBusy}
                 className="px-5 py-2.5 rounded-xl bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60"
               >
-                {reviewBusy ? "Submitting…" : "Submit Review"}
+                {reviewBusy ? "Submitting…" : isParentLoggedIn ? "Submit Review" : "Login as Parent to Review"}
               </button>
             </form>
           </section>
