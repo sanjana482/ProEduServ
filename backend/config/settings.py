@@ -108,8 +108,18 @@ CORS_ALLOWED_ORIGINS = [
 ]
 if "https://pro-edu-serv.vercel.app" not in CORS_ALLOWED_ORIGINS:
     CORS_ALLOWED_ORIGINS.append("https://pro-edu-serv.vercel.app")
+for _extra in [
+    "https://proeduserv.com",
+    "https://www.proeduserv.com",
+    "https://proeduserv.in",
+    "https://www.proeduserv.in",
+    "https://proeduserv.vercel.app",
+]:
+    if _extra not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_extra)
+
 CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https://pro-edu-serv.*\.vercel\.app$",
+    r"^https://pro-?edu-?serv.*\.vercel\.app$",
 ]
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 CSRF_TRUSTED_ORIGINS = list(CORS_ALLOWED_ORIGINS)
