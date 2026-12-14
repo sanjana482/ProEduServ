@@ -288,7 +288,8 @@ export const OneShotAndCommStudio: React.FC<{
         city: bcCity,
         template_key: bcTplKey,
       });
-      onNotify(`Broadcast sent to ${res?.sent ?? 0} recipients!`);
+      const _d = res?.data || res;
+      onNotify(_d?.message || `Broadcast sent to ${_d?.sent ?? 0} recipient(s)!`);
     } catch (e: any) {
       onNotify(e?.message || 'Broadcast failed');
     } finally {
@@ -721,7 +722,19 @@ export const OneShotAndCommStudio: React.FC<{
   }
 
   // EMAIL TEMPLATES + BROADCAST
-  const activeTpl = templates[activeTplKey] || { name: activeTplKey, subject: '', bodyHtml: '' };
+  const rawActiveTpl = templates[activeTplKey] || { name: activeTplKey, subject: '', bodyHtml: '' };
+  const activeTpl = { ...rawActiveTpl, bodyHtml: rawActiveTpl.bodyHtml || rawActiveTpl.body || '' };
+  const rawBcTpl = bcTplKey ? templates[bcTplKey] : null;
+  const bcTpl = rawBcTpl ? { ...rawBcTpl, bodyHtml: rawBcTpl.bodyHtml || rawBcTpl.body || '' } : null;
+  const buildEmailPreviewDoc = (rawHtml: string) => {
+    const filled = String(rawHtml || '')
+      .replace(/\{\{?name\}?\}/g, 'Rajesh Sharma')
+      .replace(/\{\{?institution\}?\}/g, 'St. Xavier Public School')
+      .replace(/\{\{?school_name\}?\}/g, 'St. Xavier Public School')
+      .replace(/\{\{?city\}?\}/g, 'Pune');
+    if (/<!doctype|<html/i.test(filled)) return filled;
+    return `<!DOCTYPE html><html><body style="margin:0;padding:18px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;line-height:1.6;color:#1e293b;background:#ffffff;">${filled}</body></html>`;
+  };
 
   return (
     <div className="space-y-6">
@@ -827,7 +840,7 @@ export const OneShotAndCommStudio: React.FC<{
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Email Body</label>
               <RichTextEditor value={activeTpl.bodyHtml || ''}
-                onChange={(v) => setTemplates({ ...templates, [activeTplKey]: { ...activeTpl, bodyHtml: v } })} />
+                onChange={(v) => setTemplates({ ...templates, [activeTplKey]: { ...activeTpl, bodyHtml: v, body: v } })} />
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -841,7 +854,16 @@ export const OneShotAndCommStudio: React.FC<{
                   <img src={emailLogoUrl.trim()} alt="Email Header Logo" className="h-10 rounded bg-white/95 px-2 py-1 object-contain" />
                 </div>
               )}
-              <div dangerouslySetInnerHTML={{ __html: activeTpl.bodyHtml || '' }} />
+              {/<!doctype|<html/i.test(activeTpl.bodyHtml || '') ? (
+                <iframe
+                  title="Live Email Template Preview"
+                  srcDoc={buildEmailPreviewDoc(activeTpl.bodyHtml || '')}
+                  sandbox="allow-same-origin"
+                  className="w-full h-[460px] rounded-lg border border-slate-200 bg-[#f5f0fb]"
+                />
+              ) : (
+                <div dangerouslySetInnerHTML={{ __html: activeTpl.bodyHtml || '' }} />
+              )}
             </div>
           </div>
         </div>
@@ -877,10 +899,25 @@ export const OneShotAndCommStudio: React.FC<{
             </select>
           </div>
         </div>
+        {bcTpl && (
+          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="text-[11px] font-bold uppercase text-slate-500 mb-1">Broadcast Subject Preview</div>
+            <div className="text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-3 py-2 mb-3">
+              {String(bcTpl.subject || '(No subject)').replace(/\{\{?name\}?\}/g, 'Rajesh Sharma').replace(/\{\{?institution\}?\}/g, 'St. Xavier Public School')}
+            </div>
+            <div className="text-[11px] font-bold uppercase text-slate-500 mb-1.5">Live Broadcast Email Preview</div>
+            <iframe
+              title="Broadcast Email Preview"
+              srcDoc={buildEmailPreviewDoc(bcTpl.bodyHtml || '')}
+              sandbox="allow-same-origin"
+              className="w-full h-[440px] rounded-lg border border-slate-200 bg-[#f5f0fb]"
+            />
+          </div>
+        )}
         <div className="mt-4 flex justify-end">
           <button type="button" disabled={busy || !bcTplKey} onClick={sendBroadcast}
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-            Send Broadcast Email
+            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50 cursor-pointer">
+            {busy ? 'Sending...' : 'Send Broadcast Email'}
           </button>
         </div>
       </div>

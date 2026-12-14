@@ -1665,10 +1665,13 @@ def superadmin_email_templates(request):
         return Response({"error": "Invalid templates payload"}, status=400)
     cfg.value = new_tpls
     cfg.save()
-    if "emailLogoUrl" in request.data:
+    _email_cfg_keys = ("emailLogoUrl", "siteUrl", "fromEmail", "toEmail", "leadEmail")
+    if any(k in request.data for k in _email_cfg_keys):
         cat_sc, _ = SiteConfig.objects.get_or_create(key="category_contacts", defaults={"value": {}})
         cval = dict(cat_sc.value) if isinstance(cat_sc.value, dict) else {}
-        cval["emailLogoUrl"] = str(request.data.get("emailLogoUrl") or "").strip()
+        for k in _email_cfg_keys:
+            if k in request.data:
+                cval[k] = str(request.data.get(k) or "").strip()
         cat_sc.value = cval
         cat_sc.save()
     for slug_k, tdata in (new_tpls or {}).items():
@@ -1692,20 +1695,23 @@ def superadmin_broadcast(request):
     template_key = (request.data.get("template_key") or "").strip()
     title = (request.data.get("title") or "").strip()
     body = (request.data.get("body") or "").strip()
-
     if template_key:
         cfg = SiteConfig.objects.filter(key="email_templates").first()
         tpls = dict(DEFAULT_PROEDUSERV_EMAIL_TEMPLATES)
         if cfg and isinstance(cfg.value, dict):
             tpls.update(cfg.value)
         tpl = tpls.get(template_key)
-        if tpl:
+        if tpl and isinstance(tpl, dict):
             title = title or tpl.get("subject", "")
-            body = body or tpl.get("body", "")
-
+            body = body or tpl.get("bodyHtml") or tpl.get("body") or ""
+        if not title or not body:
+            db_tpl = EmailTemplate.objects.filter(slug=template_key).first()
+            if db_tpl:
+                title = title or db_tpl.subject or ""
+                body = body or db_tpl.body_html or ""
     if not title or not body:
         return Response({"error": "Select a template or provide title & message body."}, status=400)
-    qs = PortalAccount.objects.all()
+    qs = PortalAccount.objects.select_related("institution").all()
     if segment == "parents":
         qs = qs.filter(role="parent")
     elif segment == "owners":
@@ -1714,16 +1720,76 @@ def superadmin_broadcast(request):
         qs = qs.filter(Q(city__icontains=state_filter) | Q(institution__state__icontains=state_filter))
     if city_filter:
         qs = qs.filter(Q(city__icontains=city_filter) | Q(institution__city__icontains=city_filter))
-    count = 0
+
+    recipients = []
+    seen_emails = set()
     for acc in qs[:300]:
-        rendered_subj = title.replace("{name}", acc.full_name or "User")
-        rendered_body = body.replace("{name}", acc.full_name or "User")
+        em = (acc.email or "").strip().lower()
+        if not em or em in seen_emails:
+            continue
+        seen_emails.add(em)
+        inst_name = (acc.institution.name if getattr(acc, "institution", None) else "") or "Your Institution"
+        recipients.append({
+            "email": em,
+            "name": acc.full_name or "User",
+            "institution": inst_name,
+            "city": acc.city or "",
+        })
+
+    if not recipients:
+        return Response({"ok": False, "error": "No recipients matched the selected filters.", "sent": 0}, status=400)
+
+    def _fill_vars(text_val, r):
+        out = str(text_val or "")
+        for k, v in (
+            ("name", r["name"]),
+            ("institution", r["institution"]),
+            ("school_name", r["institution"]),
+            ("city", r["city"]),
+        ):
+            out = out.replace("{{" + k + "}}", v).replace("{" + k + "}", v)
+        return out
+
+    def _deliver_one(r):
+        rendered_subj = _fill_vars(title, r)
+        rendered_body = _fill_vars(body, r)
         html_payload = rendered_body if "<" in rendered_body else f"<p>{rendered_body}</p>"
-        notify_user(acc.email, rendered_subj, rendered_body, "broadcast", "/")
-        send_portal_email(acc.email, rendered_subj, html_payload, "broadcast")
-        count += 1
-    log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": count, "state": state_filter, "city": city_filter})
-    return Response({"ok": True, "sent": count})
+        try:
+            notify_user(r["email"], rendered_subj, rendered_body, "broadcast", "/")
+        except Exception:
+            pass
+        try:
+            ok, err = send_portal_email(r["email"], rendered_subj, html_payload, "broadcast")
+            return ok, err
+        except Exception as exc:
+            return False, str(exc)
+
+    if len(recipients) <= 15:
+        from concurrent.futures import ThreadPoolExecutor
+        sent = 0
+        failed = 0
+        last_err = ""
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            for ok, err in ex.map(_deliver_one, recipients):
+                if ok:
+                    sent += 1
+                else:
+                    failed += 1
+                    if err:
+                        last_err = err
+        log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": sent, "failed": failed, "state": state_filter, "city": city_filter})
+        if sent == 0 and failed > 0:
+            return Response({"ok": False, "error": f"Email delivery failed: {last_err or 'Check email settings on Render'}", "sent": 0, "failed": failed}, status=500)
+        msg = f"Broadcast sent to {sent} of {len(recipients)} recipient(s)!" + (f" ({failed} failed)" if failed else "")
+        return Response({"ok": True, "sent": sent, "failed": failed, "total": len(recipients), "message": msg})
+    else:
+        import threading
+        def _bg_broadcast(items):
+            for item in items:
+                _deliver_one(item)
+        threading.Thread(target=_bg_broadcast, args=(list(recipients),), daemon=True).start()
+        log_audit(request, "broadcast", "send", segment, title, new_value={"recipients": len(recipients), "queued": True, "state": state_filter, "city": city_filter})
+        return Response({"ok": True, "sent": len(recipients), "total": len(recipients), "queued": True, "message": f"Broadcast queued in background for {len(recipients)} recipients!"})
 
 
 @api_view(["GET"])

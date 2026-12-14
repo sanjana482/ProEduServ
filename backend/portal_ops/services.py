@@ -1235,6 +1235,26 @@ def _proeduserv_branded_templates():
 
 
 
+def _pe_email_wrap(
+    badge: str,
+    title: str,
+    subtitle: str,
+    body_html: str,
+    cta_label: str = "",
+    cta_url: str = "",
+    accent: str = "#ea580c",
+) -> str:
+    return render_branded_email(
+        badge,
+        title,
+        subtitle,
+        body_html,
+        cta_text=cta_label,
+        cta_url=cta_url,
+        accent=accent,
+    )
+
+
 def ensure_workflow_email_templates():
     """Ensure all registration, approval, action-OTP, school-edit diff, and plan-payment templates exist."""
     workflow_tpls = [
