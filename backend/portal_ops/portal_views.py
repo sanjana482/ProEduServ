@@ -968,8 +968,6 @@ def serialize_showcase_item(request, item):
     }
 
 
-@api_view(["GET"])
-@permission_classes([AllowAny])
 def _safe_serialize_showcase(request, item):
     try:
         return serialize_showcase_item(request, item)
@@ -978,6 +976,8 @@ def _safe_serialize_showcase(request, item):
         return None
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def public_featured_showcase(request):
     cat = (request.GET.get("category") or "").lower()
     explicit = (request.GET.get("section") or "").strip().lower()
