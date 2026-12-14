@@ -1270,7 +1270,7 @@ def ensure_workflow_email_templates():
                 '{{diff_html}}'
                 '<p style="margin:12px 0 0;font-size:12.5px;color:#64748b;">Public listing remains unchanged until you click Approve in Super Admin.</p>',
                 cta_label="Review & Approve Changes in Super Admin",
-                cta_url="https://pro-edu-serv.vercel.app/super-admin",
+                cta_url="{{admin_url}}",
             ),
             ["name", "user_email", "institution", "changed_count", "diff_html"],
         ),
@@ -1288,7 +1288,7 @@ def ensure_workflow_email_templates():
                 '<p style="margin:0 0 12px;">Thank you for verifying your OTP. Your updated details for <strong>{{institution}}</strong> ({{changed_count}} field(s)) have been submitted to the ProEduServ Admin team.</p>'
                 '<p style="margin:0;">You will receive an email as soon as Admin reviews and approves the changes.</p>',
                 cta_label="Open School Dashboard",
-                cta_url="https://pro-edu-serv.vercel.app/school",
+                cta_url="{{dashboard_url}}",
             ),
             ["name", "institution", "changed_count"],
         ),
@@ -1306,7 +1306,7 @@ def ensure_workflow_email_templates():
                 '<p style="margin:0 0 12px;">Thank you for verifying your email for <strong>{{institution}}</strong> on ProEduServ! Your School Owner profile has been sent to our Super Admin for review.</p>'
                 '<p style="margin:0 0 12px;">Click the button below to <strong>Log In</strong> to your account and check your review status.</p>',
                 cta_label="Log In to Your Account",
-                cta_url="https://pro-edu-serv.vercel.app/login?role=school&mode=login",
+                cta_url="{{login_url}}?role=school&mode=login",
             ),
             ["name", "institution", "email"],
         ),
@@ -1323,7 +1323,7 @@ def ensure_workflow_email_templates():
                 '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
                 '<p style="margin:0 0 12px;">Thank you for verifying your email on ProEduServ! Please click the button below to <strong>Log In</strong> and explore verified schools &amp; colleges.</p>',
                 cta_label="Log In to Your Account",
-                cta_url="https://pro-edu-serv.vercel.app/login?role=parent&mode=login",
+                cta_url="{{login_url}}?role=parent&mode=login",
             ),
             ["name", "email"],
         ),
@@ -1347,7 +1347,7 @@ def ensure_workflow_email_templates():
                 '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">City / State</td><td style="padding:8px 12px;">{{city_state}}</td></tr>'
                 '</table>',
                 cta_label="Open Super Admin to Approve / Reject",
-                cta_url="https://pro-edu-serv.vercel.app/super-admin",
+                cta_url="{{admin_url}}",
             ),
             ["role", "name", "institution", "user_email", "mobile", "city_state"],
         ),
@@ -1365,11 +1365,122 @@ def ensure_workflow_email_templates():
                 '<p style="margin:0 0 12px;">Your account for <strong>{{institution}}</strong> has been <strong>approved by our Admin team</strong>. You are now an authorized School Administrator on ProEduServ!</p>'
                 '<p style="margin:0;">Log in to your dashboard to manage details, unlock leads, and activate plans.</p>',
                 cta_label="Open School Dashboard",
-                cta_url="https://pro-edu-serv.vercel.app/school",
+                cta_url="{{dashboard_url}}",
             ),
             ["name", "institution", "reason"],
         ),
     ]
+    # PES_WORKFLOW_V4_TEMPLATES
+    workflow_tpls.extend([
+        (
+            "action_verified_school",
+            "action_verified",
+            "school",
+            "Action OTP Verified Successfully (To School Owner)",
+            "Verification Successful — {{action_label}} Submitted | ProEduServ",
+            _pe_email_wrap(
+                "Verified & Submitted",
+                "Verification Successful!",
+                "Your request has been submitted to Super Admin for approval.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Your 6-digit Email OTP verification for <strong>{{action_label}}</strong> (<strong>{{institution}}</strong>) was successful.</p>'
+                '<p style="margin:0 0 12px;">{{summary_text}}</p>'
+                '<p style="margin:0;">Our Super Admin team has been notified and will review your request shortly.</p>',
+                cta_label="Open School Dashboard",
+                cta_url="{{dashboard_url}}",
+            ),
+            ["name", "institution", "action_label", "summary_text"],
+        ),
+        (
+            "admin_school_add_or_claim_admin",
+            "admin_school_add_or_claim",
+            "admin",
+            "Admin Alert: New Institution Added or Claimed",
+            "[Admin Approval] {{action_label}}: {{institution}} by {{owner_name}} | ProEduServ",
+            _pe_email_wrap(
+                "Admin Approval Required",
+                "{{action_label}} Submitted",
+                "Owner verified Email OTP — awaiting your review.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<p style="margin:0 0 12px;">Institution Owner <strong>{{owner_name}}</strong> ({{owner_email}}) verified their Email OTP and submitted a <strong>{{action_label}}</strong> request:</p>'
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;">'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Request Type</td><td style="padding:8px 12px;">{{action_label}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Institution</td><td style="padding:8px 12px;">{{institution}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">City / State</td><td style="padding:8px 12px;">{{city_state}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Details / Proof</td><td style="padding:8px 12px;">{{details}}</td></tr>'
+                '</table>',
+                cta_label="Open Super Admin Approvals",
+                cta_url="{{admin_url}}",
+            ),
+            ["action_label", "owner_name", "owner_email", "institution", "city_state", "details"],
+        ),
+        (
+            "admin_school_delete_request_admin",
+            "admin_school_delete_request",
+            "admin",
+            "Admin Alert: Institution Deletion Request",
+            "[Admin Approval] Deletion Request: {{institution}} by {{owner_name}} | ProEduServ",
+            _pe_email_wrap(
+                "Deletion Approval Required",
+                "Institution Deletion Requested",
+                "Owner verified Email OTP — final Admin approval required.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<p style="margin:0 0 12px;">Owner <strong>{{owner_name}}</strong> ({{owner_email}}) verified Email OTP and requested deletion of <strong>{{institution}}</strong>.</p>'
+                '<p style="margin:0 0 12px;"><strong>Reason:</strong> {{reason}}</p>',
+                cta_label="Review Deletion in Super Admin",
+                cta_url="{{admin_url}}",
+            ),
+            ["owner_name", "owner_email", "institution", "reason"],
+        ),
+        (
+            "enquiry_submitted_lead",
+            "enquiry_submitted",
+            "lead",
+            "Lead Alert: New Parent Admission Enquiry",
+            "[New Lead] {{name}} enquired for {{institution}} ({{class_name}}) | ProEduServ",
+            _pe_email_wrap(
+                "New Admission Lead",
+                "New Parent Enquiry Received",
+                "Follow up promptly with this prospective family.",
+                '<p style="margin:0 0 12px;">Hello Admissions / Admin Team,</p>'
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;">'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Parent Name</td><td style="padding:8px 12px;">{{name}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Mobile</td><td style="padding:8px 12px;">{{mobile}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Email</td><td style="padding:8px 12px;">{{user_email}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Student / Class</td><td style="padding:8px 12px;">{{child_name}} ({{class_name}})</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Institution</td><td style="padding:8px 12px;">{{institution}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">City</td><td style="padding:8px 12px;">{{city}}</td></tr>'
+                '</table>',
+                cta_label="Open Leads in Super Admin",
+                cta_url="{{admin_url}}",
+            ),
+            ["name", "mobile", "user_email", "child_name", "class_name", "institution", "city"],
+        ),
+        (
+            "enquiry_submitted_admin",
+            "enquiry_submitted",
+            "admin",
+            "Admin Alert: New Parent Admission Enquiry",
+            "[New Lead] {{name}} enquired for {{institution}} ({{class_name}}) | ProEduServ",
+            _pe_email_wrap(
+                "New Admission Lead",
+                "New Parent Enquiry Received",
+                "A new parent lead has been captured on ProEduServ.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;">'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Parent Name</td><td style="padding:8px 12px;">{{name}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Mobile</td><td style="padding:8px 12px;">{{mobile}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Email</td><td style="padding:8px 12px;">{{user_email}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Student / Class</td><td style="padding:8px 12px;">{{child_name}} ({{class_name}})</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Institution</td><td style="padding:8px 12px;">{{institution}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">City</td><td style="padding:8px 12px;">{{city}}</td></tr>'
+                '</table>',
+                cta_label="Open Super Admin Panel",
+                cta_url="{{admin_url}}",
+            ),
+            ["name", "mobile", "user_email", "child_name", "class_name", "institution", "city"],
+        ),
+    ])
     for slug, ev, rt, name, subj, body, phs in workflow_tpls:
         EmailTemplate.objects.get_or_create(
             slug=slug,

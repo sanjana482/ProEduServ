@@ -82,6 +82,13 @@ urlpatterns = [
     path("portal/school/action-otp/send", pv.portal_school_send_action_otp),
     path("portal/school/action-otp/verify", pv.portal_school_verify_action_otp),
     path("portal/school/request-delete", pv.portal_school_request_delete),
+    path("portal/school/request-delete/", pv.portal_school_request_delete),
+    path("portal/school/action-otp/send/", pv.portal_school_send_action_otp),
+    path("portal/school/action-otp/verify/", pv.portal_school_verify_action_otp),
+    path("portal/school/request-school", pv.portal_school_request_school),
+    path("portal/school/request-school/", pv.portal_school_request_school),
+    path("portal/school/claim-branch", pv.portal_school_claim_branch),
+    path("portal/school/claim-branch/", pv.portal_school_claim_branch),
     path("portal/school/subscribe", pv.portal_school_subscribe),
 
     # Public Blogs, Landing Page SEO & Featured/Recommended Showcase

@@ -578,9 +578,18 @@ export default function PortalAuthCard({
             captchaAnswer: signupCaptchaAnswer.trim(),
           }),
         });
-        setSignupStatus("done");
-        setRegSuccess({ role: "parent", email: parentEmail.trim().toLowerCase(), name: fullParent });
-        setSignupMsg({ text: "Thank you! Email verified successfully. Please log in to continue.", ok: true });
+        const verifiedEmail = parentEmail.trim().toLowerCase();
+        setSignupStatus("idle");
+        setRegSuccess(null);
+        setRegStep(1);
+        setOtpCode("");
+        setOtpSent(false);
+        setOtpVerified(false);
+        setIdentifier(verifiedEmail);
+        setLoginPassword("");
+        setLoginMsg({ text: "Verification Successful! Your email is verified. Please enter your password below to log in.", ok: true });
+        setSignupMsg({ text: "" });
+        setFlipped(false);
       } else {
         const fullOwner = `${schoolFirstName} ${schoolLastName}`.trim() || contactPerson.trim();
         await portalApi<{ token: string; user: PortalUser }>("/portal/auth/school/register", {
@@ -604,18 +613,42 @@ export default function PortalAuthCard({
             captchaAnswer: signupCaptchaAnswer.trim(),
           }),
         });
-        setSignupStatus("done");
-        setRegSuccess({
-          role: "school",
-          email: schoolEmail.trim().toLowerCase(),
-          name: fullOwner,
-          schoolName: institutionName.trim(),
+        const verifiedEmail = schoolEmail.trim().toLowerCase();
+        setSignupStatus("idle");
+        setRegSuccess(null);
+        setRegStep(1);
+        setOtpCode("");
+        setOtpSent(false);
+        setOtpVerified(false);
+        setIdentifier(verifiedEmail);
+        setLoginPassword("");
+        setLoginMsg({
+          text: "Verification Successful! Thank you — your email is verified and your profile is under Admin review. Please enter your email & password below to log in.",
+          ok: true,
         });
-        setSignupMsg({ text: "Thank you! Email verified. Please log in to view your review status.", ok: true });
+        setSignupMsg({ text: "" });
+        setFlipped(false);
       }
     } catch (err: any) {
       setSignupStatus("idle");
-      triggerSignupError(err.message || "Could not complete registration.");
+      const msg = String(err?.message || "Could not complete registration.");
+      if (msg.toLowerCase().includes("already exists")) {
+        const verifiedEmail = (role === "school" ? schoolEmail : parentEmail).trim().toLowerCase();
+        setIdentifier(verifiedEmail);
+        setLoginPassword("");
+        setRegStep(1);
+        setOtpCode("");
+        setOtpSent(false);
+        setOtpVerified(false);
+        setLoginMsg({
+          text: "Your account is already verified & registered! Please enter your password below to sign in.",
+          ok: true,
+        });
+        setSignupMsg({ text: "" });
+        setFlipped(false);
+        return;
+      }
+      triggerSignupError(msg);
     }
   }
 

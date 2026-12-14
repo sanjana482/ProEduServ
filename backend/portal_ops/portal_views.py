@@ -573,22 +573,25 @@ def portal_school_save_profile(request):
     acc.edit_approval_status = "pending"
     acc.save()
     notify_user("", f"Profile Edit Pending Approval: {acc.institution_name}", f"Submitted by {acc.full_name}", "approval", "/super-admin")
-    send_email(
-        "school_edit_submitted",
-        "school",
-        {"name": acc.full_name, "email": owner_email, "institution": acc.institution_name, "changed_count": changed_count},
-    )
-    send_email(
-        "school_edit_submitted",
-        "admin",
-        {
-            "name": acc.full_name,
-            "user_email": owner_email,
-            "institution": acc.institution_name,
-            "changed_count": changed_count,
-            "diff_html": diff_html,
-        },
-    )
+    try:
+        send_email(
+            "school_edit_submitted",
+            "school",
+            {"name": acc.full_name, "email": owner_email, "institution": acc.institution_name, "changed_count": changed_count},
+        )
+        send_email(
+            "school_edit_submitted",
+            "admin",
+            {
+                "name": acc.full_name,
+                "user_email": owner_email,
+                "institution": acc.institution_name,
+                "changed_count": changed_count,
+                "diff_html": diff_html,
+            },
+        )
+    except Exception as _pe_mail_err:
+        print(f"[ProEduServ profile edit mail err] {_pe_mail_err}")
     return Response({"ok": True, "message": "OTP verified! Changes submitted for Super Admin approval before going live."})
 
 
@@ -654,16 +657,19 @@ def portal_school_subscribe(request):
                 RecommendedInstitution.objects.get_or_create(college=col, defaults={"section": sec, "badge": "Recommended"})
 
     notify_user(acc.email, f"Plan Activated: {plan.name}", f"+{plan.leads_included} leads added to your account.", "billing", "/school")
-    send_email(
-        "plan_purchase",
-        "school",
-        {"name": acc.full_name, "email": acc.email, "institution": acc.institution_name, "plan_name": plan.name},
-    )
-    send_email(
-        "plan_purchase",
-        "admin",
-        {"name": acc.full_name, "institution": acc.institution_name, "plan_name": plan.name},
-    )
+    try:
+        send_email(
+            "plan_purchase",
+            "school",
+            {"name": acc.full_name, "email": acc.email, "institution": acc.institution_name, "plan_name": plan.name},
+        )
+        send_email(
+            "plan_purchase",
+            "admin",
+            {"name": acc.full_name, "institution": acc.institution_name, "plan_name": plan.name},
+        )
+    except Exception as _sub_mail_err:
+        print(f"[ProEduServ plan mail err] {_sub_mail_err}")
     return Response({"ok": True, "message": f"{plan.name} activated! +{plan.leads_included} leads added."})
 
 
@@ -1013,7 +1019,7 @@ def public_featured_showcase(request):
     if not feat_items:
         # Auto-fallback from live College & BoardingSchool records when FeaturedInstitution is empty
         if sec in ("all", "engineering"):
-            for c in College.objects.filter(sections__icontains="engineering").order_by("-rating", "name")[:4]:
+            for c in College.objects.filter(sections__contains=["engineering"]).order_by("-rating", "name")[:4]:
                 feat_items.append({
                     "id": c.id,
                     "kind": "college",
@@ -1030,7 +1036,7 @@ def public_featured_showcase(request):
                     "link": f"/college/{c.slug}",
                 })
         if sec in ("all", "management"):
-            for c in College.objects.filter(sections__icontains="management").order_by("-rating", "name")[:4]:
+            for c in College.objects.filter(sections__contains=["management"]).order_by("-rating", "name")[:4]:
                 feat_items.append({
                     "id": c.id,
                     "kind": "college",
@@ -1390,7 +1396,7 @@ def portal_school_send_action_otp(request):
     if not acc:
         return Response({"error": "School owner account not found."}, status=403)
     purpose = (request.data.get("purpose") or "school_edit").strip().lower()
-    if purpose not in ("school_edit", "plan_payment", "school_delete"):
+    if purpose not in ("school_edit", "plan_payment", "school_delete", "school_add", "school_claim"):
         purpose = "school_edit"
 
     email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
@@ -1406,7 +1412,14 @@ def portal_school_send_action_otp(request):
         expires_at=timezone.now() + timedelta(minutes=10),
     )
 
-    action_label = "Edit Institution Details" if purpose == "school_edit" else "Activate / Pay for Plan"
+    _action_labels = {
+        "school_edit": "Edit Institution Details",
+        "school_delete": "Delete Institution Listing",
+        "school_add": "Add New Institution",
+        "school_claim": "Claim Institution / Branch",
+        "plan_payment": "Activate / Pay for Plan",
+    }
+    action_label = _action_labels.get(purpose, "Verify Institution Action")
     ok, _info = send_email(
         "action_otp",
         "school",
@@ -1443,7 +1456,7 @@ def portal_school_verify_action_otp(request):
     if not acc:
         return Response({"error": "School owner account not found."}, status=403)
     purpose = (request.data.get("purpose") or "plan_payment").strip().lower()
-    if purpose not in ("school_edit", "plan_payment", "school_delete"):
+    if purpose not in ("school_edit", "plan_payment", "school_delete", "school_add", "school_claim"):
         purpose = "plan_payment"
     otp_code = str(request.data.get("otpCode") or request.data.get("otp") or "").strip()
     if len("".join(ch for ch in otp_code if ch.isdigit())) != 6:
@@ -1507,6 +1520,17 @@ def portal_school_request_delete(request):
         from .services import ensure_workflow_email_templates
         ensure_workflow_email_templates()
         send_email(
+            "action_verified",
+            "school",
+            {
+                "name": acc.full_name or "Institution Partner",
+                "email": acc.email,
+                "institution": inst_name,
+                "action_label": "Institution Deletion Request",
+                "summary_text": f"Your deletion request for <strong>{inst_name}</strong> has been verified and forwarded to Super Admin for final approval.",
+            },
+        )
+        send_email(
             "admin_school_delete_request",
             "admin",
             {
@@ -1524,3 +1548,197 @@ def portal_school_request_delete(request):
         "message": f"OTP verified! Deletion request for '{inst_name}' has been submitted for Super Admin approval.",
         "deletePending": True,
     })
+
+
+# ==============================================================================
+# PES_WORKFLOW_V4_SCHOOL_ADD_CLAIM: Add New / Claim Institution & Branch with OTP
+# ==============================================================================
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_request_school(request):
+    """Add New Institution or Claim Existing Institution — requires 6-digit Email OTP + sends Owner & Admin emails."""
+    acc = _get_account(request.user)
+    if not acc or acc.role != "school":
+        return Response({"error": "Institution owner account not found."}, status=403)
+    if acc.status != "approved":
+        return Response({"error": "Your Owner Profile must be approved by Admin before adding or claiming an institution."}, status=403)
+
+    d = request.data
+    mode = str(d.get("mode") or "claim").strip().lower()
+    purpose = "school_add" if mode == "new" else "school_claim"
+    otp_code = str(d.get("otpCode") or d.get("otp") or "").strip()
+    owner_email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    if not otp_code:
+        return Response({"error": "Email OTP verification is required before submitting.", "code": "OTP_REQUIRED"}, status=400)
+    ok_otp, otp_err = _verify_school_action_otp(owner_email, purpose, otp_code, consume=True)
+    if not ok_otp:
+        return Response({"error": otp_err, "code": "INVALID_OTP"}, status=400)
+
+    if mode == "claim":
+        sid = d.get("schoolId") or d.get("institutionId")
+        proof = str(d.get("claimProof") or acc.claim_proof or "").strip()[:300]
+        target_obj, target_kind = resolve_institution(sid=sid, name=str(d.get("schoolName") or ""))
+        if not target_obj:
+            return Response({"error": "Please select an existing school or college from the search list to claim."}, status=400)
+        inst_name = target_obj.name
+        city_state = ", ".join([x for x in (getattr(target_obj, "city", ""), getattr(target_obj, "state", "")) if x]) or "India"
+        acc.institution_name = inst_name[:240]
+        acc.city = (getattr(target_obj, "city", "") or acc.city or "")[:120]
+        acc.state = (getattr(target_obj, "state", "") or acc.state or "")[:120]
+        if proof:
+            acc.claim_proof = proof
+        acc.school_link_status = "pending_claim"
+        acc.save()
+        PendingChangeRequest.objects.create(
+            owner=acc,
+            request_type="school_claim",
+            institution_id=target_obj.id,
+            institution_kind=target_kind or "college",
+            title=f"Claim Request: {inst_name}",
+            old_data={},
+            new_data={"institutionName": inst_name, "institutionId": target_obj.id, "institutionKind": target_kind or "college", "claimProof": proof},
+            status="pending",
+        )
+        action_label = "Institution Claim Request"
+        details = proof or "Existing listing claim"
+    else:
+        inst_name = str(d.get("name") or d.get("institutionName") or "").strip()
+        city = str(d.get("city") or acc.city or "").strip()
+        state = str(d.get("state") or acc.state or "").strip()
+        if len(inst_name) < 3 or not city:
+            return Response({"error": "Please enter the institution name and city."}, status=400)
+        city_state = ", ".join([x for x in (city, state) if x]) or "India"
+        board = str(d.get("board") or "CBSE").strip()
+        stype = str(d.get("type") or "Boarding School").strip()
+        aff = str(d.get("affiliationNo") or d.get("claimProof") or "").strip()[:300]
+        acc.institution_name = inst_name[:240]
+        acc.city = city[:120]
+        acc.state = state[:120]
+        if aff:
+            acc.claim_proof = aff
+        acc.school_link_status = "pending_new"
+        acc.save()
+        PendingChangeRequest.objects.create(
+            owner=acc,
+            request_type="new_school",
+            institution_id=None,
+            institution_kind="boarding_school" if "school" in stype.lower() else "college",
+            title=f"New Institution: {inst_name}",
+            old_data={},
+            new_data={
+                "institutionName": inst_name,
+                "name": inst_name,
+                "city": city,
+                "state": state,
+                "area": str(d.get("area") or "").strip(),
+                "address": str(d.get("address") or "").strip(),
+                "pincode": str(d.get("pincode") or "").strip(),
+                "board": board,
+                "type": stype,
+                "phone": str(d.get("phone") or acc.mobile or "").strip(),
+                "email": str(d.get("email") or owner_email).strip(),
+                "affiliationNo": aff,
+            },
+            status="pending",
+        )
+        action_label = "New Institution Submission"
+        details = f"Board/Stream: {board}, Type: {stype}, Affiliation: {aff or 'N/A'}"
+
+    notify_user("", f"{action_label}: {inst_name}", f"Submitted by {acc.full_name} ({owner_email})", "approval", "/super-admin")
+    try:
+        from .services import ensure_workflow_email_templates
+        ensure_workflow_email_templates()
+        send_email(
+            "action_verified",
+            "school",
+            {
+                "name": acc.full_name or "Institution Partner",
+                "email": owner_email,
+                "institution": inst_name,
+                "action_label": action_label,
+                "summary_text": f"Your {action_label.lower()} for <strong>{inst_name}</strong> ({city_state}) has been verified and submitted for Super Admin approval.",
+            },
+        )
+        send_email(
+            "admin_school_add_or_claim",
+            "admin",
+            {
+                "action_label": action_label,
+                "owner_name": acc.full_name or owner_email,
+                "owner_email": owner_email,
+                "institution": inst_name,
+                "city_state": city_state,
+                "details": details,
+            },
+        )
+    except Exception as _req_mail_err:
+        print(f"[ProEduServ request-school mail err] {_req_mail_err}")
+
+    return Response({
+        "ok": True,
+        "message": f"OTP verified! {action_label} for '{inst_name}' has been submitted for Super Admin approval.",
+        "schoolLinkStatus": acc.school_link_status,
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_claim_branch(request):
+    """Claim an additional branch institution — requires 6-digit Email OTP + sends Owner & Admin emails."""
+    acc = _get_account(request.user)
+    if not acc or acc.role != "school" or acc.status != "approved":
+        return Response({"error": "Approved institution owner account required."}, status=403)
+    d = request.data
+    otp_code = str(d.get("otpCode") or d.get("otp") or "").strip()
+    owner_email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    if not otp_code:
+        return Response({"error": "Email OTP verification is required to claim a branch.", "code": "OTP_REQUIRED"}, status=400)
+    ok_otp, otp_err = _verify_school_action_otp(owner_email, "school_claim", otp_code, consume=True)
+    if not ok_otp:
+        return Response({"error": otp_err, "code": "INVALID_OTP"}, status=400)
+    sid = d.get("schoolId") or d.get("institutionId")
+    proof = str(d.get("proof") or "").strip()[:300]
+    target_obj, target_kind = resolve_institution(sid=sid, name=str(d.get("schoolName") or ""))
+    if not target_obj:
+        return Response({"error": "Selected branch institution not found."}, status=404)
+    inst_name = target_obj.name
+    city_state = ", ".join([x for x in (getattr(target_obj, "city", ""), getattr(target_obj, "state", "")) if x]) or "India"
+    PendingChangeRequest.objects.create(
+        owner=acc,
+        request_type="school_claim",
+        institution_id=target_obj.id,
+        institution_kind=target_kind or "college",
+        title=f"Branch Claim: {inst_name}",
+        old_data={},
+        new_data={"institutionName": inst_name, "institutionId": target_obj.id, "institutionKind": target_kind or "college", "claimProof": proof},
+        status="pending",
+    )
+    try:
+        from .services import ensure_workflow_email_templates
+        ensure_workflow_email_templates()
+        send_email(
+            "action_verified",
+            "school",
+            {
+                "name": acc.full_name or "Institution Partner",
+                "email": owner_email,
+                "institution": inst_name,
+                "action_label": "Branch Claim Request",
+                "summary_text": f"Your branch claim for <strong>{inst_name}</strong> has been verified and submitted for Super Admin approval.",
+            },
+        )
+        send_email(
+            "admin_school_add_or_claim",
+            "admin",
+            {
+                "action_label": "Branch Claim Request",
+                "owner_name": acc.full_name or owner_email,
+                "owner_email": owner_email,
+                "institution": inst_name,
+                "city_state": city_state,
+                "details": proof or "Additional branch claim",
+            },
+        )
+    except Exception:
+        pass
+    return Response({"ok": True, "message": f"OTP verified! Branch claim for '{inst_name}' submitted for Super Admin approval."})

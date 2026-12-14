@@ -1978,13 +1978,30 @@ def portal_enquiries_create(request):
         "city": enq.user_city or enq.institution_city or "India",
     }
     if enq.email:
-        send_email("enquiry_submitted", "parent", enq_ctx)
+        try:
+            send_email("enquiry_submitted", "parent", enq_ctx)
+        except Exception:
+            pass
     owner_acc = PortalAccount.objects.filter(role="school").filter(
         Q(institution_name__iexact=inst_name) | (Q(linked_school_id=enq.institution_id) if enq.institution_id else Q(pk=-1))
     ).first()
     if owner_acc and owner_acc.email:
-        send_email("enquiry_submitted", "school", {**enq_ctx, "email": owner_acc.email})
-    send_email("user_registration", "admin", {"name": parent_name, "email": enq.email or mobile, "institution": f"Enquiry: {inst_name}"})
+        try:
+            send_email("enquiry_submitted", "school", {**enq_ctx, "email": owner_acc.email})
+        except Exception:
+            pass
+    try:
+        from .services import ensure_workflow_email_templates
+        ensure_workflow_email_templates()
+        lead_payload = {
+            **enq_ctx,
+            "mobile": mobile,
+            "user_email": enq.email or "Not provided",
+        }
+        send_email("enquiry_submitted", "lead", lead_payload)
+        send_email("enquiry_submitted", "admin", lead_payload)
+    except Exception as _enq_mail_err:
+        print(f"[ProEduServ enquiry mail err] {_enq_mail_err}")
     return Response({"ok": True, "id": enq.id, "message": "Enquiry submitted successfully!"})
 
 
