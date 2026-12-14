@@ -119,12 +119,14 @@ export default function SchoolDashboardPage() {
   const [checkoutPlan, setCheckoutPlan] = useState<PortalPlan | null>(null);
   const [verifiedPlanOtp, setVerifiedPlanOtp] = useState<string>("");
   const [actionOtpModal, setActionOtpModal] = useState<{
-    purpose: "school_edit" | "plan_payment" | "school_delete";
-    deleteReason?: string;
+    purpose: "school_edit" | "plan_payment" | "school_delete" | "school_add" | "school_claim";
     title: string;
     subtitle: string;
     pendingNextStep?: number;
     pendingPlan?: PortalPlan;
+    deleteReason?: string;
+    pendingSchoolPayload?: any;
+    pendingBranchPayload?: { schoolId: number; proof: string; schoolName: string };
   } | null>(null);
   const [actionOtpCode, setActionOtpCode] = useState("");
   const [actionOtpSending, setActionOtpSending] = useState(false);

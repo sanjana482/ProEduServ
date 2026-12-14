@@ -2065,10 +2065,6 @@ def superadmin_enquiry_status(request, enq_id):
     return Response({"ok": True, "status": enq.status})
 
 
-@api_view(["GET"])
-@authentication_classes([])
-@permission_classes([AllowAny])
-
 def _purge_orphan_portal_user(email: str) -> None:
     """If an owner/parent was deleted leaving an orphan non-staff Django User, remove it so the email can register again."""
     clean = (email or "").strip().lower()
@@ -2084,6 +2080,9 @@ def _purge_orphan_portal_user(email: str) -> None:
                 pass
 
 
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
 def portal_check_email(request):
     email = (request.GET.get("email") or "").strip().lower()
     if not email:
