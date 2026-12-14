@@ -995,10 +995,65 @@ def public_featured_showcase(request):
         .order_by("order", "-created_at")[:8]
     )
 
+    feat_items = [x for x in (serialize_showcase_item(request, i) for i in feat_qs) if x]
+    if not feat_items:
+        # Auto-fallback from live College & BoardingSchool records when FeaturedInstitution is empty
+        if sec in ("all", "engineering"):
+            for c in College.objects.filter(sections__icontains="engineering").order_by("-rating", "name")[:4]:
+                feat_items.append({
+                    "id": c.id,
+                    "kind": "college",
+                    "section": "engineering",
+                    "name": c.name,
+                    "slug": c.slug,
+                    "city": c.city or "",
+                    "state": c.state or "",
+                    "rating": float(c.rating or 4.5),
+                    "reviews": int(getattr(c, "extra_reviews", 0) or 0),
+                    "badge": "Engineering (B.Tech)",
+                    "image": c.cover_image_url or c.logo_url or "",
+                    "description": (c.description or "")[:160],
+                    "link": f"/college/{c.slug}",
+                })
+        if sec in ("all", "management"):
+            for c in College.objects.filter(sections__icontains="management").order_by("-rating", "name")[:4]:
+                feat_items.append({
+                    "id": c.id,
+                    "kind": "college",
+                    "section": "management",
+                    "name": c.name,
+                    "slug": c.slug,
+                    "city": c.city or "",
+                    "state": c.state or "",
+                    "rating": float(c.rating or 4.5),
+                    "reviews": int(getattr(c, "extra_reviews", 0) or 0),
+                    "badge": "Management (MBA)",
+                    "image": c.cover_image_url or c.logo_url or "",
+                    "description": (c.description or "")[:160],
+                    "link": f"/college/{c.slug}",
+                })
+        if sec in ("all", "boarding_school"):
+            for b in BoardingSchool.objects.order_by("-rating", "name")[:4]:
+                feat_items.append({
+                    "id": b.id,
+                    "kind": "boarding_school",
+                    "section": "boarding_school",
+                    "name": b.name,
+                    "slug": b.slug,
+                    "city": b.city or "",
+                    "state": b.state or "",
+                    "rating": float(b.rating or 4.5),
+                    "reviews": int(getattr(b, "extra_reviews", 0) or 0),
+                    "badge": "Boarding School",
+                    "image": b.cover_image_url or b.logo_url or "",
+                    "description": (b.description or "")[:160],
+                    "link": f"/boarding-school/{b.slug}",
+                })
+
     return Response(
         {
             "section": sec,
-            "featured": [x for x in (serialize_showcase_item(request, i) for i in feat_qs) if x],
+            "featured": feat_items,
             "recommended": [x for x in (serialize_showcase_item(request, i) for i in rec_qs) if x],
         }
     )

@@ -92,10 +92,48 @@ export default function HomePage() {
   const instCta = cms.institutionCta;
   const featuredCfg = cms.featured;
   // Every featured institution (boarding + management + engineering, mixed). Manual picks win when mode = Manual.
-  const bentoItems: any[] =
+  const rawBentoItems: any[] =
     featuredCfg.mode === "manual"
       ? (featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems)
       : (featuredItems.length > 0 ? featuredItems : featuredCfg.items);
+  const bentoItems: any[] = rawBentoItems.length > 0 ? rawBentoItems : [
+    {
+      id: "def-1",
+      name: "College of Engineering Pune (COEP Tech)",
+      slug: "coep-technological-university-pune",
+      city: "Pune",
+      state: "Maharashtra",
+      rating: 4.8,
+      reviews: 1420,
+      badge: "Engineering (B.Tech)",
+      description: "Established in 1854, Asia's 3rd oldest engineering institute with strong placements & MHT-CET/JEE cutoffs.",
+      link: "/engineering-colleges/maharashtra",
+    },
+    {
+      id: "def-2",
+      name: "Symbiosis Institute of Business Management (SIBM)",
+      slug: "sibm-pune",
+      city: "Pune",
+      state: "Maharashtra",
+      rating: 4.9,
+      reviews: 980,
+      badge: "Management (MBA)",
+      description: "Flagship B-School under Symbiosis Deemed University with 300-acre residential hilltop campus.",
+      link: "/management-colleges/maharashtra",
+    },
+    {
+      id: "def-3",
+      name: "The Doon School",
+      slug: "the-doon-school-dehradun",
+      city: "Dehradun",
+      state: "Uttarakhand",
+      rating: 4.9,
+      reviews: 640,
+      badge: "Boarding School",
+      description: "Heritage 72-acre residential boarding campus offering IB & ISC with 1:8 pastoral faculty ratio.",
+      link: "/boarding-schools/uttarakhand",
+    },
+  ];
 
   const formatAutoStat = (st: { value: string; auto: boolean; key?: string }) => {
     if (!st.auto || !dbStats) return st.value;
