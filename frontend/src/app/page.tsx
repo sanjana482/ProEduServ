@@ -92,10 +92,11 @@ export default function HomePage() {
   const instCta = cms.institutionCta;
   const featuredCfg = cms.featured;
   // Every featured institution (boarding + management + engineering, mixed). Manual picks win when mode = Manual.
+  const pickedFeatured = Array.isArray(featuredCfg.items) ? featuredCfg.items : [];
   const rawBentoItems: any[] =
-    featuredCfg.mode === "manual"
-      ? (featuredCfg.items.length > 0 ? featuredCfg.items : featuredItems)
-      : (featuredItems.length > 0 ? featuredItems : featuredCfg.items);
+    pickedFeatured.length > 0
+      ? pickedFeatured
+      : featuredItems;
   const bentoItems: any[] = rawBentoItems.length > 0 ? rawBentoItems : [
     {
       id: "def-1",

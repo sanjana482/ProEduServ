@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { aqApi } from "../lib/aqApi";
+import { useHomepageCms } from "../lib/useHomepageCms";
 
 export function ListingSeoAndTopBlock({
   category,
@@ -17,15 +18,17 @@ export function ListingSeoAndTopBlock({
   count?: number;
   kind: "boarding_school" | "engineering" | "management";
 }) {
+  const { cms } = useHomepageCms();
   const [seo, setSeo] = useState<any>(null);
   const [topItems, setTopItems] = useState<any[]>([]);
+  const [featuredList, setFeaturedList] = useState<any[]>([]);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
     let alive = true;
     const path = typeof window !== "undefined" ? window.location.pathname : "/";
     aqApi
-      .get("/portal/listing-seo/", {
+      .get("/listing-seo/", {
         params: { path, category, state, city, count: count || 100 },
       })
       .then((res) => {
@@ -64,15 +67,69 @@ export function ListingSeoAndTopBlock({
       })
       .catch(() => {});
 
+    aqApi
+      .get("/featured-showcase/", { params: { section: kind } })
+      .then((res) => {
+        if (!alive) return;
+        const apiFeat = Array.isArray(res.data?.featured) ? res.data.featured : [];
+        const cmsPicked = (cms?.featured?.items || []).filter((it: any) => {
+          const catText = `${it.category || ""} ${it.badge || ""} ${it.link || ""}`.toLowerCase();
+          if (kind === "boarding_school") return catText.includes("boarding") || catText.includes("school");
+          if (kind === "management") return catText.includes("management") || catText.includes("mba");
+          return catText.includes("engineering") || catText.includes("b.tech") || catText.includes("college");
+        });
+        const merged = cmsPicked.length > 0 ? cmsPicked : apiFeat;
+        setFeaturedList(merged.slice(0, 6));
+      })
+      .catch(() => {});
+
     return () => {
       alive = false;
     };
-  }, [category, state, city, count, kind]);
+  }, [category, state, city, count, kind, cms?.featured?.items]);
 
   const vis = seo?.visibility || { showTop: true, showAbout: true, showHighlights: true, showFaqs: true };
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-10 space-y-8">
+      {/* FEATURED INSTITUTIONS / SCHOOLS FOR THIS CATEGORY */}
+      {featuredList.length > 0 && (
+        <section className="rounded-2xl border border-orange-200 bg-gradient-to-br from-[#faf6fe] to-orange-50/40 p-6 shadow-xs">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h3 className="font-serif text-lg md:text-xl font-bold text-[#35115c]">
+              Featured {category}
+            </h3>
+            <span className="px-2.5 py-1 rounded-full bg-[#fc6a1f] text-white text-[11px] font-bold uppercase">
+              Featured Partners
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {featuredList.map((item: any, idx: number) => {
+              const href = item.link || (kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`);
+              const rating = Number(item.rating ?? 4.5).toFixed(1);
+              return (
+                <Link
+                  key={item.slug || item.id || idx}
+                  href={href}
+                  className="rounded-xl border border-purple-100 bg-white p-4 hover:border-[#fc6a1f] hover:shadow-md transition block"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="px-2 py-0.5 rounded-full bg-purple-100 text-[#4b1a7a] font-bold">
+                      {item.badge || category}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
+                      {rating} ★
+                    </span>
+                  </div>
+                  <div className="mt-2 font-bold text-sm text-[#35115c] line-clamp-2">{item.name}</div>
+                  <div className="text-xs text-slate-500 mt-1">{[item.city, item.state].filter(Boolean).join(", ")}</div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* ABOUT */}
       {vis.showAbout !== false && seo?.aboutBody && (
         <section className="rounded-2xl border border-purple-100 bg-white p-6 shadow-xs">

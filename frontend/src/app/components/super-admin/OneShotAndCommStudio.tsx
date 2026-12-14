@@ -74,6 +74,8 @@ export const OneShotAndCommStudio: React.FC<{
   const [seoTpl, setSeoTpl] = useState<any>(DEFAULT_SEO_TPL);
   const [catContacts, setCatContacts] = useState<any>(DEFAULT_CAT_CONTACTS);
   const [palette, setPalette] = useState<any>(DEFAULT_PALETTE);
+  const [viewLimit, setViewLimit] = useState<number>(5);
+  const [viewMeta, setViewMeta] = useState<{ updated_at?: string | null; updated_by?: string }>({});
   const [previewTab, setPreviewTab] = useState<'google' | 'page'>('google');
 
   // A2. State / City wise Manual Override
@@ -121,6 +123,12 @@ export const OneShotAndCommStudio: React.FC<{
     }).catch(() => {});
     api.get('/superadmin/listing-override/').then((res: any) => {
       if (Array.isArray(res?.allPaths)) setSavedPaths(res.allPaths);
+    }).catch(() => {});
+    api.get('/superadmin/view-count-settings/').then((res: any) => {
+      if (res?.ip_daily_limit !== undefined) {
+        setViewLimit(Number(res.ip_daily_limit));
+        setViewMeta({ updated_at: res.updated_at, updated_by: res.updated_by });
+      }
     }).catch(() => {});
     api.get('/superadmin/email-templates/').then((res: any) => {
       if (res?.emailLogoUrl) setEmailLogoUrl(res.emailLogoUrl);
@@ -211,6 +219,22 @@ export const OneShotAndCommStudio: React.FC<{
       onNotify(`Removed manual override for ${ovPath}.`);
     } catch {
       onNotify('Delete failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveViewCountSettings = async () => {
+    setBusy(true);
+    try {
+      const res: any = await api.post('/superadmin/view-count-settings/', { ip_daily_limit: viewLimit });
+      if (res?.ip_daily_limit !== undefined) {
+        setViewLimit(Number(res.ip_daily_limit));
+        setViewMeta({ updated_at: res.updated_at, updated_by: res.updated_by });
+      }
+      onNotify(`View Count Settings saved (Daily IP Limit: ${res?.ip_daily_limit ?? viewLimit})!`);
+    } catch (e: any) {
+      onNotify(e?.response?.data?.error || e?.message || 'Failed to save View Count Settings');
     } finally {
       setBusy(false);
     }
@@ -654,6 +678,33 @@ export const OneShotAndCommStudio: React.FC<{
               className="rounded-xl bg-[#4F1D85] px-5 py-2.5 text-sm font-bold text-white hover:opacity-90">
               {busy ? 'Saving...' : 'Save One-Shot SEO & Category Settings'}
             </button>
+          </div>
+        </div>
+
+        {/* VIEW COUNT SETTINGS */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900">View Count Settings (IP Daily Limit)</h2>
+              <p className="text-xs text-slate-500">Control how many times per day a single IP increments views on institution &amp; blog pages (1 – 1000).</p>
+            </div>
+            <button type="button" disabled={busy} onClick={saveViewCountSettings}
+              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white cursor-pointer">
+              Save View Count Settings
+            </button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 items-start">
+            <DefaultField
+              type="number"
+              label="Daily Per-IP View Limit (1–1000)"
+              value={viewLimit}
+              defaultValue={5}
+              onChange={(v) => setViewLimit(Number(v) || 5)}
+            />
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+              <div><strong>Last Updated:</strong> {viewMeta.updated_at ? new Date(viewMeta.updated_at).toLocaleString() : 'Default (not yet saved)'}</div>
+              {viewMeta.updated_by && <div><strong>Updated By:</strong> {viewMeta.updated_by}</div>}
+            </div>
           </div>
         </div>
       </div>
