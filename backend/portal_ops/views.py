@@ -146,7 +146,7 @@ def portal_parent_register(request):
     data = request.data
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-    parent_name = (data.get("parentName") or "").strip()
+    parent_name = (f"{(data.get('firstName') or '').strip()} {(data.get('lastName') or '').strip()}".strip() or (data.get("parentName") or "")).strip()
     student_name = (data.get("studentName") or "").strip()
     mobile = (data.get("mobile") or "").strip()
 
@@ -155,6 +155,14 @@ def portal_parent_register(request):
 
     if User.objects.filter(Q(username=email) | Q(email=email)).exists():
         return Response({"error": "An account with this email already exists."}, status=400)
+
+    otp_val = (data.get("otp") or data.get("otpCode") or "").strip()
+    if otp_val:
+        ok_otp, otp_msg = verify_otp_code(email, otp_val)
+        if not ok_otp:
+            return Response({"error": otp_msg}, status=400)
+    elif not OtpChallenge.objects.filter(email=email, is_verified=True, expires_at__gt=timezone.now()).exists():
+        return Response({"error": "Please verify your 6-digit Email OTP before completing registration."}, status=400)
 
     user = User.objects.create_user(username=email, email=email, password=password, first_name=parent_name[:30])
     acc = PortalAccount.objects.create(
@@ -174,7 +182,14 @@ def portal_parent_register(request):
     access, refresh = _jwt_for_user(user)
     log_audit(request, "auth", "register", acc.id, f"Parent: {parent_name}")
     send_email("user_registration", "parent", {"name": parent_name, "email": email, "institution": "ProEduServ"})
-    send_email("user_registration", "admin", {"name": parent_name, "email": email, "institution": "Parent Registration"})
+    send_email("user_registration", "admin", {
+        "role": "Parent / Student",
+        "name": parent_name,
+        "user_email": email,
+        "mobile": mobile,
+        "institution": f"Parent Registration ({data.get('admissionType') or 'School'})",
+        "city_state": data.get("preferredCity") or "India",
+    })
     return Response(
         {
             "token": access,
@@ -199,7 +214,7 @@ def portal_school_register(request):
     data = request.data
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
-    contact_person = (data.get("contactPerson") or "").strip()
+    contact_person = (f"{(data.get('firstName') or '').strip()} {(data.get('lastName') or '').strip()}".strip() or (data.get("contactPerson") or "")).strip()
     institution_name = (data.get("institutionName") or "").strip()
 
     if not email or len(password) < 6 or not contact_person or not institution_name:
@@ -253,7 +268,14 @@ def portal_school_register(request):
     )
     log_audit(request, "auth", "register", acc.id, f"School Owner: {institution_name}")
     send_email("user_registration", "school", {"name": contact_person, "email": email, "institution": institution_name})
-    send_email("user_registration", "admin", {"name": contact_person, "email": email, "institution": institution_name})
+    send_email("user_registration", "admin", {
+        "role": "School / Institution Owner",
+        "name": contact_person,
+        "user_email": email,
+        "mobile": acc.mobile or "",
+        "institution": institution_name,
+        "city_state": ", ".join([x for x in (acc.city, acc.state) if x]) or "India",
+    })
     access, refresh = _jwt_for_user(user)
     return Response(
         {
@@ -647,7 +669,13 @@ def superadmin_approval_decide(request, req_id):
         if target_obj:
             req_obj.owner.linked_school_id = target_obj.id
             req_obj.owner.save(update_fields=["linked_school_id"])
-            if req_obj.request_type == "profile_edit":
+            if req_obj.request_type == "school_delete":
+                deleted_name = target_obj.name
+                target_obj.delete()
+                req_obj.owner.linked_school_id = None
+                req_obj.owner.school_link_status = "none"
+                req_obj.owner.save(update_fields=["linked_school_id", "school_link_status"])
+            elif req_obj.request_type == "profile_edit":
                 for field, val in (req_obj.new_data or {}).items():
                     if field not in ("id", "pk", "slug", "canonical_key") and hasattr(target_obj, field) and val not in (None, ""):
                         setattr(target_obj, field, val)
@@ -666,10 +694,15 @@ def superadmin_approval_decide(request, req_id):
         request.user.username,
     )
     log_audit(request, "approvals", req_obj.status, req_obj.id, req_obj.title, before_snap, {"status": req_obj.status}, reason)
+    _tpl = (
+        ("school_delete_approved" if req_obj.status == "approved" else "school_delete_rejected")
+        if req_obj.request_type == "school_delete"
+        else ("admin_approval" if req_obj.status == "approved" else "admin_rejection")
+    )
     send_email(
-        "admin_approval" if req_obj.status == "approved" else "admin_rejection",
+        _tpl,
         "school",
-        {"name": req_obj.owner.full_name, "email": req_obj.owner.email, "institution": req_obj.owner.institution_name or req_obj.title, "reason": reason},
+        {"name": req_obj.owner.full_name, "email": req_obj.owner.email, "institution": (req_obj.new_data or {}).get("institutionName") or req_obj.owner.institution_name or req_obj.title, "reason": reason},
     )
     notify_user(req_obj.owner.email, f"Submission {req_obj.status.title()}: {req_obj.title}", reason, "approval", "/school")
     return Response({"ok": True, "status": req_obj.status, "snapshot_id": snap.id})
@@ -1602,7 +1635,9 @@ def superadmin_email_templates(request):
         templates.update(cfg.value)
 
     if request.method == "GET":
-        return Response({"ok": True, "templates": templates})
+        from .services import get_superadmin_email_addresses
+        _addrs = get_superadmin_email_addresses()
+        return Response({"ok": True, "templates": templates, "emailLogoUrl": _addrs.get("raw_logo_url", ""), "siteUrl": _addrs.get("site_url", "https://pro-edu-serv-one.vercel.app"), "fromEmail": _addrs.get("from_email", ""), "toEmail": _addrs.get("to_email", ""), "leadEmail": _addrs.get("lead_email", "")})
 
     denied = _require_admin_perm(request, "settings", "edit")
     if denied:
@@ -1613,7 +1648,19 @@ def superadmin_email_templates(request):
         return Response({"error": "Invalid templates payload"}, status=400)
     cfg.value = new_tpls
     cfg.save()
-    return Response({"ok": True, "templates": new_tpls})
+    if "emailLogoUrl" in request.data:
+        cat_sc, _ = SiteConfig.objects.get_or_create(key="category_contacts", defaults={"value": {}})
+        cval = dict(cat_sc.value) if isinstance(cat_sc.value, dict) else {}
+        cval["emailLogoUrl"] = str(request.data.get("emailLogoUrl") or "").strip()
+        cat_sc.value = cval
+        cat_sc.save()
+    for slug_k, tdata in (new_tpls or {}).items():
+        if isinstance(tdata, dict):
+            EmailTemplate.objects.filter(slug=slug_k).update(
+                subject=str(tdata.get("subject") or "")[:240],
+                body_html=str(tdata.get("bodyHtml") or tdata.get("body") or ""),
+            )
+    return Response({"ok": True, "templates": new_tpls, "emailLogoUrl": str(request.data.get("emailLogoUrl") or "").strip()})
 
 
 @api_view(["POST"])
@@ -1987,6 +2034,22 @@ def superadmin_enquiry_status(request, enq_id):
 @api_view(["GET"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+
+def _purge_orphan_portal_user(email: str) -> None:
+    """If an owner/parent was deleted leaving an orphan non-staff Django User, remove it so the email can register again."""
+    clean = (email or "").strip().lower()
+    if not clean:
+        return
+    for u in list(User.objects.filter(email__iexact=clean)):
+        if u.is_superuser or u.is_staff:
+            continue
+        if not PortalAccount.objects.filter(user=u).exists():
+            try:
+                u.delete()
+            except Exception:
+                pass
+
+
 def portal_check_email(request):
     email = (request.GET.get("email") or "").strip().lower()
     if not email:
@@ -2106,6 +2169,16 @@ def superadmin_portal_users(request):
                 "school_link_status": acc.school_link_status,
                 "current_password": pw_vault.get((acc.email or "").strip().lower(), ""),
                 "created_at": acc.created_at,
+                "active_plan": (
+                    lambda s: (
+                        {
+                            "plan_name": s.plan_name,
+                            "leads_remaining": max(0, (s.leads_allocated or 0) - (s.leads_used or 0)),
+                            "days_remaining": max(0, ((s.end_date.date() if hasattr(s.end_date, "date") else s.end_date) - timezone.localdate()).days) if s.end_date else 0,
+                        }
+                        if s else None
+                    )
+                )(Subscription.objects.filter(owner_email__iexact=acc.email, status="active").order_by("-created_at").first()),
                 "requests": reqs,
             }
         )
@@ -2464,3 +2537,244 @@ def superadmin_portal_user_approve_stage(request, acc_id):
     log_audit(request, "approvals", f"school_{decision}", acc.id, inst_name, reason=reason)
     return Response({"ok": True, "stage": "school", "status": acc.status, "school_link_status": acc.school_link_status})
 
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_user_create(request):
+    """Create a new School Owner or Parent account directly from Super Admin."""
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    d = request.data
+    role = (d.get("role") or "school").strip().lower()
+    if role not in ("school", "parent"):
+        role = "school"
+    email = (d.get("email") or "").strip().lower()
+    password = (d.get("password") or "").strip() or "ProEdu@123"
+    full_name = (d.get("full_name") or d.get("name") or "").strip()
+    if not email or "@" not in email:
+        return Response({"error": "Valid email address is required."}, status=400)
+    if not full_name:
+        return Response({"error": "Full name is required."}, status=400)
+    _purge_orphan_portal_user(email)
+    if PortalAccount.objects.filter(email__iexact=email).exists() or User.objects.filter(email__iexact=email).exists():
+        return Response({"error": "This email is already registered."}, status=400)
+
+    base_u = email.split("@")[0][:24] or "user"
+    uname = base_u
+    idx = 1
+    while User.objects.filter(username=uname).exists():
+        idx += 1
+        uname = f"{base_u}_{idx}"
+    parts = full_name.split(" ", 1)
+    user = User.objects.create_user(
+        username=uname,
+        email=email,
+        password=password,
+        first_name=parts[0][:30],
+        last_name=(parts[1][:30] if len(parts) > 1 else ""),
+    )
+    acc = PortalAccount.objects.create(
+        user=user,
+        role=role,
+        full_name=full_name,
+        student_name=(d.get("student_name") or "").strip(),
+        designation=(d.get("designation") or ("Founder / Principal" if role == "school" else "")).strip(),
+        institution_name=(d.get("institution_name") or "").strip(),
+        email=email,
+        mobile=(d.get("mobile") or "").strip(),
+        city=(d.get("city") or "").strip(),
+        preferred_city=(d.get("city") or "").strip(),
+        state=(d.get("state") or "").strip(),
+        admission_type=(d.get("admission_type") or "Engineering").strip(),
+        looking_for_class=(d.get("looking_for_class") or "").strip(),
+        status=(d.get("status") or "approved").strip(),
+        school_link_status=(d.get("school_link_status") or ("approved" if role == "school" and d.get("linked_school_id") else "none")).strip(),
+        linked_school_id=d.get("linked_school_id") or None,
+    )
+    vault_cfg, _ = SiteConfig.objects.get_or_create(key="portal_password_vault", defaults={"value": {}})
+    vault = dict(vault_cfg.value) if isinstance(vault_cfg.value, dict) else {}
+    vault[email] = password
+    vault_cfg.value = vault
+    vault_cfg.save()
+    log_audit(request, "users", "create_portal_user", acc.id, f"{role}: {email}")
+    return Response({"ok": True, "id": acc.id, "email": email})
+
+
+@api_view(["PATCH", "PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_user_detail(request, acc_id):
+    """Edit or cleanly delete a School Owner or Parent (also removes non-staff Django User so email can re-register!)."""
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    acc = PortalAccount.objects.select_related("user").filter(id=acc_id).first()
+    if not acc:
+        return Response({"error": "Account not found."}, status=404)
+
+    if request.method == "DELETE":
+        email = (acc.email or "").strip().lower()
+        u = acc.user
+        label = f"{acc.role}: {acc.full_name} ({email})"
+        PendingChangeRequest.objects.filter(owner=acc).delete()
+        acc.delete()
+        if u and not u.is_superuser and not u.is_staff:
+            if not PortalAccount.objects.filter(user=u).exists():
+                try:
+                    u.delete()
+                except Exception:
+                    pass
+        if email:
+            try:
+                from .models import OtpChallenge as _OtpChallenge
+                _OtpChallenge.objects.filter(email__iexact=email).delete()
+            except Exception:
+                pass
+            vault_cfg = SiteConfig.objects.filter(key="portal_password_vault").first()
+            if vault_cfg and isinstance(vault_cfg.value, dict) and email in vault_cfg.value:
+                v = dict(vault_cfg.value)
+                v.pop(email, None)
+                vault_cfg.value = v
+                vault_cfg.save()
+        log_audit(request, "users", "delete_portal_user", acc_id, label)
+        return Response({"ok": True, "message": "Account and user login deleted cleanly. This email can register again."})
+
+    # PATCH / PUT edit
+    d = request.data
+    new_email = (d.get("email") or "").strip().lower()
+    if new_email and new_email != (acc.email or "").strip().lower():
+        _purge_orphan_portal_user(new_email)
+        if PortalAccount.objects.filter(email__iexact=new_email).exclude(id=acc.id).exists():
+            return Response({"error": "Another account already uses this email."}, status=400)
+        acc.email = new_email
+        if acc.user:
+            acc.user.email = new_email
+            acc.user.save(update_fields=["email"])
+
+    for field in (
+        "full_name", "student_name", "designation", "institution_name",
+        "mobile", "city", "state", "admission_type", "looking_for_class",
+        "status", "school_link_status",
+    ):
+        if field in d and d.get(field) is not None:
+            setattr(acc, field, str(d.get(field)).strip())
+    if "city" in d and d.get("city") is not None:
+        acc.preferred_city = str(d.get("city")).strip()
+    if "linked_school_id" in d:
+        lsid = d.get("linked_school_id")
+        acc.linked_school_id = int(lsid) if str(lsid or "").isdigit() else None
+    acc.save()
+    if acc.user and "full_name" in d:
+        parts = (acc.full_name or "").split(" ", 1)
+        acc.user.first_name = parts[0][:30]
+        acc.user.last_name = (parts[1][:30] if len(parts) > 1 else "")
+        acc.user.save(update_fields=["first_name", "last_name"])
+    log_audit(request, "users", "update_portal_user", acc.id, f"{acc.full_name} ({acc.email})")
+    return Response({"ok": True, "id": acc.id})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_portal_user_assign_plan(request, acc_id):
+    """Assign or extend a subscription plan & lead credits directly from the Owners table (+ Plan button)."""
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    acc = PortalAccount.objects.filter(id=acc_id).first()
+    if not acc:
+        return Response({"error": "Owner account not found."}, status=404)
+    d = request.data
+    plan_name = (d.get("plan_name") or "Featured Annual Plan").strip()
+    try:
+        leads_total = max(0, int(d.get("leads_total") or 100))
+        days_valid = max(1, int(d.get("days_valid") or 365))
+        amount = max(0, int(d.get("amount") or 0))
+    except (TypeError, ValueError):
+        return Response({"error": "Invalid numeric values for leads, days, or amount."}, status=400)
+
+    from datetime import timedelta
+    today = timezone.localdate()
+    end_dt = today + timedelta(days=days_valid)
+    existing = Subscription.objects.filter(owner_email__iexact=acc.email, status="active").order_by("-created_at").first()
+    if existing:
+        existing.plan_name = plan_name
+        existing.leads_allocated = leads_total
+        existing.end_date = end_dt
+        existing.save()
+    else:
+        Subscription.objects.create(
+            owner_name=acc.full_name or acc.email,
+            owner_email=acc.email,
+            institution_name=acc.institution_name or acc.full_name or "Institution",
+            plan_name=plan_name,
+            leads_allocated=leads_total,
+            leads_used=0,
+            end_date=end_dt,
+            status="active",
+        )
+    if amount > 0:
+        try:
+            PaymentInvoice.objects.create(
+                invoice_number=f"ADM-{acc.id}-{int(timezone.now().timestamp())}",
+                recipient_name=acc.full_name or acc.email,
+                recipient_email=acc.email,
+                plan_description=f"{plan_name} ({leads_total} leads / {days_valid}d)",
+                subtotal=amount,
+                total_amount=amount,
+                payment_mode="ADMIN_ASSIGNED",
+                status="paid",
+            )
+        except Exception:
+            pass
+    log_audit(request, "plans", "assign_plan", acc.id, f"{plan_name} ({leads_total} leads / {days_valid}d)")
+    return Response({"ok": True, "message": f"Plan '{plan_name}' ({leads_total} credits, {days_valid} days) assigned!"})
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([IsAuthenticated])
+def superadmin_institution_quick_edit(request, kind, inst_id):
+    """Fetch or quick-edit a Boarding School or College right from the Owners & Approvals table."""
+    denied = _require_admin_perm(request, "overview", "edit")
+    if denied:
+        return denied
+    model_cls = BoardingSchool if kind == "boarding_school" else College
+    obj = model_cls.objects.filter(id=inst_id).first()
+    if not obj:
+        return Response({"error": "Institution not found."}, status=404)
+
+    if request.method == "GET":
+        return Response({
+            "ok": True,
+            "id": obj.id,
+            "kind": kind,
+            "name": obj.name or "",
+            "city": obj.city or "",
+            "state": obj.state or "",
+            "phone": getattr(obj, "phone", "") or "",
+            "email": getattr(obj, "email", "") or "",
+            "website": getattr(obj, "website", "") or "",
+            "description": getattr(obj, "description", "") or "",
+            "address": getattr(obj, "address", "") or "",
+            "annual_fee_min": getattr(obj, "annual_fee_min", None) or getattr(obj, "fees_min", None) or "",
+            "annual_fee_max": getattr(obj, "annual_fee_max", None) or getattr(obj, "fees_max", None) or "",
+            "is_verified": bool(getattr(obj, "is_verified", False)),
+            "slug": obj.slug,
+        })
+
+    d = request.data
+    for f in ("name", "city", "state", "phone", "email", "website", "description", "address"):
+        if f in d and hasattr(obj, f):
+            setattr(obj, f, str(d.get(f) or "").strip())
+    if "is_verified" in d and hasattr(obj, "is_verified"):
+        obj.is_verified = bool(d.get("is_verified"))
+    for fee_in, model_flds in (
+        ("annual_fee_min", ("annual_fee_min", "fees_min")),
+        ("annual_fee_max", ("annual_fee_max", "fees_max")),
+    ):
+        if fee_in in d and str(d.get(fee_in) or "").strip().isdigit():
+            for mf in model_flds:
+                if hasattr(obj, mf):
+                    setattr(obj, mf, int(str(d.get(fee_in)).strip()))
+    obj.save()
+    log_audit(request, "institutions", "quick_edit", obj.id, f"{kind}: {obj.name}")
+    return Response({"ok": True, "message": f"Updated '{obj.name}' successfully!"})

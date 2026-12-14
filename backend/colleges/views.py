@@ -229,11 +229,24 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
 
     @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])
     def record_view(self, request, *args, **kwargs):
+        from portal_ops.view_counter import attach_vid_cookie, record_unique_view
         obj = self.get_object()
-        College.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)
+        counted, reason, vid = record_unique_view(
+            request,
+            'college',
+            obj.pk,
+            lambda: College.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1),
+        )
         obj.refresh_from_db(fields=['view_count', 'extra_views'])
         total = int(obj.view_count or 0) + int(obj.extra_views or 0)
-        return Response({'view_count': total, 'real_view_count': obj.view_count, 'effective_views': total})
+        resp = Response({
+            'counted': counted,
+            'reason': reason,
+            'view_count': total,
+            'real_view_count': obj.view_count,
+            'effective_views': total,
+        })
+        return attach_vid_cookie(resp, request, vid)
 
     @action(detail=False, methods=['post'], url_path='bulk-delete', permission_classes=[IsSuperUserOnly])
     def bulk_delete(self, request):
@@ -440,11 +453,24 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
 
     @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])
     def record_view(self, request, *args, **kwargs):
+        from portal_ops.view_counter import attach_vid_cookie, record_unique_view
         obj = self.get_object()
-        BoardingSchool.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1)
+        counted, reason, vid = record_unique_view(
+            request,
+            'boarding_school',
+            obj.pk,
+            lambda: BoardingSchool.objects.filter(pk=obj.pk).update(view_count=F('view_count') + 1),
+        )
         obj.refresh_from_db(fields=['view_count', 'extra_views'])
         total = int(obj.view_count or 0) + int(obj.extra_views or 0)
-        return Response({'view_count': total, 'real_view_count': obj.view_count, 'effective_views': total})
+        resp = Response({
+            'counted': counted,
+            'reason': reason,
+            'view_count': total,
+            'real_view_count': obj.view_count,
+            'effective_views': total,
+        })
+        return attach_vid_cookie(resp, request, vid)
 
     @action(detail=False, methods=['post'], url_path='bulk-delete', permission_classes=[IsSuperUserOnly])
     def bulk_delete(self, request):

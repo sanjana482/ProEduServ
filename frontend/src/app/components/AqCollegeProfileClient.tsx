@@ -200,12 +200,30 @@ export function AqCollegeProfileClient({
   }, [slug, initialData]);
 
   useEffect(() => {
-    aqApi
-      .post(`/colleges/${slug}/view/`)
-      .then((res) => {
-        if (typeof res.data?.view_count === "number") setViewCount(res.data.view_count);
+    if (!slug) return;
+    const w = window as unknown as { __pesViewTracked?: Set<string> };
+    w.__pesViewTracked = w.__pesViewTracked || new Set<string>();
+    const loadKey = `college:${slug}`;
+    if (w.__pesViewTracked.has(loadKey)) return;
+    w.__pesViewTracked.add(loadKey);
+
+    let alive = true;
+    fetch("/api/track-view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "college", slug }),
+      credentials: "same-origin",
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const nextViews = d?.effective_views ?? d?.view_count;
+        if (alive && typeof nextViews === "number") setViewCount(nextViews);
       })
       .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [slug]);
 
   useEffect(() => {

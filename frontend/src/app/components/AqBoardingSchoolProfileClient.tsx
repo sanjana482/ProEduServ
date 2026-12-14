@@ -381,13 +381,25 @@ export function AqBoardingSchoolProfileClient({
         const loc = [school.city, school.state].filter(Boolean).join(", ");
         document.title = school.seo_title || `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
         if (school.id) {
-          aqApi
-            .post(`/boarding-schools/${encodeURIComponent(slug)}/view/`)
-            .then((v) => {
-              const nextViews = v.data?.effective_views ?? v.data?.view_count;
-              if (alive && typeof nextViews === "number") setViewCount(nextViews);
+          const w = window as unknown as { __pesViewTracked?: Set<string> };
+          w.__pesViewTracked = w.__pesViewTracked || new Set<string>();
+          const loadKey = `boarding_school:${slug}`;
+          if (!w.__pesViewTracked.has(loadKey)) {
+            w.__pesViewTracked.add(loadKey);
+            fetch("/api/track-view", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ kind: "boarding_school", slug }),
+              credentials: "same-origin",
+              cache: "no-store",
             })
-            .catch(() => {});
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => {
+                const nextViews = d?.effective_views ?? d?.view_count;
+                if (alive && typeof nextViews === "number") setViewCount(nextViews);
+              })
+              .catch(() => {});
+          }
         }
         if (school.state) {
           aqApi
@@ -708,6 +720,20 @@ export function AqBoardingSchoolProfileClient({
               </div>
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15 pointer-events-none" />
+            {/* Bottom-Right White Square Logo Badge (Matches Engineering & Management Profile) */}
+            <div className="absolute bottom-5 right-5 sm:right-10 z-20 w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-white shadow-2xl border border-white/60 overflow-hidden flex items-center justify-center p-1.5">
+              {logoImg && !logoFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={logoImg}
+                  alt={`${displayName} logo`}
+                  onError={() => setLogoFailed(true)}
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <span className="font-serif text-lg font-bold text-[#35115c]">{initials || "PE"}</span>
+              )}
+            </div>
           </div>
 
           {eyebrowText && (
@@ -751,31 +777,15 @@ export function AqBoardingSchoolProfileClient({
               )}
             </div>
 
-            {/* PROMINENT SCHOOL LOGO + NAME (VidyaVista clarity in ProEduServ Hero) */}
-            <div className="flex items-start gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-2xl border-2 border-white/80 overflow-hidden flex items-center justify-center p-1.5 shrink-0 mt-1">
-                {logoImg && !logoFailed ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={logoImg}
-                    alt={`${displayName} logo`}
-                    onError={() => setLogoFailed(true)}
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <span className="font-serif text-xl font-extrabold text-[#35115c]">{initials || "PE"}</span>
-                )}
-              </div>
-              <h1 className="font-serif text-3xl sm:text-4xl lg:text-[46px] font-extrabold leading-[1.08] tracking-tight min-w-0">
-                <span className="text-white">{nameLead}</span>
-                {nameTail && (
-                  <>
-                    {" "}
-                    <span className="text-[#ff7b29] block sm:inline">{nameTail}.</span>
-                  </>
-                )}
-              </h1>
-            </div>
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[46px] font-extrabold leading-[1.08] tracking-tight min-w-0">
+              <span className="text-white">{nameLead}</span>
+              {nameTail && (
+                <>
+                  {" "}
+                  <span className="text-[#ff7b29] block sm:inline">{nameTail}.</span>
+                </>
+              )}
+            </h1>
 
             <div className="flex flex-wrap items-center gap-3.5 text-sm">
               <span className="px-3.5 py-1.5 rounded-full bg-[#fc6a1f] text-white font-bold">
@@ -810,10 +820,22 @@ export function AqBoardingSchoolProfileClient({
             <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setEnquiryOpen(true)}
-                className="px-6 py-3 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white font-bold text-sm shadow-lg transition cursor-pointer"
+                onClick={() => {
+                  window.dispatchEvent(
+                    new CustomEvent("proeduserv-enquire", {
+                      detail: {
+                        schoolName: data?.name || displayName,
+                        schoolId: data?.id,
+                        city: data?.city || "",
+                        kind: "boarding_school",
+                        options: data?.grades_offered ? [String(data.grades_offered)] : ["Class 1 - Class 12"],
+                      },
+                    })
+                  );
+                }}
+                className="px-7 py-3.5 rounded-full text-sm font-bold bg-[#fc6a1f] hover:bg-[#e55a12] text-white shadow-lg transition cursor-pointer"
               >
-                Request Admission Info →
+                Enquire Now
               </button>
               <a
                 href="#sec-fees"
@@ -863,25 +885,45 @@ export function AqBoardingSchoolProfileClient({
       {/* MAIN TWO-COLUMN BODY */}
       <div className="max-w-[1360px] mx-auto px-4 sm:px-8 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-8 space-y-7">
-          {/* OVERVIEW, KEY FACTS & HIGHLIGHTS */}
-          <section id="sec-overview" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">
-              <Sparkles className="w-4 h-4" /> School Overview &amp; Key Facts
+          {/* OVERVIEW, KEY FACTS & HIGHLIGHTS (Matches Engineering & Management Profile) */}
+          <section id="sec-overview" className="bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 border-l-4 border-l-[#fc6a1f] shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-xs font-bold text-[#fc6a1f] uppercase tracking-widest block mb-1">
+                  Institution Profile
+                </span>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c]">
+                  About {displayName}
+                </h2>
+              </div>
+              {boardsText && (
+                <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-purple-50 text-[#35115c]">
+                  {boardsText}
+                </span>
+              )}
             </div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">About {displayName}</h2>
-            <p className={`text-sm text-slate-700 leading-relaxed mt-3 whitespace-pre-line ${showFullDesc ? "" : "line-clamp-5"}`}>
-              {cleanVal(data.description) ||
-                `${displayName} provides holistic residential education with modern academics, pastoral care, sports infrastructure, and co-curricular development.`}
-            </p>
-            {cleanVal(data.description).length > 320 && (
-              <button
-                type="button"
-                onClick={() => setShowFullDesc(!showFullDesc)}
-                className="mt-2 text-xs font-bold text-[#4b1a7a] hover:underline cursor-pointer"
-              >
-                {showFullDesc ? "Show less ↑" : "Read more ↓"}
-              </button>
-            )}
+            {(() => {
+              const fullAbout =
+                cleanVal(data.description) ||
+                `${displayName} provides holistic residential education with modern academics, pastoral care, sports infrastructure, and co-curricular development in ${data.city || "India"}.`;
+              const isLong = fullAbout.length > 220;
+              return (
+                <>
+                  <p className="text-slate-700 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
+                    {showFullDesc || !isLong ? fullAbout : `${fullAbout.slice(0, 220).trim()}…`}
+                  </p>
+                  {isLong && (
+                    <button
+                      type="button"
+                      onClick={() => setShowFullDesc((v) => !v)}
+                      className="text-xs font-bold text-[#fc6a1f] hover:underline cursor-pointer"
+                    >
+                      {showFullDesc ? "Show Less ▴" : "Read More ▾"}
+                    </button>
+                  )}
+                </>
+              );
+            })()}
 
             {/* Complete VidyaVista-style Boarding School Fields Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 mt-6">

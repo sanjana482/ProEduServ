@@ -567,3 +567,56 @@ class CookieConsentRecord(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class ViewCountSettings(models.Model):
+    ip_daily_limit = models.PositiveIntegerField(default=20)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        db_table = "portal_ops_view_count_settings"
+
+    def __str__(self):
+        return f"View Count Settings (IP daily limit: {self.ip_daily_limit})"
+
+
+class ViewVisitorLog(models.Model):
+    content_type = models.CharField(max_length=32, db_index=True)
+    object_id = models.PositiveBigIntegerField(db_index=True)
+    view_date = models.DateField(db_index=True)
+    vid_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "portal_ops_view_visitor_log"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["content_type", "object_id", "view_date", "vid_hash"],
+                name="pe_uniq_view_visitor_day",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["content_type", "object_id", "view_date"], name="pe_vvl_target_day_idx"),
+        ]
+
+
+class ViewIpDailyCount(models.Model):
+    content_type = models.CharField(max_length=32, db_index=True)
+    object_id = models.PositiveBigIntegerField(db_index=True)
+    view_date = models.DateField(db_index=True)
+    ip_hash = models.CharField(max_length=64)
+    count = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "portal_ops_view_ip_daily_count"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["content_type", "object_id", "view_date", "ip_hash"],
+                name="pe_uniq_view_ip_day",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["content_type", "object_id", "view_date"], name="pe_vidc_target_day_idx"),
+        ]

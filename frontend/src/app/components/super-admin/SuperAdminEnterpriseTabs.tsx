@@ -49,6 +49,29 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [approvals, setApprovals] = useState<any[]>([]);
   const [portalOwners, setPortalOwners] = useState<any[]>([]);
   const [portalParents, setPortalParents] = useState<any[]>([]);
+  // VidyaVista-style Editable Owners & Parents Modals
+  const [ownerSearch, setOwnerSearch] = useState('');
+  const [parentSearch, setParentSearch] = useState('');
+  const [editUserModal, setEditUserModal] = useState<any | null>(null);
+  const [addUserRole, setAddUserRole] = useState<'school' | 'parent' | null>(null);
+  const [addUserForm, setAddUserForm] = useState<any>({
+    full_name: '', student_name: '', designation: 'Founder / Principal', institution_name: '',
+    email: '', mobile: '', city: '', state: '', password: '', admission_type: 'Engineering', looking_for_class: '', status: 'approved',
+  });
+  const [planModalOwner, setPlanModalOwner] = useState<any | null>(null);
+  const [planForm, setPlanForm] = useState({ plan_name: 'Featured Annual Plan', leads_total: 100, days_valid: 365, amount: 0 });
+  const [editInstModal, setEditInstModal] = useState<any | null>(null);
+  const [savingCrud, setSavingCrud] = useState(false);
+
+  const openQuickEditInstitution = async (kind: string, instId: number) => {
+    try {
+      const res: any = await api.get(`/superadmin/institutions/${kind}/${instId}/quick-edit/`);
+      setEditInstModal(res?.data || res);
+    } catch (e: any) {
+      onNotify(e?.message || 'Could not load institution details.');
+    }
+  };
+
   const [couponsList, setCouponsList] = useState<any[]>([]);
   const [newCoupon, setNewCoupon] = useState({ code: '', discount_percent: '10', max_discount_inr: '5000' });
   const [selectedOwner, setSelectedOwner] = useState<any | null>(null);
@@ -106,6 +129,10 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [siteConfigs, setSiteConfigs] = useState<any>({});
   const [emailState, setEmailState] = useState<any>({ config: {}, templates: [] });
   const [testEmailAddr, setTestEmailAddr] = useState('');
+  const [viewCountSettings, setViewCountSettings] = useState<{ ip_daily_limit: number; updated_at: string | null; updated_by: string }>({ ip_daily_limit: 20, updated_at: null, updated_by: '' });
+  const [viewLimitInput, setViewLimitInput] = useState('20');
+  const [viewLimitSaving, setViewLimitSaving] = useState(false);
+  const [viewLimitError, setViewLimitError] = useState('');
   const [broadcastForm, setBroadcastForm] = useState({ segment: 'all', title: '', body: '' });
 
   // Master Data
@@ -172,9 +199,16 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         setLandingPages(lpRes.data.results || []);
         setRedirects(rdRes.data.results || []);
       } else if (tab === 'site-control') {
-        const [scRes, emRes] = await Promise.all([api.get('/superadmin/site-config/'), api.get('/superadmin/email-settings/')]);
+        const [scRes, emRes, vcRes] = await Promise.all([
+          api.get('/superadmin/site-config/'),
+          api.get('/superadmin/email-settings/'),
+          api.get('/superadmin/view-count-settings/').catch(() => ({ data: { ip_daily_limit: 20, updated_at: null, updated_by: '' } })),
+        ]);
         setSiteConfigs(scRes.data || {});
         setEmailState(emRes.data || { config: {}, templates: [] });
+        const vc = vcRes.data || { ip_daily_limit: 20, updated_at: null, updated_by: '' };
+        setViewCountSettings(vc);
+        setViewLimitInput(String(vc.ip_daily_limit ?? 20));
       } else if (tab === 'master-data') {
         const res = await api.get('/superadmin/master-data/');
         setMasterItems(res.data.results || []);
@@ -294,278 +328,389 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         </div>
       )}
 
-      {/* 1. REGISTERED OWNERS, INSTITUTIONS & APPROVALS (COLUMN-WISE TABLE + MANAGE MODAL) */}
+      {/* 1. REGISTERED OWNERS, INSTITUTIONS & APPROVALS (VIDYAVISTA-STYLE FULL EDITABLE TABLE) */}
       {tab === 'approvals' && (
         <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4 animate-fadeIn">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-bold text-primary">Registered Owners &amp; Approvals ({portalOwners.length})</h2>
+              <h2 className="text-xl font-bold text-primary">School &amp; College Owners &amp; Approvals ({portalOwners.length})</h2>
               <p className="text-xs text-slate-500">
-                Click &ldquo;Manage &amp; Approve&rdquo; on any owner to review pending requests, linked institutions, and set credentials.
+                Edit owner info, edit linked schools directly, assign plans &amp; credits, review pending edits or delete requests, reset passwords, or remove accounts.
               </p>
             </div>
-            <button onClick={loadTab} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container px-3 py-2 text-xs font-bold text-primary">
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={ownerSearch}
+                onChange={(e) => setOwnerSearch(e.target.value)}
+                placeholder="Search owner, email, school..."
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs w-56"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setAddUserForm({ full_name: '', student_name: '', designation: 'Founder / Principal', institution_name: '', email: '', mobile: '', city: '', state: '', password: '', admission_type: 'Engineering', looking_for_class: '', status: 'approved' });
+                  setAddUserRole('school');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs cursor-pointer"
+              >
+                + Add School Owner
+              </button>
+              <button onClick={loadTab} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container px-3 py-2 text-xs font-bold text-primary cursor-pointer">
+                <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              </button>
+            </div>
           </div>
 
           {portalOwners.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">No institution owners registered yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b uppercase text-slate-500">
-                    <th className="py-2.5 pr-3">Owner &amp; Contact</th>
-                    <th className="py-2.5 pr-3">Primary Institution</th>
-                    <th className="py-2.5 pr-3">Linked Institutions</th>
-                    <th className="py-2.5 pr-3">Account Status</th>
-                    <th className="py-2.5 pr-3">Approval Requests</th>
-                    <th className="py-2.5 text-right">Action</th>
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr className="uppercase text-[11px] font-extrabold text-teal-800">
+                    <th className="py-3 px-3">Owner / Contact Person</th>
+                    <th className="py-3 px-3">All Schools Managed by Owner</th>
+                    <th className="py-3 px-3">Official Mobile</th>
+                    <th className="py-3 px-3">Official Email</th>
+                    <th className="py-3 px-3">1. Owner Status</th>
+                    <th className="py-3 px-3">Account Actions</th>
+                    <th className="py-3 px-3">Created At</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {portalOwners.map((owner) => {
-                    const ownerReqs = approvals.filter((a) => a.owner_email === owner.email);
-                    const requestsToShow = ownerReqs.length > 0 ? ownerReqs : (owner.requests || []);
-                    const pendingCount = requestsToShow.filter((r: any) => r.status === 'pending').length;
-                    return (
-                      <tr key={owner.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 pr-3">
-                          <p className="font-bold text-primary">{owner.full_name}</p>
-                          <p className="text-slate-600">{owner.email}</p>
-                          <p className="text-slate-500">{owner.mobile || '—'}{owner.designation ? ` · ${owner.designation}` : ''}</p>
-                        </td>
-                        <td className="py-3 pr-3">
-                          <p className="font-semibold text-slate-800">{owner.institution_name}</p>
-                          <p className="text-slate-500">{owner.city || '—'}{owner.state ? `, ${owner.state}` : ''}</p>
-                        </td>
-                        <td className="py-3 pr-3">
-                          {owner.linked_colleges && owner.linked_colleges.length > 0 ? (
-                            <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                              {owner.linked_colleges.length} Linked
+                <tbody className="divide-y divide-slate-200">
+                  {portalOwners
+                    .filter((o) => {
+                      const q = ownerSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return [o.full_name, o.email, o.mobile, o.institution_name, o.city].some((v) => String(v || '').toLowerCase().includes(q));
+                    })
+                    .map((owner) => {
+                      const ownerReqs = approvals.filter((a) => a.owner_email === owner.email);
+                      const requestsToShow = ownerReqs.length > 0 ? ownerReqs : (owner.requests || []);
+                      const pendingReqs = requestsToShow.filter((r: any) => r.status === 'pending');
+                      const deleteReq = pendingReqs.find((r: any) => r.request_type === 'school_delete');
+                      const editReq = pendingReqs.find((r: any) => r.request_type === 'profile_edit');
+                      const linkedList = owner.linked_colleges || [];
+                      return (
+                        <tr key={owner.id} className="hover:bg-slate-50/70 align-top">
+                          <td className="py-3.5 px-3 min-w-[165px]">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-extrabold text-slate-900 text-sm">{owner.full_name}</span>
+                              {pendingReqs.length > 0 && (
+                                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-extrabold text-white">
+                                  {pendingReqs.length}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-0.5">{owner.designation || 'Founder / Principal'}</p>
+                            <button
+                              type="button"
+                              onClick={() => setEditUserModal({ ...owner })}
+                              className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-800 cursor-pointer"
+                            >
+                              Edit Owner Info
+                            </button>
+                          </td>
+
+                          <td className="py-3.5 px-3 min-w-[290px] space-y-2">
+                            {linkedList.length > 0 ? (
+                              linkedList.map((c: any) => (
+                                <div key={`${c.kind}-${c.id}`} className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-sky-800 text-xs">{c.name}</span>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => openQuickEditInstitution(c.kind || 'college', c.id)}
+                                        className="rounded-md bg-sky-600 hover:bg-sky-700 px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
+                                      >
+                                        Edit School
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setPlanForm({ plan_name: owner.active_plan?.plan_name || 'Featured Annual Plan', leads_total: 100, days_valid: 365, amount: 0 });
+                                          setPlanModalOwner(owner);
+                                        }}
+                                        className="rounded-md bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
+                                      >
+                                        + Plan
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500">
+                                    <span>{c.city || owner.city || '—'} (Live ID: {c.id})</span>
+                                    <span className="rounded bg-sky-50 px-1.5 py-0.5 font-bold text-sky-700">
+                                      {owner.school_link_status === 'approved' ? 'Active School' : 'Pending Approval'}
+                                    </span>
+                                    {owner.active_plan ? (
+                                      <span className="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 font-bold text-emerald-700">
+                                        {owner.active_plan.plan_name} ({owner.active_plan.days_remaining}d) &bull; {owner.active_plan.leads_remaining} Credits
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400">No Paid Plan &bull; 0 Credits</span>
+                                    )}
+                                  </div>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-800">{owner.institution_name || 'No school linked yet'}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPlanForm({ plan_name: 'Featured Annual Plan', leads_total: 100, days_valid: 365, amount: 0 });
+                                      setPlanModalOwner(owner);
+                                    }}
+                                    className="rounded-md bg-emerald-600 hover:bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
+                                  >
+                                    + Plan
+                                  </button>
+                                </div>
+                                <p className="text-[10px] text-slate-500">{[owner.city, owner.state].filter(Boolean).join(', ') || '—'}</p>
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap gap-1.5">
+                              {deleteReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOwner(owner)}
+                                  className="rounded-md border border-rose-300 bg-rose-600 px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer"
+                                >
+                                  Delete Requested — Review Approve/Reject
+                                </button>
+                              )}
+                              {editReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOwner(owner)}
+                                  className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-rose-700 cursor-pointer"
+                                >
+                                  Review Edits (Pending)
+                                </button>
+                              )}
+                              {owner.school_link_status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.post(`/superadmin/portal-users/${owner.id}/approve-stage/`, { stage: 'school', decision: 'approve', reason: 'School listing approved by Admin' });
+                                    onNotify(`Approved school listing for ${owner.full_name}`);
+                                    loadTab();
+                                  }}
+                                  className="rounded-md bg-indigo-600 hover:bg-indigo-700 px-2 py-1 text-[10px] font-bold text-white cursor-pointer"
+                                >
+                                  Approve School Link
+                                </button>
+                              )}
+                              {pendingReqs.length > 0 && !deleteReq && !editReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOwner(owner)}
+                                  className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 cursor-pointer"
+                                >
+                                  Review {pendingReqs.length} Pending Request(s)
+                                </button>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-3 font-medium text-slate-700 whitespace-nowrap">{owner.mobile || '—'}</td>
+                          <td className="py-3.5 px-3">
+                            <p className="font-semibold text-slate-800">{owner.email}</p>
+                            {owner.current_password && (
+                              <p className="text-[10px] font-mono text-slate-500 mt-0.5">PW: {owner.current_password}</p>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-3 whitespace-nowrap">
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              owner.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : owner.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {owner.status === 'approved' ? 'Owner Approved' : owner.status === 'rejected' ? 'Rejected' : 'Pending Review'}
                             </span>
-                          ) : (
-                            <span className="text-slate-400">Not linked yet</span>
-                          )}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                            owner.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : owner.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {owner.status}
-                          </span>
-                          {owner.current_password && (
-                            <p className="mt-1 text-[10px] font-mono font-bold text-slate-600">PW: {owner.current_password}</p>
-                          )}
-                        </td>
-                        <td className="py-3 pr-3">
-                          {pendingCount > 0 ? (
-                            <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 text-[11px] font-bold">
-                              {pendingCount} Pending
-                            </span>
-                          ) : (
-                            <span className="text-slate-500">{requestsToShow.length} Total</span>
-                          )}
-                        </td>
-                        <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedOwner(owner)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container px-3 py-1.5 text-[11px] font-bold text-white transition cursor-pointer"
-                          >
-                            View &amp; Manage
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            {owner.status !== 'approved' && (
+                              <div className="mt-1.5 flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.post(`/superadmin/portal-users/${owner.id}/approve-stage/`, { stage: 'owner', decision: 'approve', reason: 'Owner approved by Super Admin' });
+                                    onNotify(`Approved owner ${owner.full_name}`);
+                                    loadTab();
+                                  }}
+                                  className="rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.post(`/superadmin/portal-users/${owner.id}/approve-stage/`, { stage: 'owner', decision: 'reject', reason: 'Owner rejected by Super Admin' });
+                                    onNotify(`Rejected owner ${owner.full_name}`);
+                                    loadTab();
+                                  }}
+                                  className="rounded bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white cursor-pointer"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-3">
+                            <div className="flex flex-col gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedOwner(owner)}
+                                className="rounded-lg bg-sky-600 hover:bg-sky-700 px-2.5 py-1.5 text-[11px] font-bold text-white cursor-pointer text-center"
+                              >
+                                Password / Review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (!window.confirm(`Delete owner "${owner.full_name}" (${owner.email}) permanently? This also frees their email so they can register again.`)) return;
+                                  await api.delete(`/superadmin/portal-users/${owner.id}/`);
+                                  onNotify(`Deleted owner ${owner.email} cleanly.`);
+                                  loadTab();
+                                }}
+                                className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white px-2.5 py-1 text-[11px] font-bold text-rose-700 cursor-pointer text-center transition"
+                              >
+                                Delete Owner
+                              </button>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-3 text-[11px] text-slate-500 whitespace-nowrap">
+                            {owner.created_at ? new Date(owner.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
           )}
 
-          {/* OWNER DETAIL & APPROVAL MODAL */}
+          {/* Review / Password Modal for Selected Owner */}
           {selectedOwner && (
             <div
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn"
               onClick={(e) => { if (e.target === e.currentTarget) setSelectedOwner(null); }}
             >
-              <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl space-y-5 border border-purple-200">
+              <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl space-y-4 border border-purple-200">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
                     <h3 className="text-lg font-bold text-primary">{selectedOwner.full_name}</h3>
-                    <p className="text-xs text-slate-600">{selectedOwner.email} · {selectedOwner.mobile || '—'}</p>
-                    <p className="text-xs font-semibold text-primary mt-0.5">{selectedOwner.institution_name}</p>
+                    <p className="text-xs text-slate-600">{selectedOwner.email} &middot; {selectedOwner.mobile || '—'}</p>
+                    <p className="text-xs text-slate-500">{selectedOwner.institution_name} ({selectedOwner.city || '—'})</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedOwner(null)}
-                    className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
+                  <button type="button" onClick={() => setSelectedOwner(null)} className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer">
                     Close
                   </button>
                 </div>
 
-                {/* Password Management Inside Modal */}
-                <div className="rounded-xl bg-surface-container-low border border-purple-100 p-4 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold text-primary">Account Password</p>
-                      <p className="text-[11px] text-slate-500">
-                        {pwResetShown[selectedOwner.id]
-                          ? <>Current Password: <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{pwResetShown[selectedOwner.id]}</span></>
-                          : 'Stored securely hashed. Set a new password below to view & share it.'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={pwResetInput[selectedOwner.id] || ''}
-                        onChange={(e) => setPwResetInput({ ...pwResetInput, [selectedOwner.id]: e.target.value })}
-                        placeholder="Enter new password..."
-                        className="w-40 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const pw = (pwResetInput[selectedOwner.id] || '').trim();
-                          if (pw.length < 6) return onNotify('Password must be at least 6 characters.');
-                          await api.post(`/superadmin/portal-users/${selectedOwner.id}/reset-password/`, { password: pw });
-                          setPwResetShown({ ...pwResetShown, [selectedOwner.id]: pw });
-                          setPwResetInput({ ...pwResetInput, [selectedOwner.id]: '' });
-                          onNotify(`Updated password for ${selectedOwner.email}: ${pw}`);
-                        }}
-                        className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
-                      >
-                        Update Password
-                      </button>
-                    </div>
+                {/* Reset Password */}
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                  <p className="text-xs font-bold text-primary">Reset Account Password</p>
+                  {pwResetShown[selectedOwner.id] && (
+                    <p className="text-xs text-emerald-700 font-mono font-bold">New Password: {pwResetShown[selectedOwner.id]}</p>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={pwResetInput[selectedOwner.id] || ''}
+                      onChange={(e) => setPwResetInput({ ...pwResetInput, [selectedOwner.id]: e.target.value })}
+                      placeholder="Enter new password (min 6 chars)..."
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const pw = (pwResetInput[selectedOwner.id] || '').trim();
+                        if (pw.length < 6) return onNotify('Password must be at least 6 characters.');
+                        await api.post(`/superadmin/portal-users/${selectedOwner.id}/reset-password/`, { password: pw });
+                        setPwResetShown({ ...pwResetShown, [selectedOwner.id]: pw });
+                        setPwResetInput({ ...pwResetInput, [selectedOwner.id]: '' });
+                        onNotify(`Updated password for ${selectedOwner.email}`);
+                      }}
+                      className="rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer"
+                    >
+                      Update Password
+                    </button>
                   </div>
                 </div>
 
-                {/* Linked Institutions */}
-                {selectedOwner.linked_colleges && selectedOwner.linked_colleges.length > 0 && (
-                  <div className="rounded-xl bg-emerald-50/60 border border-emerald-200 p-3.5">
-                    <p className="text-[11px] font-bold uppercase text-emerald-800 mb-1.5">Approved &amp; Linked Institutions</p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedOwner.linked_colleges.map((c: any) => (
-                        <span key={c.id} className="inline-flex items-center rounded-lg bg-white border border-emerald-200 px-3 py-1 text-xs font-semibold text-primary">
-                          {c.name} ({c.city}, {c.state})
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* 2-Step Separate Approval: Stage 1 (Owner) & Stage 2 (School) */}
-                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-2.5">
-                  <p className="text-xs font-bold text-primary">2-Step Approval (Sends Separate Branded Emails)</p>
-                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
-                    <div className="rounded-lg bg-white border border-purple-100 p-3 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-slate-800">Stage 1: Owner Account</div>
-                        <div className="text-[11px] text-slate-500">Status: <strong className="uppercase">{selectedOwner.status}</strong></div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const r = decisionReason.trim() || 'Owner account verified and approved by Super Admin.';
-                          await api.post(`/superadmin/portal-users/${selectedOwner.id}/approve-stage/`, { stage: 'owner', decision: 'approve', reason: r });
-                          setSelectedOwner({ ...selectedOwner, status: 'approved' });
-                          onNotify('Owner account approved! Owner approval email sent.');
-                          loadTab();
-                        }}
-                        className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer shrink-0"
-                      >
-                        Approve Owner
-                      </button>
-                    </div>
-                    <div className="rounded-lg bg-white border border-purple-100 p-3 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-slate-800">Stage 2: School Listing</div>
-                        <div className="text-[11px] text-slate-500">Status: <strong className="uppercase">{selectedOwner.school_link_status || 'pending'}</strong></div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const r = decisionReason.trim() || 'School listing verified and linked live by Super Admin.';
-                          await api.post(`/superadmin/portal-users/${selectedOwner.id}/approve-stage/`, { stage: 'school', decision: 'approve', reason: r });
-                          setSelectedOwner({ ...selectedOwner, school_link_status: 'approved' });
-                          onNotify('School listing approved! School approval email sent.');
-                          loadTab();
-                        }}
-                        className="rounded-lg bg-primary hover:bg-primary-container px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer shrink-0"
-                      >
-                        Approve School
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Approval Reason + Requests */}
+                {/* Pending Edits & Delete Requests */}
                 <div className="space-y-3">
-                  <input
-                    value={decisionReason}
-                    onChange={(e) => setDecisionReason(e.target.value)}
-                    placeholder="Mandatory approval/rejection reason (sent to owner)..."
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs"
-                  />
+                  <p className="text-xs font-bold uppercase text-slate-500">Approval, Edit &amp; Delete Requests</p>
                   {(() => {
-                    const ownerReqs = approvals.filter((a) => a.owner_email === selectedOwner.email);
-                    const requestsToShow = ownerReqs.length > 0 ? ownerReqs : (selectedOwner.requests || []);
-                    if (requestsToShow.length === 0) {
-                      return <p className="text-xs text-slate-500 py-4 text-center">No pending or historical requests for this owner.</p>;
-                    }
-                    return requestsToShow.map((req: any) => {
-                      const newObj = req.new_data || {};
-                      const oldObj = req.old_data || {};
-                      const keys = Array.from(new Set([...Object.keys(oldObj), ...Object.keys(newObj)]));
-                      return (
-                        <div key={req.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-primary">{req.title}</span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              req.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : req.status === 'rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {req.status}
-                            </span>
-                          </div>
-                          {keys.length > 0 && (
-                            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                              <table className="w-full text-left text-xs">
-                                <thead className="bg-slate-50 text-[10px] uppercase text-slate-500 border-b">
-                                  <tr>
-                                    <th className="py-1.5 px-3">Field</th>
-                                    <th className="py-1.5 px-3">Previous Value</th>
-                                    <th className="py-1.5 px-3">Submitted Value</th>
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y">
-                                  {keys.map((k) => (
-                                    <tr key={k}>
-                                      <td className="py-1.5 px-3 font-semibold text-slate-700 capitalize">{k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ')}</td>
-                                      <td className="py-1.5 px-3 text-slate-500">{oldObj[k] ? String(oldObj[k]) : '—'}</td>
-                                      <td className="py-1.5 px-3 font-semibold text-primary">{newObj[k] ? String(newObj[k]) : '—'}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                          {req.status === 'pending' && (
-                            <div className="flex gap-2">
-                              <button onClick={() => handleDecision(req.id, 'approve')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Approve &amp; Publish
-                              </button>
-                              <button onClick={() => handleDecision(req.id, 'reject')} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer">
-                                <XCircle className="w-3.5 h-3.5" /> Reject
-                              </button>
-                            </div>
-                          )}
+                    const reqs = approvals.filter((a) => a.owner_email === selectedOwner.email);
+                    const list = reqs.length > 0 ? reqs : (selectedOwner.requests || []);
+                    if (list.length === 0) return <p className="text-xs text-slate-500">No pending requests.</p>;
+                    return list.map((req: any) => (
+                      <div key={req.id} className={`rounded-xl border p-4 space-y-2 ${req.request_type === 'school_delete' ? 'border-rose-300 bg-rose-50/50' : 'border-slate-200 bg-white'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-xs text-slate-900">{req.title || req.request_type}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            req.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : req.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
+                          }`}>{req.status}</span>
                         </div>
-                      );
-                    });
+                        {req.request_type === 'school_delete' && (
+                          <p className="text-xs text-rose-800 font-semibold">
+                            Owner verified OTP and requested permanent deletion. Reason: {req.new_data?.reason || 'Not specified'}
+                          </p>
+                        )}
+                        {req.request_type === 'profile_edit' && req.new_data && (
+                          <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] space-y-1">
+                            {Object.entries(req.new_data).map(([k, v]) => (
+                              <div key={k} className="grid grid-cols-3 gap-2 border-b border-slate-100 pb-1">
+                                <span className="font-bold text-slate-700">{k}</span>
+                                <span className="text-rose-700 truncate">{String((req.old_data || {})[k] ?? '—')}</span>
+                                <span className="text-emerald-700 font-semibold truncate">{String(v ?? '—')}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {req.status === 'pending' && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input
+                              value={reasonMap[req.id] || ''}
+                              onChange={(e) => setReasonMap({ ...reasonMap, [req.id]: e.target.value })}
+                              placeholder="Admin note / reason..."
+                              className="flex-1 min-w-[160px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const reason = (reasonMap[req.id] || '').trim() || (req.request_type === 'school_delete' ? 'Approved school deletion by Admin' : 'Approved by Super Admin');
+                                await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'approve', reason });
+                                onNotify(req.request_type === 'school_delete' ? 'School deletion approved & removed!' : 'Request approved!');
+                                setSelectedOwner(null);
+                                loadTab();
+                              }}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-bold text-white cursor-pointer ${req.request_type === 'school_delete' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                            >
+                              {req.request_type === 'school_delete' ? 'Approve Permanent Delete' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const reason = (reasonMap[req.id] || '').trim() || 'Declined by Super Admin';
+                                await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'reject', reason });
+                                onNotify('Request rejected.');
+                                setSelectedOwner(null);
+                                loadTab();
+                              }}
+                              className="rounded-lg bg-slate-700 hover:bg-slate-800 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ));
                   })()}
                 </div>
               </div>
@@ -574,60 +719,107 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         </div>
       )}
 
-      {/* 1B. REGISTERED PARENTS & STUDENTS */}
+      {/* 1B. REGISTERED PARENTS & STUDENTS (VIDYAVISTA-STYLE FULL EDITABLE TABLE) */}
       {tab === 'registered-parents' && (
         <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4 animate-fadeIn">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-bold text-primary">Registered Parents &amp; Students ({portalParents.length})</h2>
-              <p className="text-xs text-slate-500">All parent/student accounts registered on ProEduServ. Click &ldquo;Manage&rdquo; to view or update password.</p>
+              <p className="text-xs text-slate-500">Add, edit parent/student details, reset passwords, or delete accounts cleanly.</p>
             </div>
-            <button onClick={loadTab} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container px-3 py-2 text-xs font-bold text-primary">
-              <RefreshCw className="w-3.5 h-3.5" /> Refresh
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={parentSearch}
+                onChange={(e) => setParentSearch(e.target.value)}
+                placeholder="Search parent, email, city..."
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs w-56"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setAddUserForm({ full_name: '', student_name: '', designation: '', institution_name: '', email: '', mobile: '', city: '', state: '', password: '', admission_type: 'Engineering', looking_for_class: 'B.Tech / B.E.', status: 'approved' });
+                  setAddUserRole('parent');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs cursor-pointer"
+              >
+                + Add Parent
+              </button>
+              <button onClick={loadTab} className="inline-flex items-center gap-1.5 rounded-xl bg-surface-container px-3 py-2 text-xs font-bold text-primary cursor-pointer">
+                <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              </button>
+            </div>
           </div>
+
           {portalParents.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">No parents registered yet.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b uppercase text-slate-500">
-                    <th className="py-2.5 pr-3">Parent / Student</th>
-                    <th className="py-2.5 pr-3">Email &amp; Mobile</th>
-                    <th className="py-2.5 pr-3">Stream &amp; Course/Class</th>
-                    <th className="py-2.5 pr-3">City</th>
-                    <th className="py-2.5 text-right">Action</th>
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr className="uppercase text-[11px] font-extrabold text-teal-800">
+                    <th className="py-3 px-3">Parent / Student</th>
+                    <th className="py-3 px-3">Mobile</th>
+                    <th className="py-3 px-3">Email</th>
+                    <th className="py-3 px-3">Stream &amp; Course / Class</th>
+                    <th className="py-3 px-3">City / State</th>
+                    <th className="py-3 px-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {portalParents.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 pr-3">
-                        <p className="font-bold text-primary">{p.full_name}</p>
-                        {p.student_name && <p className="text-slate-500">Student: {p.student_name}</p>}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <p className="font-semibold">{p.email}</p>
-                        <p className="text-slate-500">{p.mobile || '—'}</p>
-                        {p.current_password && <p className="text-[10px] font-mono font-bold text-slate-600">PW: {p.current_password}</p>}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <span className="font-semibold text-primary">{p.admission_type || 'Engineering'}</span>
-                        <p className="text-slate-500">{p.looking_for_class || '—'}</p>
-                      </td>
-                      <td className="py-3 pr-3">{p.city || '—'}</td>
-                      <td className="py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedParent(p)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary-container px-3 py-1.5 text-[11px] font-bold text-white transition cursor-pointer"
-                        >
-                          Manage
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-slate-200">
+                  {portalParents
+                    .filter((p) => {
+                      const q = parentSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return [p.full_name, p.student_name, p.email, p.mobile, p.city].some((v) => String(v || '').toLowerCase().includes(q));
+                    })
+                    .map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="py-3 px-3">
+                          <p className="font-bold text-slate-900">{p.full_name}</p>
+                          {p.student_name && <p className="text-[11px] text-slate-500">Student: {p.student_name}</p>}
+                        </td>
+                        <td className="py-3 px-3">{p.mobile || '—'}</td>
+                        <td className="py-3 px-3">
+                          <p className="font-semibold text-slate-800">{p.email}</p>
+                          {p.current_password && <p className="text-[10px] font-mono text-slate-500">PW: {p.current_password}</p>}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="font-semibold text-primary">{p.admission_type || 'Engineering'}</span>
+                          <p className="text-slate-500">{p.looking_for_class || '—'}</p>
+                        </td>
+                        <td className="py-3 px-3">{[p.city, p.state].filter(Boolean).join(', ') || '—'}</td>
+                        <td className="py-3 px-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setEditUserModal({ ...p })}
+                              className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-800 cursor-pointer"
+                            >
+                              Edit Info
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedParent(p)}
+                              className="rounded-lg bg-sky-600 hover:bg-sky-700 px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                            >
+                              Password
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete parent "${p.full_name}" (${p.email}) permanently? This frees the email for re-registration.`)) return;
+                                await api.delete(`/superadmin/portal-users/${p.id}/`);
+                                onNotify(`Deleted parent ${p.email} cleanly.`);
+                                loadTab();
+                              }}
+                              className="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white px-2.5 py-1 text-[11px] font-bold text-rose-700 cursor-pointer transition"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
@@ -635,41 +827,27 @@ export const SuperAdminEnterpriseTabs: React.FC<{
 
           {selectedParent && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fadeIn"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
               onClick={(e) => { if (e.target === e.currentTarget) setSelectedParent(null); }}
             >
-              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-purple-200">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-purple-200">
+                <div className="flex items-start justify-between border-b pb-3">
                   <div>
-                    <h3 className="text-lg font-bold text-primary">{selectedParent.full_name}</h3>
-                    <p className="text-xs text-slate-600">{selectedParent.email} · {selectedParent.mobile || '—'}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {selectedParent.admission_type || 'Engineering'} · {selectedParent.looking_for_class || '—'} · {selectedParent.city || '—'}
-                    </p>
+                    <h3 className="text-base font-bold text-primary">{selectedParent.full_name}</h3>
+                    <p className="text-xs text-slate-500">{selectedParent.email}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedParent(null)}
-                    className="rounded-lg bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
-                    Close
-                  </button>
+                  <button type="button" onClick={() => setSelectedParent(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold">Close</button>
                 </div>
-
-                <div className="rounded-xl bg-surface-container-low border border-purple-100 p-4 space-y-3">
-                  <p className="text-xs font-bold text-primary">Account Password</p>
-                  <p className="text-[11px] text-slate-500">
-                    {pwResetShown[selectedParent.id]
-                      ? <>Current Password: <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{pwResetShown[selectedParent.id]}</span></>
-                      : 'Stored securely hashed. Set a new password below to view & share it.'}
-                  </p>
-                  <div className="flex items-center gap-2">
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-primary">Set New Password</p>
+                  {pwResetShown[selectedParent.id] && <p className="text-xs font-mono font-bold text-emerald-700">New PW: {pwResetShown[selectedParent.id]}</p>}
+                  <div className="flex gap-2">
                     <input
                       type="text"
                       value={pwResetInput[selectedParent.id] || ''}
                       onChange={(e) => setPwResetInput({ ...pwResetInput, [selectedParent.id]: e.target.value })}
-                      placeholder="Enter new password (min 6 chars)..."
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                      placeholder="New password (min 6 chars)"
+                      className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
                     />
                     <button
                       type="button"
@@ -679,17 +857,320 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                         await api.post(`/superadmin/portal-users/${selectedParent.id}/reset-password/`, { password: pw });
                         setPwResetShown({ ...pwResetShown, [selectedParent.id]: pw });
                         setPwResetInput({ ...pwResetInput, [selectedParent.id]: '' });
-                        onNotify(`Password set for ${selectedParent.email}: ${pw}`);
+                        onNotify(`Password updated for ${selectedParent.email}`);
                       }}
                       className="rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-white cursor-pointer"
                     >
-                      Update Password
+                      Save
                     </button>
                   </div>
                 </div>
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* SHARED MODALS: EDIT OWNER/PARENT, ADD OWNER/PARENT, ASSIGN PLAN, QUICK-EDIT SCHOOL */}
+      {editUserModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={(e) => { if (e.target === e.currentTarget) setEditUserModal(null); }}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-purple-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-base font-extrabold text-primary">
+                Edit {editUserModal.role === 'parent' ? 'Parent / Student' : 'School Owner'} Info
+              </h3>
+              <button type="button" onClick={() => setEditUserModal(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold">Close</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Full Name</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.full_name || ''} onChange={(e) => setEditUserModal({ ...editUserModal, full_name: e.target.value })} />
+              </div>
+              {editUserModal.role === 'parent' ? (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Student Name</label>
+                  <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.student_name || ''} onChange={(e) => setEditUserModal({ ...editUserModal, student_name: e.target.value })} />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Designation / Role</label>
+                  <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.designation || ''} onChange={(e) => setEditUserModal({ ...editUserModal, designation: e.target.value })} />
+                </div>
+              )}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Email Address</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.email || ''} onChange={(e) => setEditUserModal({ ...editUserModal, email: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mobile Number</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.mobile || ''} onChange={(e) => setEditUserModal({ ...editUserModal, mobile: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">City</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.city || ''} onChange={(e) => setEditUserModal({ ...editUserModal, city: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">State</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.state || ''} onChange={(e) => setEditUserModal({ ...editUserModal, state: e.target.value })} />
+              </div>
+              {editUserModal.role === 'school' ? (
+                <>
+                  <div className="col-span-2">
+                    <label className="block font-bold text-slate-700 mb-1">Institution / School Name</label>
+                    <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.institution_name || ''} onChange={(e) => setEditUserModal({ ...editUserModal, institution_name: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Owner Status</label>
+                    <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.status || 'pending'} onChange={(e) => setEditUserModal({ ...editUserModal, status: e.target.value })}>
+                      <option value="pending">Pending</option>
+                      <option value="approved">Approved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">School Link Status</label>
+                    <select className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.school_link_status || 'none'} onChange={(e) => setEditUserModal({ ...editUserModal, school_link_status: e.target.value })}>
+                      <option value="none">None</option>
+                      <option value="pending_claim">Pending Claim</option>
+                      <option value="pending_new">Pending New</option>
+                      <option value="approved">Approved</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Admission Stream</label>
+                    <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.admission_type || ''} onChange={(e) => setEditUserModal({ ...editUserModal, admission_type: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Target Course / Class</label>
+                    <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editUserModal.looking_for_class || ''} onChange={(e) => setEditUserModal({ ...editUserModal, looking_for_class: e.target.value })} />
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditUserModal(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={savingCrud}
+                onClick={async () => {
+                  setSavingCrud(true);
+                  try {
+                    await api.patch(`/superadmin/portal-users/${editUserModal.id}/`, editUserModal);
+                    onNotify('Account info updated!');
+                    setEditUserModal(null);
+                    loadTab();
+                  } catch (e: any) {
+                    onNotify(e?.message || 'Failed to update account.');
+                  } finally {
+                    setSavingCrud(false);
+                  }
+                }}
+                className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                {savingCrud ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {addUserRole && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={(e) => { if (e.target === e.currentTarget) setAddUserRole(null); }}>
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 border border-purple-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-base font-extrabold text-primary">
+                Add New {addUserRole === 'school' ? 'School / College Owner' : 'Parent / Student'}
+              </h3>
+              <button type="button" onClick={() => setAddUserRole(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold">Close</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.full_name} onChange={(e) => setAddUserForm({ ...addUserForm, full_name: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Email *</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.email} onChange={(e) => setAddUserForm({ ...addUserForm, email: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Mobile</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.mobile} onChange={(e) => setAddUserForm({ ...addUserForm, mobile: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Initial Password *</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.password} onChange={(e) => setAddUserForm({ ...addUserForm, password: e.target.value })} placeholder="Min 6 characters" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">City</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.city} onChange={(e) => setAddUserForm({ ...addUserForm, city: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">State</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.state} onChange={(e) => setAddUserForm({ ...addUserForm, state: e.target.value })} />
+              </div>
+              {addUserRole === 'school' ? (
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">School / Institution Name</label>
+                  <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.institution_name} onChange={(e) => setAddUserForm({ ...addUserForm, institution_name: e.target.value })} />
+                </div>
+              ) : (
+                <div className="col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Student Name</label>
+                  <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={addUserForm.student_name} onChange={(e) => setAddUserForm({ ...addUserForm, student_name: e.target.value })} />
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAddUserRole(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={savingCrud}
+                onClick={async () => {
+                  setSavingCrud(true);
+                  try {
+                    await api.post('/superadmin/portal-users/create/', { ...addUserForm, role: addUserRole });
+                    onNotify('Account created successfully!');
+                    setAddUserRole(null);
+                    loadTab();
+                  } catch (e: any) {
+                    onNotify(e?.message || 'Could not create account.');
+                  } finally {
+                    setSavingCrud(false);
+                  }
+                }}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                {savingCrud ? 'Creating...' : 'Create Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {planModalOwner && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={(e) => { if (e.target === e.currentTarget) setPlanModalOwner(null); }}>
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-emerald-200">
+            <h3 className="text-base font-extrabold text-primary">Assign Plan &amp; Lead Credits — {planModalOwner.full_name}</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Plan Name</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={planForm.plan_name} onChange={(e) => setPlanForm({ ...planForm, plan_name: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Lead Credits</label>
+                  <input type="number" className="w-full rounded-lg border border-slate-300 px-3 py-2" value={planForm.leads_total} onChange={(e) => setPlanForm({ ...planForm, leads_total: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Validity (Days)</label>
+                  <input type="number" className="w-full rounded-lg border border-slate-300 px-3 py-2" value={planForm.days_valid} onChange={(e) => setPlanForm({ ...planForm, days_valid: Number(e.target.value) })} />
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setPlanModalOwner(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={savingCrud}
+                onClick={async () => {
+                  setSavingCrud(true);
+                  try {
+                    await api.post(`/superadmin/portal-users/${planModalOwner.id}/assign-plan/`, planForm);
+                    onNotify(`Assigned "${planForm.plan_name}" to ${planModalOwner.full_name}!`);
+                    setPlanModalOwner(null);
+                    loadTab();
+                  } catch (e: any) {
+                    onNotify(e?.message || 'Failed to assign plan.');
+                  } finally {
+                    setSavingCrud(false);
+                  }
+                }}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                Assign Plan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editInstModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4" onClick={(e) => { if (e.target === e.currentTarget) setEditInstModal(null); }}>
+          <div className="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] overflow-y-auto p-6 shadow-2xl space-y-4 border border-sky-200">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-base font-extrabold text-primary">Edit School / Institution — {editInstModal.name}</h3>
+              <button type="button" onClick={() => setEditInstModal(null)} className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold">Close</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Institution Name</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.name || ''} onChange={(e) => setEditInstModal({ ...editInstModal, name: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">City</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.city || ''} onChange={(e) => setEditInstModal({ ...editInstModal, city: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">State</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.state || ''} onChange={(e) => setEditInstModal({ ...editInstModal, state: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Phone</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.phone || ''} onChange={(e) => setEditInstModal({ ...editInstModal, phone: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Email</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.email || ''} onChange={(e) => setEditInstModal({ ...editInstModal, email: e.target.value })} />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">Website</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.website || ''} onChange={(e) => setEditInstModal({ ...editInstModal, website: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Min Annual Fee (INR)</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.annual_fee_min || ''} onChange={(e) => setEditInstModal({ ...editInstModal, annual_fee_min: e.target.value })} />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Max Annual Fee (INR)</label>
+                <input className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.annual_fee_max || ''} onChange={(e) => setEditInstModal({ ...editInstModal, annual_fee_max: e.target.value })} />
+              </div>
+              <div className="col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">About / Description</label>
+                <textarea rows={4} className="w-full rounded-lg border border-slate-300 px-3 py-2" value={editInstModal.description || ''} onChange={(e) => setEditInstModal({ ...editInstModal, description: e.target.value })} />
+              </div>
+              <label className="col-span-2 inline-flex items-center gap-2 font-bold text-slate-700">
+                <input type="checkbox" checked={Boolean(editInstModal.is_verified)} onChange={(e) => setEditInstModal({ ...editInstModal, is_verified: e.target.checked })} />
+                Verified Institution Badge
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditInstModal(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">Cancel</button>
+              <button
+                type="button"
+                disabled={savingCrud}
+                onClick={async () => {
+                  setSavingCrud(true);
+                  try {
+                    await api.patch(`/superadmin/institutions/${editInstModal.kind}/${editInstModal.id}/quick-edit/`, editInstModal);
+                    onNotify(`Saved changes to ${editInstModal.name}!`);
+                    setEditInstModal(null);
+                    loadTab();
+                  } catch (e: any) {
+                    onNotify(e?.message || 'Failed to save institution.');
+                  } finally {
+                    setSavingCrud(false);
+                  }
+                }}
+                className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                {savingCrud ? 'Saving...' : 'Save School Changes'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1452,6 +1933,78 @@ export const SuperAdminEnterpriseTabs: React.FC<{
             >
               Save Homepage SEO &amp; FAQs
             </button>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-primary">View Count &amp; Anti-Spam IP Limit Settings</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Each visitor gets a 1-year httpOnly <code>vid</code> cookie (max 1 view/post/day). Control the max daily counted views allowed from a single IP per post below (takes effect immediately without server restart).
+                </p>
+              </div>
+              <div className="rounded-xl bg-purple-50 border border-purple-200 px-3.5 py-2 text-right text-xs">
+                <div className="font-bold text-primary">Current Limit: {viewCountSettings.ip_daily_limit} views / IP / post / day</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">
+                  Last Updated:{' '}
+                  {viewCountSettings.updated_at
+                    ? new Date(viewCountSettings.updated_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+                    : 'Default (Not modified yet)'}
+                  {viewCountSettings.updated_by ? ` · by ${viewCountSettings.updated_by}` : ''}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Max Daily Views per IP per Post (1 – 1000)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  step={1}
+                  value={viewLimitInput}
+                  onChange={(e) => {
+                    setViewLimitInput(e.target.value);
+                    setViewLimitError('');
+                  }}
+                  className="w-48 rounded-lg border px-3 py-2 text-sm font-semibold"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={viewLimitSaving}
+                onClick={async () => {
+                  const trimmed = String(viewLimitInput).trim();
+                  if (!/^\d+$/.test(trimmed)) {
+                    setViewLimitError('Please enter a whole number between 1 and 1000.');
+                    return;
+                  }
+                  const num = Number(trimmed);
+                  if (num < 1 || num > 1000) {
+                    setViewLimitError('Limit must be between 1 and 1000.');
+                    return;
+                  }
+                  setViewLimitSaving(true);
+                  setViewLimitError('');
+                  try {
+                    const res = await api.put('/superadmin/view-count-settings/', { ip_daily_limit: num });
+                    setViewCountSettings(res.data);
+                    setViewLimitInput(String(res.data.ip_daily_limit));
+                    onNotify(`View count IP daily limit updated to ${res.data.ip_daily_limit} (live immediately).`);
+                  } catch (err: any) {
+                    const msg = err?.response?.data?.error || 'Failed to update IP limit.';
+                    setViewLimitError(msg);
+                    onNotify(msg);
+                  } finally {
+                    setViewLimitSaving(false);
+                  }
+                }}
+                className="rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+              >
+                {viewLimitSaving ? 'Saving...' : 'Save IP Limit'}
+              </button>
+            </div>
+            {viewLimitError && <p className="text-xs font-semibold text-rose-600">{viewLimitError}</p>}
           </div>
 
           <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-3">

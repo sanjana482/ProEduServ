@@ -45,6 +45,7 @@ urlpatterns = [
     path("superadmin/redirects/", views.superadmin_redirects),
     path("superadmin/redirects/<int:rule_id>/", views.superadmin_redirects),
     path("superadmin/site-config/", views.superadmin_site_config),
+    path("superadmin/view-count-settings/", pv.superadmin_view_count_settings),
     path("superadmin/master-data/", views.superadmin_master_data),
     path("superadmin/master-data/<int:item_id>/", views.superadmin_master_data),
     path("superadmin/email-settings/", views.superadmin_email_settings),
@@ -78,6 +79,9 @@ urlpatterns = [
     path("portal/school/leads/<int:lead_id>/unlock", pv.portal_school_unlock_lead),
     path("portal/school/leads/<int:lead_id>/update", pv.portal_school_update_lead),
     path("portal/school/profile", pv.portal_school_save_profile),
+    path("portal/school/action-otp/send", pv.portal_school_send_action_otp),
+    path("portal/school/action-otp/verify", pv.portal_school_verify_action_otp),
+    path("portal/school/request-delete", pv.portal_school_request_delete),
     path("portal/school/subscribe", pv.portal_school_subscribe),
 
     # Public Blogs, Landing Page SEO & Featured/Recommended Showcase
@@ -92,6 +96,10 @@ urlpatterns = [
     path("superadmin/enquiries/", views.superadmin_enquiries_list),
     path("superadmin/enquiries/<int:enq_id>/status/", views.superadmin_enquiry_status),
     path("superadmin/portal-users/", views.superadmin_portal_users),
+    path("superadmin/portal-users/create/", views.superadmin_portal_user_create),
+    path("superadmin/portal-users/<int:acc_id>/", views.superadmin_portal_user_detail),
+    path("superadmin/portal-users/<int:acc_id>/assign-plan/", views.superadmin_portal_user_assign_plan),
+    path("superadmin/institutions/<str:kind>/<int:inst_id>/quick-edit/", views.superadmin_institution_quick_edit),
     path("superadmin/portal-users/<int:acc_id>/reset-password/", views.superadmin_portal_user_reset_password),
     path("superadmin/portal-users/<int:acc_id>/approve-stage/", views.superadmin_portal_user_approve_stage),
     path("superadmin/reviews-activity/", views.superadmin_reviews_activity),

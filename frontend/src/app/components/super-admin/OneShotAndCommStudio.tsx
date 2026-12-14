@@ -49,6 +49,7 @@ const DEFAULT_CAT_CONTACTS = {
   toEmail: 'hello@proeduserv.in',
   fromEmail: 'noreply@proeduserv.in',
   leadEmail: 'leads@proeduserv.in',
+  siteUrl: 'https://pro-edu-serv-one.vercel.app',
 };
 
 const DEFAULT_PALETTE = {
@@ -119,6 +120,7 @@ export const OneShotAndCommStudio: React.FC<{
       if (Array.isArray(res?.allPaths)) setSavedPaths(res.allPaths);
     }).catch(() => {});
     api.get('/superadmin/email-templates/').then((res: any) => {
+      if (res?.emailLogoUrl) setEmailLogoUrl(res.emailLogoUrl);
       if (res?.templates) {
         setTemplates(res.templates);
         const ks = Object.keys(res.templates);
@@ -228,7 +230,7 @@ export const OneShotAndCommStudio: React.FC<{
   const saveTemplates = async () => {
     setBusy(true);
     try {
-      await api.post('/superadmin/email-templates/', { templates });
+      await api.post('/superadmin/email-templates/', { templates, emailLogoUrl });
       onNotify('Email Templates saved!');
     } catch (e: any) {
       onNotify(e?.message || 'Save failed');
@@ -579,9 +581,10 @@ export const OneShotAndCommStudio: React.FC<{
               ['Listing Page Call Number', 'listingCallNumber'],
               ['Listing Page WhatsApp', 'listingWhatsappNumber'],
               ['Footer Domain Name', 'domainName'],
-              ['From Email', 'fromEmail'],
-              ['To Email', 'toEmail'],
-              ['Lead Email', 'leadEmail'],
+              ['From Email (Outgoing Sender)', 'fromEmail'],
+              ['To Email (Admin Alerts: Registration & Edits)', 'toEmail'],
+              ['Lead Email (Parent Enquiries & Leads)', 'leadEmail'],
+              ['Website Base URL (Used in Email Links)', 'siteUrl'],
             ].map(([lbl, k]) => (
               <DefaultField
                 key={k}
@@ -671,6 +674,59 @@ export const OneShotAndCommStudio: React.FC<{
           </button>
         </div>
 
+        <div className="mt-4 rounded-xl border border-purple-200 bg-purple-50/60 p-3.5">
+          <label className="block text-xs font-bold uppercase text-[#4F1D85] mb-1.5">
+            Email Header Logo (Displayed in all outgoing email templates instead of plain text)
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+              placeholder="Upload logo image or paste https://... logo URL"
+              value={emailLogoUrl}
+              onChange={(e) => setEmailLogoUrl(e.target.value)}
+            />
+            <label className="cursor-pointer rounded-lg border border-[#4F1D85] bg-white px-3 py-2 text-xs font-bold text-[#4F1D85] hover:bg-purple-50">
+              {logoUploading ? 'Uploading...' : 'Upload Logo'}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  setLogoUploading(true);
+                  try {
+                    const fd = new FormData();
+                    fd.append('file', f);
+                    const token = typeof window !== 'undefined' ? (localStorage.getItem('superadmin_token') || localStorage.getItem('token') || '') : '';
+                    const r = await fetch(`${API_URL}/portal/school/upload`, {
+                      method: 'POST',
+                      headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      body: fd,
+                    });
+                    const j = await r.json();
+                    const url = j?.url || j?.file_url || '';
+                    if (url) {
+                      setEmailLogoUrl(url);
+                      await api.post('/superadmin/email-templates/', { templates, emailLogoUrl: url });
+                      onNotify('Email header logo uploaded and saved!');
+                    } else {
+                      onNotify(j?.error || 'Could not upload logo. You can also paste an image URL.');
+                    }
+                  } catch {
+                    onNotify('Upload failed — you can also paste an https:// logo URL.');
+                  } finally {
+                    setLogoUploading(false);
+                  }
+                }}
+              />
+            </label>
+            {emailLogoUrl && /^(https?:\/\/|\/)/i.test(emailLogoUrl.trim()) && (
+              <img src={emailLogoUrl.trim()} alt="Email Logo Preview" className="h-9 rounded-md border border-slate-300 bg-white px-2 py-1 object-contain" />
+            )}
+          </div>
+        </div>
+
         <div className="mt-4 flex flex-wrap gap-2">
           {Object.keys(templates).map((k) => (
             <button key={k} type="button" onClick={() => setActiveTplKey(k)}
@@ -698,8 +754,14 @@ export const OneShotAndCommStudio: React.FC<{
             <div className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-2 mb-3">
               Subject: {activeTpl.subject || '(No subject)'}
             </div>
-            <div className="prose prose-sm max-w-none bg-white rounded-lg p-4 border border-slate-200"
-              dangerouslySetInnerHTML={{ __html: activeTpl.bodyHtml || '' }} />
+            <div className="prose prose-sm max-w-none bg-white rounded-lg p-4 border border-slate-200">
+              {emailLogoUrl && /^(https?:\/\/|\/)/i.test(emailLogoUrl.trim()) && (
+                <div className="mb-3 rounded-lg bg-gradient-to-r from-[#2d0a4e] to-[#6b21a8] p-3">
+                  <img src={emailLogoUrl.trim()} alt="Email Header Logo" className="h-10 rounded bg-white/95 px-2 py-1 object-contain" />
+                </div>
+              )}
+              <div dangerouslySetInnerHTML={{ __html: activeTpl.bodyHtml || '' }} />
+            </div>
           </div>
         </div>
       </div>

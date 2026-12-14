@@ -40,18 +40,18 @@ export default function BlogDetailPage() {
 
   useEffect(() => {
     if (!slug || !post) return;
-    const sessionKey = `pes_blog_viewed_${slug}`;
-    try {
-      if (typeof window !== "undefined" && sessionStorage.getItem(sessionKey)) {
-        return;
-      }
-    } catch {
-      // ignore
-    }
+    const w = window as unknown as { __pesViewTracked?: Set<string> };
+    w.__pesViewTracked = w.__pesViewTracked || new Set<string>();
+    const loadKey = `blog:${slug}`;
+    if (w.__pesViewTracked.has(loadKey)) return;
+    w.__pesViewTracked.add(loadKey);
+
     let cancelled = false;
-    fetch(`${API_URL}/blogs/${encodeURIComponent(slug)}/view/`, {
+    fetch("/api/track-view", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "blog", slug }),
+      credentials: "same-origin",
       cache: "no-store",
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -59,11 +59,6 @@ export default function BlogDetailPage() {
         if (cancelled || !d) return;
         if (typeof d.views === "number") {
           setViews(d.views);
-          try {
-            if (typeof window !== "undefined") sessionStorage.setItem(sessionKey, "1");
-          } catch {
-            // ignore
-          }
         }
       })
       .catch(() => {});

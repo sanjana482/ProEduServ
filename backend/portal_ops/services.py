@@ -108,27 +108,108 @@ def decode_secret(enc: str) -> str:
         return enc
 
 
+def _safe_logo_url(raw: str) -> str:
+    val = (raw or "").strip()
+    if not val:
+        return ""
+    if val.startswith(("http://", "https://")):
+        return val
+    if val.startswith("/"):
+        base = (
+            os.getenv("BACKEND_PUBLIC_URL")
+            or os.getenv("RENDER_EXTERNAL_URL")
+            or "https://proeduserv-backend.onrender.com"
+        ).rstrip("/")
+        return f"{base}{val}"
+    return ""
+
+
 def get_superadmin_email_addresses() -> dict:
-    """Read configurable From / To / Lead emails from Super Admin SiteConfig & EmailConfig."""
+    """Read configurable From / To / Lead emails & Email Header Logo from Super Admin SiteConfig & EmailConfig."""
     cfg = EmailConfig.objects.first()
+    cat_sc = SiteConfig.objects.filter(key="category_contacts").first()
+    cat_val = cat_sc.value if cat_sc and isinstance(cat_sc.value, dict) else {}
+
     sc = SiteConfig.objects.filter(key="site_settings").first()
     val = sc.value if sc and isinstance(sc.value, dict) else {}
     comm = val.get("emailSettings") if isinstance(val.get("emailSettings"), dict) else val
+    brand_val = val.get("branding") if isinstance(val.get("branding"), dict) else {}
+
     from_email = (
-        (comm.get("fromEmail") or comm.get("from_email") or "")
+        (cat_val.get("fromEmail") or cat_val.get("from_email") or "")
+        or (comm.get("fromEmail") or comm.get("from_email") or "")
         or (cfg.from_email if cfg else "")
         or os.getenv("DEFAULT_FROM_EMAIL", "noreply@proeduserv.com")
     ).strip()
     to_email = (
-        (comm.get("toEmail") or comm.get("to_email") or "")
+        (cat_val.get("toEmail") or cat_val.get("to_email") or "")
+        or (comm.get("toEmail") or comm.get("to_email") or "")
         or os.getenv("ADMIN_NOTIFICATION_EMAIL", "")
         or from_email
     ).strip()
     lead_email = (
-        (comm.get("leadEmail") or comm.get("lead_email") or "")
+        (cat_val.get("leadEmail") or cat_val.get("lead_email") or "")
+        or (comm.get("leadEmail") or comm.get("lead_email") or "")
         or to_email
     ).strip()
-    return {"from_email": from_email, "to_email": to_email, "lead_email": lead_email}
+    raw_logo = (
+        (cat_val.get("emailLogoUrl") or cat_val.get("logoUrl") or "")
+        or (comm.get("logoUrl") or comm.get("emailLogoUrl") or "")
+        or (brand_val.get("logoUrl") or "")
+    ).strip()
+    raw_site = (
+        (cat_val.get("siteUrl") or cat_val.get("websiteUrl") or "")
+        or (comm.get("siteUrl") or comm.get("websiteUrl") or "")
+        or os.getenv("FRONTEND_URL", "")
+        or os.getenv("SITE_URL", "")
+        or "https://pro-edu-serv-one.vercel.app"
+    ).strip().rstrip("/")
+    if not (raw_site.startswith("https://") or raw_site.startswith("http://")) or any(ch in raw_site for ch in ('"', "'", "<", ">", " ")):
+        raw_site = "https://pro-edu-serv-one.vercel.app"
+    return {
+        "from_email": from_email,
+        "to_email": to_email,
+        "lead_email": lead_email,
+        "logo_url": _safe_logo_url(raw_logo),
+        "raw_logo_url": raw_logo,
+        "site_url": raw_site,
+    }
+
+
+def apply_email_logo(html_body: str, logo_url: str = "") -> str:
+    if not html_body:
+        return html_body
+    safe_logo = _safe_logo_url(logo_url)
+    if not safe_logo:
+        return html_body.replace("{{email_logo}}", "").replace("{email_logo}", "")
+    img_block = (
+        '<div style="margin-bottom:8px;">'
+        f'<img src="{safe_logo}" alt="ProEduServ" '
+        'style="max-height:48px;max-width:220px;width:auto;height:auto;display:block;border-radius:6px;background:rgba(255,255,255,0.96);padding:4px 10px;" />'
+        '</div>'
+    )
+    out = html_body.replace("{{email_logo}}", img_block).replace("{email_logo}", img_block)
+    text_brand = '<div style="font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#fdba74;">ProEduServ · Verified Education Portal</div>'
+    if text_brand in out:
+        out = out.replace(text_brand, img_block, 1)
+    return out
+
+
+def _apply_site_url(html_body: str, site_url: str) -> str:
+    if not html_body:
+        return html_body
+    base = (site_url or "https://pro-edu-serv-one.vercel.app").strip().rstrip("/")
+    out = html_body
+    for old_base in (
+        "https://www.proeduserv.com",
+        "https://proeduserv.com",
+        "https://www.proeduserv.in",
+        "https://proeduserv.in",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ):
+        out = out.replace(old_base, base)
+    return out
 
 
 def _render_placeholders(text: str, data: dict) -> str:
@@ -214,12 +295,17 @@ def _send_via_https_provider(
     webhook_url = os.getenv("EMAIL_WEBHOOK_URL", "").strip()
 
     if brevo_key:
-        sender_email = (
-            os.getenv("BREVO_SENDER_EMAIL", "").strip()
-            or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
-            or os.getenv("EMAIL_HOST_USER", "").strip()
-            or from_email
-        )
+        custom_from = (from_email or "").strip()
+        if custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
+            sender_email = custom_from
+        else:
+            sender_email = (
+                os.getenv("BREVO_SENDER_EMAIL", "").strip()
+                or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
+                or os.getenv("EMAIL_HOST_USER", "").strip()
+                or custom_from
+                or "noreply@proeduserv.com"
+            )
         ok, info = _http_post_json(
             "https://api.brevo.com/v3/smtp/email",
             {
@@ -240,11 +326,15 @@ def _send_via_https_provider(
         return False, err
 
     if resend_key:
-        sender_email = (
-            os.getenv("RESEND_FROM_EMAIL", "").strip()
-            or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
-            or "onboarding@resend.dev"
-        )
+        custom_from = (from_email or "").strip()
+        if custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
+            sender_email = custom_from
+        else:
+            sender_email = (
+                os.getenv("RESEND_FROM_EMAIL", "").strip()
+                or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
+                or "onboarding@resend.dev"
+            )
         formatted = f"{from_name} <{sender_email}>" if "<" not in sender_email else sender_email
         ok, info = _http_post_json(
             "https://api.resend.com/emails",
@@ -272,6 +362,7 @@ def _send_via_https_provider(
             "html": body_html or f"<p>{plain_text}</p>",
             "text": plain_text,
             "from_name": from_name or "ProEduServ",
+            "from_email": (from_email or "").strip(),
             "secret": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
         }
         ok, info = _http_post_json(webhook_url, payload, {}, timeout=15.0)
@@ -384,6 +475,7 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         EmailLog.objects.create(recipient="unknown@missing.local", subject=subject, template_slug=template_slug, status="failed", error_message="Missing recipient email")
         return False, "Missing recipient email"
 
+    body_html = apply_email_logo(body_html or "", addrs.get("logo_url", ""))
     plain_text = re.sub(r"<[^>]+>", " ", body_html or "")
     plain_text = re.sub(r"\s+", " ", plain_text).strip() or subject
 
@@ -1101,6 +1193,158 @@ def _proeduserv_branded_templates():
     ]
 
 
+
+
+def ensure_workflow_email_templates():
+    """Ensure all registration, approval, action-OTP, school-edit diff, and plan-payment templates exist."""
+    workflow_tpls = [
+        (
+            "action_otp_school",
+            "action_otp",
+            "school",
+            "Action Security OTP (Edit School / Plan Payment)",
+            "ProEduServ Verification Code ({action_label}): {{otp}}",
+            _pe_email_wrap(
+                "Security Verification",
+                "Verify Your Action: {{action_label}}",
+                "Complete 6-digit Email OTP verification to continue.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 14px;">We received a request to <strong>{{action_label}}</strong> for <strong>{{institution}}</strong>. Enter this 6-digit code to authorize:</p>'
+                '<div style="margin:18px 0;text-align:center;"><span style="display:inline-block;padding:14px 28px;background:#faf5ff;border:2px dashed #6b21a8;border-radius:14px;font-size:32px;font-weight:800;letter-spacing:8px;color:#430d6e;font-family:monospace;">{{otp}}</span></div>'
+                '<p style="margin:0;font-size:12.5px;color:#64748b;">Valid for 10 minutes. Never share this code with anyone.</p>',
+            ),
+            ["name", "institution", "action_label", "otp"],
+        ),
+        (
+            "school_edit_submitted_admin",
+            "school_edit_submitted",
+            "admin",
+            "Admin Alert: School Content Changed (With Diff)",
+            "School Content Edited: {{institution}} — Review & Approve | ProEduServ",
+            _pe_email_wrap(
+                "Admin Action Required",
+                "School Details Updated — Review Changes",
+                "Owner verified Email OTP and submitted content updates.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<p style="margin:0 0 12px;"><strong>{{name}}</strong> ({{user_email}}) verified their Email OTP and edited details for <strong>{{institution}}</strong> ({{changed_count}} field(s) changed).</p>'
+                '{{diff_html}}'
+                '<p style="margin:12px 0 0;font-size:12.5px;color:#64748b;">Public listing remains unchanged until you click Approve in Super Admin.</p>',
+                cta_label="Review & Approve Changes in Super Admin",
+                cta_url="https://pro-edu-serv.vercel.app/super-admin",
+            ),
+            ["name", "user_email", "institution", "changed_count", "diff_html"],
+        ),
+        (
+            "school_edit_submitted_school",
+            "school_edit_submitted",
+            "school",
+            "School Details Edit Submitted (Owner Confirmation)",
+            "Profile Changes Submitted for Review — {{institution}} | ProEduServ",
+            _pe_email_wrap(
+                "Edit Under Review",
+                "Your Institution Changes Are Submitted",
+                "Sent to Super Admin for verification.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Thank you for verifying your OTP. Your updated details for <strong>{{institution}}</strong> ({{changed_count}} field(s)) have been submitted to the ProEduServ Admin team.</p>'
+                '<p style="margin:0;">You will receive an email as soon as Admin reviews and approves the changes.</p>',
+                cta_label="Open School Dashboard",
+                cta_url="https://pro-edu-serv.vercel.app/school",
+            ),
+            ["name", "institution", "changed_count"],
+        ),
+        (
+            "user_registration_school",
+            "user_registration",
+            "school",
+            "School Owner Verified — Please Login",
+            "Thank You! Email Verified — Login to ProEduServ ({{institution}})",
+            _pe_email_wrap(
+                "Email Verified",
+                "Thank You! Your Email Verification Is Complete",
+                "Please log in to view your approval status.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Thank you for verifying your email for <strong>{{institution}}</strong> on ProEduServ! Your School Owner profile has been sent to our Super Admin for review.</p>'
+                '<p style="margin:0 0 12px;">Click the button below to <strong>Log In</strong> to your account and check your review status.</p>',
+                cta_label="Log In to Your Account",
+                cta_url="https://pro-edu-serv.vercel.app/login?role=school&mode=login",
+            ),
+            ["name", "institution", "email"],
+        ),
+        (
+            "user_registration_parent",
+            "user_registration",
+            "parent",
+            "Parent Verified — Please Login",
+            "Thank You! Email Verified — Login to ProEduServ",
+            _pe_email_wrap(
+                "Email Verified",
+                "Thank You! Your Email Verification Is Complete",
+                "Your Parent & Student account is ready.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Thank you for verifying your email on ProEduServ! Please click the button below to <strong>Log In</strong> and explore verified schools &amp; colleges.</p>',
+                cta_label="Log In to Your Account",
+                cta_url="https://pro-edu-serv.vercel.app/login?role=parent&mode=login",
+            ),
+            ["name", "email"],
+        ),
+        (
+            "user_registration_admin",
+            "user_registration",
+            "admin",
+            "Admin Alert: New Registration (Approve / Reject)",
+            "New {{role}} Registered: {{name}} ({{institution}}) — Review & Approve | ProEduServ",
+            _pe_email_wrap(
+                "Admin Action Required",
+                "New {{role}} Registration Received",
+                "Email OTP verified — ready for Admin review.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<p style="margin:0 0 12px;">A new <strong>{{role}}</strong> has verified their email OTP and registered on ProEduServ:</p>'
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;">'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Name</td><td style="padding:8px 12px;">{{name}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">School / Institution</td><td style="padding:8px 12px;">{{institution}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Email</td><td style="padding:8px 12px;">{{user_email}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Mobile</td><td style="padding:8px 12px;">{{mobile}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">City / State</td><td style="padding:8px 12px;">{{city_state}}</td></tr>'
+                '</table>',
+                cta_label="Open Super Admin to Approve / Reject",
+                cta_url="https://pro-edu-serv.vercel.app/super-admin",
+            ),
+            ["role", "name", "institution", "user_email", "mobile", "city_state"],
+        ),
+        (
+            "owner_approved_school",
+            "owner_approved",
+            "school",
+            "Congratulations! School Administrator Approved",
+            "Congratulations! You Are Now a Verified School Administrator — {{institution}} | ProEduServ",
+            _pe_email_wrap(
+                "Approved Administrator",
+                "Congratulations! You Are Now a School Administrator",
+                "Your ProEduServ School Owner profile has been approved.",
+                '<p style="margin:0 0 12px;">Congratulations <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Your account for <strong>{{institution}}</strong> has been <strong>approved by our Admin team</strong>. You are now an authorized School Administrator on ProEduServ!</p>'
+                '<p style="margin:0;">Log in to your dashboard to manage details, unlock leads, and activate plans.</p>',
+                cta_label="Open School Dashboard",
+                cta_url="https://pro-edu-serv.vercel.app/school",
+            ),
+            ["name", "institution", "reason"],
+        ),
+    ]
+    for slug, ev, rt, name, subj, body, phs in workflow_tpls:
+        EmailTemplate.objects.get_or_create(
+            slug=slug,
+            defaults={
+                "event": ev,
+                "receiver_type": rt,
+                "name": name,
+                "subject": subj,
+                "body_html": body,
+                "placeholders": phs,
+                "is_active": True,
+            },
+        )
+
+
 def send_email(event: str, receiver_type: str, data: dict | None = None) -> tuple[bool, str]:
     """
     Common template-wise email dispatcher:
@@ -1110,6 +1354,7 @@ def send_email(event: str, receiver_type: str, data: dict | None = None) -> tupl
     4) Sends via SMTP & records EmailLog (sent / failed / console).
     """
     ensure_defaults()
+    ensure_workflow_email_templates()
     payload = dict(data or {})
     ev = (event or "").strip().lower()
     rt = (receiver_type or "").strip().lower()
@@ -1127,9 +1372,10 @@ def send_email(event: str, receiver_type: str, data: dict | None = None) -> tupl
     )
 
     if rt == "admin":
-        recipient = (payload.get("email") or addrs["to_email"]).strip()
+        # CRITICAL: Always route admin alerts to Super Admin configured To Email (never user's email!)
+        recipient = (payload.get("admin_email") or addrs["to_email"]).strip()
     elif rt == "lead":
-        recipient = (payload.get("email") or addrs["lead_email"]).strip()
+        recipient = (payload.get("lead_email") or addrs["lead_email"] or addrs["to_email"]).strip()
     else:
         recipient = (payload.get("email") or "").strip()
 

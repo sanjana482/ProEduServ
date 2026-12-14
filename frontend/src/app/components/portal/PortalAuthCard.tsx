@@ -173,6 +173,7 @@ export default function PortalAuthCard({
   const [captchaLoading, setCaptchaLoading] = useState(false);
   const [captchaError, setCaptchaError] = useState("");
   const captchaReqIdRef = useRef(0);
+  const searchReqIdRef = useRef(0);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [signupCaptchaAnswer, setSignupCaptchaAnswer] = useState("");
 
@@ -237,6 +238,12 @@ export default function PortalAuthCard({
   }, [router]);
 
   // School Owner Register fields
+  const [regStep, setRegStep] = useState<1 | 2 | 3>(1);
+  const [regSuccess, setRegSuccess] = useState<{ role: "parent" | "school"; email: string; name: string; schoolName?: string } | null>(null);
+  const [parentFirstName, setParentFirstName] = useState("");
+  const [parentLastName, setParentLastName] = useState("");
+  const [schoolFirstName, setSchoolFirstName] = useState("");
+  const [schoolLastName, setSchoolLastName] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [designation, setDesignation] = useState("");
   const [institutionName, setInstitutionName] = useState(claimSchoolNameParam);
@@ -358,9 +365,9 @@ export default function PortalAuthCard({
   async function handleLoginSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoginErrField("");
-    if (!identifier.trim()) return triggerLoginError("Enter your registered mobile number or email.", "identifier");
-    if (!loginPassword) return triggerLoginError("Enter your password.", "password");
-    if (!captchaAnswer.trim()) return triggerLoginError("Enter the CAPTCHA characters shown.", "captcha");
+    if (!identifier.trim()) { loadNewCaptcha(); return triggerLoginError("Enter your registered mobile number or email.", "identifier"); }
+    if (!loginPassword) { loadNewCaptcha(); return triggerLoginError("Enter your password.", "password"); }
+    if (!captchaAnswer.trim()) { loadNewCaptcha(); return triggerLoginError("Enter the CAPTCHA characters shown.", "captcha"); }
 
     setLoginStatus("loading");
     setLoginMsg({ text: "" });
@@ -470,6 +477,7 @@ export default function PortalAuthCard({
       if (!schoolCity.trim()) return triggerSignupError("Enter City.", "schoolCity");
     }
     if (!activeSuEmail.trim() || !activeSuEmail.includes("@")) {
+      await loadNewCaptcha();
       return triggerSignupError("Enter a valid email address for OTP.", "suEmail");
     }
     const cleanCaptcha = signupCaptchaAnswer.replace(/\s+/g, "").trim();
@@ -478,6 +486,7 @@ export default function PortalAuthCard({
       return triggerSignupError("Security CAPTCHA refreshed. Please enter the code shown.", "suCaptcha");
     }
     if (!cleanCaptcha) {
+      await loadNewCaptcha();
       return triggerSignupError("Enter the CAPTCHA characters shown.", "suCaptcha");
     }
 
@@ -495,12 +504,13 @@ export default function PortalAuthCard({
       });
       setOtpSent(true);
       setOtpCountdown(60);
+      setRegStep(3);
       setSignupMsg({ text: res.message || `6-digit OTP sent to ${activeSuEmail.trim()}.`, ok: true });
     } catch (err: any) {
       const msg = String(err?.message || "Could not send OTP.");
       const isCapErr = err?.code === "captcha_invalid" || msg.toLowerCase().includes("captcha");
+      await loadNewCaptcha();
       if (isCapErr) {
-        await loadNewCaptcha();
         triggerSignupError(msg, "suCaptcha");
       } else {
         triggerSignupError(msg, "suEmail");
@@ -533,11 +543,11 @@ export default function PortalAuthCard({
     }
   }
 
-  // Sign Up Final Submit (Password created AFTER OTP verification)
+  // Sign Up Final Submit on Step 3 (Verifies 6-digit Email OTP & shows Thank You -> Login screen)
   async function handleSignupSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!otpVerified) {
-      return triggerSignupError("Please verify your email OTP first before creating your password.", "suEmail");
+    if (otpCode.trim().length !== 6) {
+      return triggerSignupError("Please enter the 6-digit verification OTP sent to your email.", "otpCode");
     }
     const activePw = role === "school" ? schoolPassword : parentPassword;
     if (activePw.length < 6) {
@@ -548,10 +558,13 @@ export default function PortalAuthCard({
     setSignupMsg({ text: "" });
     try {
       if (role === "parent") {
-        const res = await portalApi<{ token: string; user: PortalUser }>("/portal/auth/parent/register", {
+        const fullParent = `${parentFirstName} ${parentLastName}`.trim() || parentName.trim();
+        await portalApi<{ token: string; user: PortalUser }>("/portal/auth/parent/register", {
           method: "POST",
           body: JSON.stringify({
-            parentName: parentName.trim(),
+            firstName: parentFirstName.trim(),
+            lastName: parentLastName.trim(),
+            parentName: fullParent,
             studentName: studentName.trim(),
             mobile: parentMobile.trim(),
             email: parentEmail.trim(),
@@ -565,15 +578,17 @@ export default function PortalAuthCard({
             captchaAnswer: signupCaptchaAnswer.trim(),
           }),
         });
-        setPortalSession(res.token, res.user);
         setSignupStatus("done");
-        setSignupMsg({ text: "Parent account created! Redirecting...", ok: true });
-        setTimeout(() => router.replace("/parent"), 700);
+        setRegSuccess({ role: "parent", email: parentEmail.trim().toLowerCase(), name: fullParent });
+        setSignupMsg({ text: "Thank you! Email verified successfully. Please log in to continue.", ok: true });
       } else {
-        const res = await portalApi<{ token: string; user: PortalUser }>("/portal/auth/school/register", {
+        const fullOwner = `${schoolFirstName} ${schoolLastName}`.trim() || contactPerson.trim();
+        await portalApi<{ token: string; user: PortalUser }>("/portal/auth/school/register", {
           method: "POST",
           body: JSON.stringify({
-            contactPerson: contactPerson.trim(),
+            firstName: schoolFirstName.trim(),
+            lastName: schoolLastName.trim(),
+            contactPerson: fullOwner,
             designation: designation.trim(),
             institutionName: institutionName.trim(),
             selectedSchoolId,
@@ -589,10 +604,14 @@ export default function PortalAuthCard({
             captchaAnswer: signupCaptchaAnswer.trim(),
           }),
         });
-        setPortalSession(res.token, res.user);
         setSignupStatus("done");
-        setSignupMsg({ text: "Owner profile submitted! Redirecting...", ok: true });
-        setTimeout(() => router.replace("/school"), 700);
+        setRegSuccess({
+          role: "school",
+          email: schoolEmail.trim().toLowerCase(),
+          name: fullOwner,
+          schoolName: institutionName.trim(),
+        });
+        setSignupMsg({ text: "Thank you! Email verified. Please log in to view your review status.", ok: true });
       }
     } catch (err: any) {
       setSignupStatus("idle");
@@ -658,7 +677,7 @@ export default function PortalAuthCard({
           <div className="pes-top-row pes-it" style={{ ["--i" as any]: 0 }}>
             <Link href="/" className="pes-back-btn">
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back</span>
+              <span>Back to Home</span>
             </Link>
             <Link href="/" className="inline-flex items-center">
               <Logo className="h-8 w-auto" />
@@ -890,10 +909,15 @@ export default function PortalAuthCard({
         {/* CREATE ACCOUNT PANE (OTP VERIFICATION FIRST -> THEN PASSWORD) */}
         <section className={`pes-pane signup${flipped ? " active" : ""}`} aria-label="Create account">
           <div className="pes-top-row pes-it" style={{ ["--i" as any]: 0 }}>
-            <button type="button" onClick={handleFlip} className="pes-back-btn">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Back to Sign In</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <Link href="/" className="pes-back-btn">
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Home</span>
+              </Link>
+              <button type="button" onClick={handleFlip} className="pes-back-btn">
+                <span>Sign In</span>
+              </button>
+            </div>
             <Link href="/" className="inline-flex items-center">
               <Logo className="h-8 w-auto" />
             </Link>
@@ -910,9 +934,65 @@ export default function PortalAuthCard({
 
           <div className="mb-3" />
 
+          {regSuccess ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 text-center space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <CheckCircle2 className="h-7 w-7" />
+              </div>
+              <h3 className="text-lg font-extrabold text-[#4a1272]">Thank You! Verification Complete</h3>
+              <p className="text-xs leading-relaxed text-[#475569]">
+                Your email <strong>{regSuccess.email}</strong> has been verified. A confirmation email with your login link has been sent.
+              </p>
+              {regSuccess.role === "school" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-900">
+                  Your profile for <strong>{regSuccess.schoolName}</strong> is currently <strong>Under Admin Review</strong>. Log in below to check your status.
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setIdentifier(regSuccess.email);
+                  setLoginPassword("");
+                  setRegSuccess(null);
+                  setRegStep(1);
+                  setOtpCode("");
+                  setOtpSent(false);
+                  setOtpVerified(false);
+                  setSignupStatus("idle");
+                  setSignupMsg({ text: "" });
+                  setFlipped(false);
+                }}
+                className="pes-btn"
+              >
+                <span>Log In to Your Account</span>
+              </button>
+            </div>
+          ) : (
           <form onSubmit={handleSignupSubmit} className={signupShake ? "pes-shake" : ""} noValidate>
-            {!otpVerified ? (
-              <>
+            {/* 3-Step Progress Stepper */}
+            <div className="grid grid-cols-3 gap-1.5 mb-3 text-center text-[10px] font-bold">
+              {[
+                [1, role === "school" ? "1. Name & School" : "1. Personal Info"],
+                [2, "2. Contact & Captcha"],
+                [3, "3. Email OTP"],
+              ].map(([n, lbl]) => (
+                <div
+                  key={String(n)}
+                  className={`rounded-xl border px-2 py-1.5 ${
+                    regStep === n
+                      ? "border-[#4a1272] bg-[#f5efff] text-[#4a1272]"
+                      : regStep > (n as number)
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : "border-slate-200 bg-slate-50 text-slate-500"
+                  }`}
+                >
+                  {lbl}
+                </div>
+              ))}
+            </div>
+
+            {regStep === 1 && (
+              <div className="space-y-2">
                 {role === "parent" ? (
                   <>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -920,11 +1000,27 @@ export default function PortalAuthCard({
                         <UserRound className="ic h-4 w-4" />
                         <input
                           type="text"
-                          value={parentName}
-                          onChange={(e) => setParentName(e.target.value)}
-                          placeholder="Parent full name *"
+                          value={parentFirstName}
+                          onChange={(e) => {
+                            setParentFirstName(e.target.value);
+                            setParentName(`${e.target.value} ${parentLastName}`.trim());
+                          }}
+                          placeholder="First name *"
                         />
                       </div>
+                      <div className="pes-field no-ic">
+                        <input
+                          type="text"
+                          value={parentLastName}
+                          onChange={(e) => {
+                            setParentLastName(e.target.value);
+                            setParentName(`${parentFirstName} ${e.target.value}`.trim());
+                          }}
+                          placeholder="Last name *"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className={`pes-field${signupErrField === "studentName" ? " err" : ""}`}>
                         <UserRound className="ic h-4 w-4" />
                         <input
@@ -932,19 +1028,6 @@ export default function PortalAuthCard({
                           value={studentName}
                           onChange={(e) => setStudentName(e.target.value)}
                           placeholder="Student / child name *"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div className={`pes-field${signupErrField === "parentMobile" ? " err" : ""}`}>
-                        <Phone className="ic h-4 w-4" />
-                        <input
-                          type="tel"
-                          maxLength={10}
-                          value={parentMobile}
-                          onChange={(e) => setParentMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                          placeholder="10-digit mobile *"
                         />
                       </div>
                       <div className="pes-field no-ic">
@@ -956,7 +1039,6 @@ export default function PortalAuthCard({
                         />
                       </div>
                     </div>
-
                     <div className="grid grid-cols-2 gap-2">
                       <div className="pes-field no-ic">
                         <select
@@ -969,18 +1051,14 @@ export default function PortalAuthCard({
                           }}
                         >
                           {STREAM_OPTIONS.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
+                            <option key={st} value={st}>{st}</option>
                           ))}
                         </select>
                       </div>
                       <div className="pes-field no-ic">
                         <select value={lookingForClass} onChange={(e) => setLookingForClass(e.target.value)}>
                           {(COURSES_BY_STREAM[admissionType] || COURSES_BY_STREAM["Engineering (B.Tech / M.Tech)"]).map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
+                            <option key={c} value={c}>{c}</option>
                           ))}
                         </select>
                       </div>
@@ -993,69 +1071,90 @@ export default function PortalAuthCard({
                         <UserRound className="ic h-4 w-4" />
                         <input
                           type="text"
-                          value={contactPerson}
-                          onChange={(e) => setContactPerson(e.target.value)}
-                          placeholder="Owner / contact person *"
+                          value={schoolFirstName}
+                          onChange={(e) => {
+                            setSchoolFirstName(e.target.value);
+                            setContactPerson(`${e.target.value} ${schoolLastName}`.trim());
+                          }}
+                          placeholder="First name *"
                         />
+                      </div>
+                      <div className="pes-field no-ic">
+                        <input
+                          type="text"
+                          value={schoolLastName}
+                          onChange={(e) => {
+                            setSchoolLastName(e.target.value);
+                            setContactPerson(`${schoolFirstName} ${e.target.value}`.trim());
+                          }}
+                          placeholder="Last name *"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="relative">
+                        <div className={`pes-field${signupErrField === "institutionName" ? " err" : ""}`}>
+                          <Building2 className="ic h-4 w-4" />
+                          <input
+                            type="text"
+                            value={institutionName}
+                            onChange={(e) => {
+                              setInstitutionName(e.target.value);
+                              if (selectedSchoolId) setSelectedSchoolId(null);
+                            }}
+                            onFocus={() => searchSuggestions.length > 0 && setShowSuggestions(true)}
+                            placeholder="School / College name *"
+                          />
+                        </div>
+                        {showSuggestions && (searchSuggestions.length > 0 || institutionName.trim().length >= 2) && (
+                          <div className="absolute left-0 right-0 top-[48px] z-30 max-h-52 overflow-y-auto rounded-2xl border border-[#e3d9f0] bg-white p-1.5 shadow-xl text-xs">
+                            {searchSuggestions.map((sc) => (
+                              <button
+                                key={`${sc.kind || "s"}-${sc.id || sc.slug}-${sc.name}`}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  searchReqIdRef.current += 1;
+                                  setInstitutionName(sc.name);
+                                  setSelectedSchoolId(sc.id);
+                                  setSelectedSchoolKind(sc.kind || "");
+                                  if (sc.city) setSchoolCity(sc.city);
+                                  if (sc.state) setSchoolState(sc.state || "");
+                                  setSearchSuggestions([]);
+                                  setShowSuggestions(false);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-[#f3ecff]"
+                              >
+                                <span className="font-bold text-[#4a1272] truncate">{sc.name}</span>
+                                <span className="shrink-0 text-[11px] text-[#6f5f84]">{[sc.city, sc.state].filter(Boolean).join(", ")}</span>
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setSelectedSchoolId(null);
+                                setShowSuggestions(false);
+                              }}
+                              className="mt-1 block w-full rounded-xl border-t border-purple-100 px-3 py-2 text-center text-[11px] font-bold text-[#4a1272] hover:bg-[#faf5ff]"
+                            >
+                              + Register &ldquo;{institutionName.trim()}&rdquo; as New Institution
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <div className={`pes-field no-ic${signupErrField === "designation" ? " err" : ""}`}>
                         <input
                           type="text"
                           value={designation}
                           onChange={(e) => setDesignation(e.target.value)}
-                          placeholder="Designation (Principal/Director) *"
+                          placeholder="Designation / Role *"
                         />
                       </div>
                     </div>
 
-                    <div className={`pes-field relative${signupErrField === "institutionName" ? " err" : ""}`}>
-                      <Building2 className="ic h-4 w-4" />
-                      <input
-                        type="text"
-                        value={institutionName}
-                        onChange={(e) => {
-                          setInstitutionName(e.target.value);
-                          setSelectedSchoolId(null);
-                          setSelectedSchoolKind("");
-                        }}
-                        placeholder="Search or enter institution name *"
-                      />
-                      <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#8a77a3]" />
-                      {showSuggestions && searchSuggestions.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-40 overflow-y-auto rounded-2xl border border-[#e2d6f3] bg-white p-1.5 shadow-xl text-xs">
-                          {searchSuggestions.map((sc: any) => (
-                            <button
-                              key={sc.schoolId || sc.slug}
-                              type="button"
-                              onClick={() => {
-                                setInstitutionName(sc.name);
-                                setSelectedSchoolId(sc.schoolId || sc.id);
-                                setSelectedSchoolKind(sc.kind || "");
-                                if (sc.city) setSchoolCity(sc.city);
-                                if (sc.state) setSchoolState(sc.state || "");
-                                setShowSuggestions(false);
-                              }}
-                              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left hover:bg-[#f3ecff]"
-                            >
-                              <span className="font-bold text-[#4a1272]">{sc.name}</span>
-                              <span className="text-[11px] text-[#6f5f84]">{sc.city}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className={`pes-field${signupErrField === "schoolMobile" ? " err" : ""}`}>
-                        <Phone className="ic h-4 w-4" />
-                        <input
-                          type="tel"
-                          maxLength={10}
-                          value={schoolMobile}
-                          onChange={(e) => setSchoolMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                          placeholder="Mobile *"
-                        />
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div className={`pes-field no-ic${signupErrField === "schoolCity" ? " err" : ""}`}>
                         <input
                           type="text"
@@ -1085,15 +1184,90 @@ export default function PortalAuthCard({
                   </>
                 )}
 
-                {/* CAPTCHA before OTP */}
+                <div className={`pes-field${signupErrField === "suPw" ? " err" : ""}`}>
+                  <Lock className="ic h-[18px] w-[18px]" />
+                  <input
+                    type={showSuPw ? "text" : "password"}
+                    value={activePw}
+                    onChange={(e) =>
+                      role === "school" ? setSchoolPassword(e.target.value) : setParentPassword(e.target.value)
+                    }
+                    placeholder="Create password (min 6 characters) *"
+                  />
+                  <button type="button" className="pes-eye" onClick={() => setShowSuPw((s) => !s)}>
+                    {showSuPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSignupMsg({ text: "" });
+                    if (role === "parent") {
+                      if (parentFirstName.trim().length < 2) return triggerSignupError("Enter your first name.", "parentName");
+                      if (!studentName.trim()) return triggerSignupError("Enter Student / Child name.", "studentName");
+                    } else {
+                      if (schoolFirstName.trim().length < 2) return triggerSignupError("Enter your first name.", "contactPerson");
+                      if (!institutionName.trim()) return triggerSignupError("Enter Institution / School name.", "institutionName");
+                      if (!designation.trim()) return triggerSignupError("Enter Designation / Role.", "designation");
+                      if (!schoolCity.trim()) return triggerSignupError("Enter City.", "schoolCity");
+                    }
+                    if (activePw.length < 6) return triggerSignupError("Password must be at least 6 characters.", "suPw");
+                    setRegStep(2);
+                  }}
+                  className="pes-btn"
+                >
+                  <span>Next: Mobile, Email &amp; Captcha &rarr;</span>
+                </button>
+              </div>
+            )}
+
+            {regStep === 2 && (
+              <div className="space-y-2">
+                <div className={`pes-field${signupErrField === (role === "school" ? "schoolMobile" : "parentMobile") ? " err" : ""}`}>
+                  <Phone className="ic h-4 w-4" />
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    value={role === "school" ? schoolMobile : parentMobile}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, "").slice(0, 10);
+                      if (role === "school") setSchoolMobile(v);
+                      else setParentMobile(v);
+                    }}
+                    placeholder="10-digit mobile number *"
+                  />
+                </div>
+
+                <div className={`pes-field${signupErrField === "suEmail" || emailExistsWarning ? " err" : ""}`}>
+                  <Mail className="ic h-4 w-4" />
+                  <input
+                    type="email"
+                    value={activeSuEmail}
+                    onChange={(e) => {
+                      setActiveSuEmail(e.target.value);
+                      if (emailExistsWarning) setEmailExistsWarning("");
+                    }}
+                    onBlur={async () => {
+                      const val = activeSuEmail.trim();
+                      if (!val || !val.includes("@")) return;
+                      try {
+                        const r = await portalApi<{ exists: boolean }>(`/portal/auth/check-email?email=${encodeURIComponent(val)}`);
+                        setEmailExistsWarning(r.exists ? "This email is already registered! Please login instead." : "");
+                      } catch {}
+                    }}
+                    placeholder={role === "school" ? "Official institution email *" : "Email address *"}
+                  />
+                </div>
+                {emailExistsWarning && <p className="text-[11px] font-bold text-rose-600 px-1">{emailExistsWarning}</p>}
+
                 <div className="pes-cap">
                   <div
                     className="q"
                     dangerouslySetInnerHTML={{
-                      __html:
-                        captchaLoading
-                          ? "<span style='font-size:12px;color:#4a1272'>Loading...</span>"
-                          : captcha?.svg || "<span style='font-size:11px;color:#dc2626'>Tap Refresh</span>",
+                      __html: captchaLoading
+                        ? "<span style='font-size:12px;color:#4a1272'>Loading...</span>"
+                        : captcha?.svg || "<span style='font-size:11px;color:#dc2626'>Tap Refresh</span>",
                     }}
                   />
                   <div className={`pes-field${signupErrField === "suCaptcha" ? " err" : ""}`}>
@@ -1101,9 +1275,6 @@ export default function PortalAuthCard({
                       type="text"
                       maxLength={6}
                       autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
                       value={signupCaptchaAnswer}
                       onChange={(e) => {
                         setSignupCaptchaAnswer(e.target.value.replace(/\s+/g, "").toUpperCase());
@@ -1116,120 +1287,65 @@ export default function PortalAuthCard({
                     {captchaLoading ? "..." : "Refresh"}
                   </button>
                 </div>
-                {captchaError && (
-                  <p className="text-[11px] font-bold text-rose-600 mb-2 px-1">{captchaError}</p>
-                )}
+                {captchaError && <p className="text-[11px] font-bold text-rose-600 px-1">{captchaError}</p>}
 
-                {/* Email + Send OTP */}
-                <div className="flex gap-2 items-center mb-1">
-                  <div className={`pes-field flex-1 !mb-0${signupErrField === "suEmail" || emailExistsWarning ? " err" : ""}`}>
-                    <Mail className="ic h-4 w-4" />
-                    <input
-                      type="email"
-                      value={activeSuEmail}
-                      onChange={(e) => {
-                        setActiveSuEmail(e.target.value);
-                        if (emailExistsWarning) setEmailExistsWarning("");
-                      }}
-                      onBlur={async () => {
-                        const val = activeSuEmail.trim();
-                        if (!val || !val.includes("@")) return;
-                        try {
-                          const r = await portalApi<{ exists: boolean }>(`/portal/auth/check-email?email=${encodeURIComponent(val)}`);
-                          if (r.exists) {
-                            setEmailExistsWarning("This email is already registered! Please login instead.");
-                          } else {
-                            setEmailExistsWarning("");
-                          }
-                        } catch {
-                          // ignore network error
-                        }
-                      }}
-                      placeholder={role === "school" ? "Official institution email *" : "Email address *"}
-                    />
-                  </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => { setSignupMsg({ text: "" }); setRegStep(1); }}
+                    className="h-[44px] rounded-full border border-[#d9cce8] px-4 text-xs font-bold text-[#4a1272]"
+                  >
+                    &larr; Back
+                  </button>
                   <button
                     type="button"
                     onClick={handleSendSignupOtp}
-                    disabled={sendingOtp || otpCountdown > 0 || Boolean(emailExistsWarning)}
-                    className="h-[44px] shrink-0 rounded-full bg-[#4a1272] px-4 text-xs font-bold text-white hover:bg-[#6b21a8] transition disabled:opacity-50"
+                    disabled={sendingOtp || Boolean(emailExistsWarning)}
+                    className="pes-btn flex-1 !mt-0"
                   >
-                    {sendingOtp ? "..." : otpCountdown > 0 ? `${otpCountdown}s` : otpSent ? "Resend" : "Send OTP"}
+                    <span>{sendingOtp ? "Sending OTP..." : "Next: Send Email OTP →"}</span>
                   </button>
                 </div>
-                {emailExistsWarning && (
-                  <p className="text-[11px] font-bold text-rose-600 mb-2 px-1">{emailExistsWarning}</p>
-                )}
+              </div>
+            )}
 
-                {/* 6-Digit OTP Verification */}
-                {otpSent && (
-                  <div className="flex gap-2 items-center mb-2">
-                    <div className={`pes-field no-ic flex-1 !mb-0${signupErrField === "otpCode" ? " err" : ""}`}>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        placeholder="Enter 6-digit OTP"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleVerifySignupOtp}
-                      disabled={verifyingOtp}
-                      className="h-[44px] shrink-0 rounded-full bg-[#ea580c] px-4 text-xs font-bold text-white hover:brightness-110 transition"
-                    >
-                      {verifyingOtp ? "..." : "Verify OTP"}
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              /* AFTER OTP VERIFIED -> SHOW PASSWORD CREATION */
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>Verified: {activeSuEmail}</span>
+            {regStep === 3 && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-[#e3d9f0] bg-[#faf5ff] p-3 text-xs text-[#4a1272]">
+                  Enter the 6-digit verification OTP sent to <strong>{activeSuEmail}</strong>.
                 </div>
-
-                <div className={`pes-field${signupErrField === "suPw" ? " err" : ""}`}>
-                  <Lock className="ic h-[18px] w-[18px]" />
+                <div className={`pes-field no-ic${signupErrField === "otpCode" ? " err" : ""}`}>
                   <input
-                    type={showSuPw ? "text" : "password"}
-                    value={activePw}
-                    onChange={(e) =>
-                      role === "school" ? setSchoolPassword(e.target.value) : setParentPassword(e.target.value)
-                    }
-                    placeholder="Create password (min 6 characters)"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    className="text-center tracking-[0.45em] font-extrabold"
                   />
-                  <button type="button" className="pes-eye" onClick={() => setShowSuPw((s) => !s)}>
-                    {showSuPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </div>
+                <div className="flex items-center justify-between text-xs px-1">
+                  <button type="button" className="pes-link" onClick={() => setRegStep(2)}>
+                    &larr; Change Email
+                  </button>
+                  <button
+                    type="button"
+                    className="pes-link"
+                    disabled={sendingOtp || otpCountdown > 0}
+                    onClick={handleSendSignupOtp}
+                  >
+                    {otpCountdown > 0 ? `Resend in ${otpCountdown}s` : "Resend OTP"}
                   </button>
                 </div>
-
-                <div className="pes-meter" data-s={strength.score}>
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <span>{strength.label}</span>
-                </div>
-
                 <button
                   type="submit"
                   className={`pes-btn${signupStatus === "done" ? " done" : ""}`}
-                  disabled={signupStatus === "loading"}
+                  disabled={signupStatus === "loading" || otpCode.trim().length !== 6}
                 >
                   {signupStatus === "loading" && <span className="pes-spin" />}
-                  {signupStatus === "done" && <CheckCircle2 className="h-4 w-4" />}
                   <span>
-                    {signupStatus === "loading"
-                      ? "Creating account..."
-                      : signupStatus === "done"
-                        ? "Account created"
-                        : role === "school"
-                          ? "Submit Owner Profile"
-                          : "Create Parent Account"}
+                    {signupStatus === "loading" ? "Verifying OTP..." : "Verify OTP & Complete Registration"}
                   </span>
                 </button>
               </div>
@@ -1239,6 +1355,7 @@ export default function PortalAuthCard({
               {signupMsg.text}
             </div>
           </form>
+          )}
 
           <p className="pes-m-switch">
             Already registered?{" "}

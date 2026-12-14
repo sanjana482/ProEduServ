@@ -49,6 +49,7 @@ async function request(
     method,
     headers,
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+    credentials: "include",
     cache: "no-store",
   });
 

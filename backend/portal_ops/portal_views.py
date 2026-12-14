@@ -21,6 +21,13 @@ from .models import (
     PortalAccount,
     Subscription,
 )
+from .view_counter import (
+    MAX_IP_DAILY_LIMIT,
+    MIN_IP_DAILY_LIMIT,
+    attach_vid_cookie,
+    get_view_settings_obj,
+    record_unique_view,
+)
 from .services import ensure_defaults, log_audit, notify_user, resolve_institution, resolve_linked_institution, send_email
 
 
@@ -72,26 +79,42 @@ def _notify_school_owners(institution_id, institution_name, title, body="", noti
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def portal_schools_search(request):
+    from django.db.models import Case, IntegerField, Value, When
+
     q = (request.GET.get("q") or "").strip()
     if len(q) < 2:
         return Response({"data": []})
+    rel_expr = Case(
+        When(name__iexact=q, then=Value(0)),
+        When(name__istartswith=q, then=Value(1)),
+        When(name__icontains=q, then=Value(2)),
+        When(city__istartswith=q, then=Value(3)),
+        default=Value(4),
+        output_field=IntegerField(),
+    )
     cols = list(
-        College.objects.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))[:10]
-        .values("id", "name", "slug", "city", "state", "institution_type")
+        College.objects.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))
+        .annotate(_rel=rel_expr)
+        .order_by("_rel", "name")[:15]
+        .values("id", "name", "slug", "city", "state", "institution_type", "_rel")
     )
     bss = list(
-        BoardingSchool.objects.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))[:10]
-        .values("id", "name", "slug", "city", "state", "boards")
+        BoardingSchool.objects.filter(Q(name__icontains=q) | Q(city__icontains=q) | Q(state__icontains=q))
+        .annotate(_rel=rel_expr)
+        .order_by("_rel", "name")[:15]
+        .values("id", "name", "slug", "city", "state", "boards", "_rel")
     )
     out = [
-        {"schoolId": c["id"], "id": c["id"], "kind": "college", "name": c["name"], "slug": c["slug"], "city": c["city"], "state": c["state"], "board": c["institution_type"] or "College"}
+        {"schoolId": c["id"], "id": c["id"], "kind": "college", "name": c["name"], "slug": c["slug"], "city": c["city"], "state": c["state"], "board": c["institution_type"] or "College", "_rel": c["_rel"]}
         for c in cols
     ] + [
-        {"schoolId": b["id"], "id": b["id"], "kind": "boarding_school", "name": b["name"], "slug": b["slug"], "city": b["city"], "state": b["state"], "board": ", ".join(b["boards"] or ["CBSE"])}
+        {"schoolId": b["id"], "id": b["id"], "kind": "boarding_school", "name": b["name"], "slug": b["slug"], "city": b["city"], "state": b["state"], "board": ", ".join(b["boards"] or ["CBSE"]), "_rel": b["_rel"]}
         for b in bss
     ]
-    return Response({"data": out[:15]})
-
+    out.sort(key=lambda x: (x.get("_rel", 4), (x.get("name") or "").lower()))
+    for row in out:
+        row.pop("_rel", None)
+    return Response({"data": out[:25]})
 
 @api_view(["GET", "PUT"])
 @permission_classes([IsAuthenticated])
@@ -521,19 +544,52 @@ def portal_school_save_profile(request):
     acc = _get_account(request.user)
     if not acc:
         return Response({"error": "Account not found."}, status=404)
+    if acc.status != "approved":
+        return Response({"error": "Your Owner Profile is pending Admin approval."}, status=403)
+
+    owner_email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    otp_ok, otp_err = _verify_school_action_otp(
+        owner_email,
+        "school_edit",
+        otp_code=request.data.get("otpCode") or request.data.get("otp") or "",
+        consume=True,
+    )
+    if not otp_ok:
+        return Response({"error": otp_err, "code": "OTP_REQUIRED"}, status=400)
+
+    clean_payload = {k: v for k, v in dict(request.data).items() if k not in ("otp", "otpCode")}
+    inst_obj, _kind = resolve_linked_institution(acc)
+    diff_html, changed_count, old_snap = _build_pe_diff_html(inst_obj, clean_payload)
+
     PendingChangeRequest.objects.create(
         owner=acc,
         institution_id=acc.linked_school_id,
         request_type="profile_edit",
         title=f"Profile Update: {acc.institution_name}",
-        old_data={},
-        new_data=dict(request.data),
+        old_data=old_snap,
+        new_data=clean_payload,
         status="pending",
     )
     acc.edit_approval_status = "pending"
     acc.save()
     notify_user("", f"Profile Edit Pending Approval: {acc.institution_name}", f"Submitted by {acc.full_name}", "approval", "/super-admin")
-    return Response({"ok": True, "message": "Changes saved and submitted for Super Admin approval before going live."})
+    send_email(
+        "school_edit_submitted",
+        "school",
+        {"name": acc.full_name, "email": owner_email, "institution": acc.institution_name, "changed_count": changed_count},
+    )
+    send_email(
+        "school_edit_submitted",
+        "admin",
+        {
+            "name": acc.full_name,
+            "user_email": owner_email,
+            "institution": acc.institution_name,
+            "changed_count": changed_count,
+            "diff_html": diff_html,
+        },
+    )
+    return Response({"ok": True, "message": "OTP verified! Changes submitted for Super Admin approval before going live."})
 
 
 @api_view(["POST"])
@@ -556,6 +612,15 @@ def portal_school_subscribe(request):
     plan = Plan.objects.filter(id=request.data.get("planId")).first()
     if not acc or not plan:
         return Response({"error": "Invalid plan or account."}, status=400)
+    owner_email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    otp_ok, otp_err = _verify_school_action_otp(
+        owner_email,
+        "plan_payment",
+        otp_code=request.data.get("otpCode") or request.data.get("otp") or "",
+        consume=True,
+    )
+    if not otp_ok:
+        return Response({"error": otp_err, "code": "OTP_REQUIRED"}, status=400)
     sub = Subscription.objects.create(
         owner_name=acc.full_name,
         owner_email=acc.email,
@@ -743,13 +808,71 @@ def public_blog_track_view(request, slug):
     b = ContentItem.objects.filter(content_type="blog", slug=slug, status="published").first()
     if not b:
         return Response({"error": "Blog post not found."}, status=404)
-    ContentItem.objects.filter(pk=b.pk).update(view_count=F("view_count") + 1)
+
+    def _inc():
+        ContentItem.objects.filter(pk=b.pk).update(view_count=F("view_count") + 1)
+
+    counted, reason, vid = record_unique_view(request, "blog", b.pk, _inc)
     b.refresh_from_db(fields=["view_count", "extra_views"])
-    return Response(
+    resp = Response(
         {
+            "counted": counted,
+            "reason": reason,
             "views": b.total_views,
             "view_count": int(b.view_count or 0),
             "extra_views": int(b.extra_views or 0),
+        }
+    )
+    return attach_vid_cookie(resp, request, vid)
+
+
+@api_view(["GET", "POST", "PUT"])
+@permission_classes([IsAuthenticated])
+def superadmin_view_count_settings(request):
+    if not (request.user and request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff)):
+        return Response({"error": "Admin access required."}, status=403)
+
+    cfg = get_view_settings_obj()
+    if request.method == "GET":
+        return Response(
+            {
+                "ip_daily_limit": int(cfg.ip_daily_limit),
+                "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
+                "updated_by": cfg.updated_by or "",
+                "min_limit": MIN_IP_DAILY_LIMIT,
+                "max_limit": MAX_IP_DAILY_LIMIT,
+            }
+        )
+
+    raw = (request.data or {}).get("ip_daily_limit")
+    if isinstance(raw, bool) or raw is None or str(raw).strip() == "":
+        return Response({"error": f"Please enter a whole number between {MIN_IP_DAILY_LIMIT} and {MAX_IP_DAILY_LIMIT}."}, status=400)
+    try:
+        if isinstance(raw, float) and not raw.is_integer():
+            raise ValueError()
+        val = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return Response({"error": f"Please enter a whole number between {MIN_IP_DAILY_LIMIT} and {MAX_IP_DAILY_LIMIT}."}, status=400)
+
+    if val < MIN_IP_DAILY_LIMIT or val > MAX_IP_DAILY_LIMIT:
+        return Response(
+            {"error": f"IP daily limit must be between {MIN_IP_DAILY_LIMIT} and {MAX_IP_DAILY_LIMIT}."},
+            status=400,
+        )
+
+    old_val = int(cfg.ip_daily_limit)
+    cfg.ip_daily_limit = val
+    cfg.updated_by = (request.user.email or request.user.username or "admin")[:150]
+    cfg.save(update_fields=["ip_daily_limit", "updated_by", "updated_at"])
+    log_audit(request, "settings", "edit", cfg.pk, "view_count_settings", {"ip_daily_limit": old_val}, {"ip_daily_limit": val})
+    return Response(
+        {
+            "ok": True,
+            "ip_daily_limit": int(cfg.ip_daily_limit),
+            "updated_at": cfg.updated_at.isoformat() if cfg.updated_at else None,
+            "updated_by": cfg.updated_by or "",
+            "min_limit": MIN_IP_DAILY_LIMIT,
+            "max_limit": MAX_IP_DAILY_LIMIT,
         }
     )
 
@@ -1105,3 +1228,230 @@ def public_listing_seo(request):
             "visibility": visibility,
         }
     )
+
+
+def _verify_school_action_otp(email: str, purpose: str, otp_code: str = "", consume: bool = True) -> tuple[bool, str]:
+    """Verify server-side 6-digit Email OTP for School Details Edit or Plan Payment."""
+    from .models import OtpChallenge
+    email_norm = (email or "").strip().lower()
+    code_norm = "".join(ch for ch in str(otp_code or "") if ch.isdigit())
+    if not email_norm:
+        return False, "Registered email address not found on your account."
+    cutoff = timezone.now() - timedelta(minutes=15)
+    qs = OtpChallenge.objects.filter(email__iexact=email_norm, purpose=purpose, created_at__gte=cutoff).order_by("-created_at")
+    otp = qs.filter(code=code_norm).first() if code_norm else qs.filter(is_verified=True).first()
+    if not otp:
+        return False, "Please request and verify the 6-digit Email OTP sent to your official email first."
+    if otp.expires_at <= timezone.now():
+        return False, "Your OTP has expired. Please request a fresh 6-digit OTP."
+    if otp.attempts >= 5:
+        return False, "Maximum OTP attempts reached. Please request a fresh OTP."
+    if consume:
+        otp.is_verified = True
+        otp.expires_at = timezone.now() - timedelta(seconds=1)
+        otp.save(update_fields=["is_verified", "expires_at"])
+    elif not otp.is_verified:
+        otp.is_verified = True
+        otp.save(update_fields=["is_verified"])
+    return True, ""
+
+
+def _build_pe_diff_html(inst_obj, new_data: dict) -> tuple[str, int, dict]:
+    """Compute HTML-escaped Old vs New diff table + old_data dict for Admin review email."""
+    import html as _html_mod
+    field_map = [
+        ("Institution Name", "name", "name"),
+        ("City", "city", "city"),
+        ("State", "state", "state"),
+        ("Address", "address", "address"),
+        ("Board / Affiliation", "board", "board"),
+        ("Type", "type", "school_type"),
+        ("Phone", "phone", "phone"),
+        ("Email", "email", "email"),
+        ("Website", "website", "website"),
+        ("About / Description", "about", "description"),
+        ("Fee Min", "feeMin", "min_fee_inr"),
+        ("Fee Max", "feeMax", "max_fee_inr"),
+        ("Facilities", "facilities", "facilities"),
+        ("Cover Image", "image", "image_url"),
+        ("Logo URL", "logoUrl", "logo_url"),
+    ]
+    rows = []
+    old_snap = {}
+    for label, key, attr in field_map:
+        if key not in new_data or new_data.get(key) is None:
+            continue
+        new_raw = new_data.get(key)
+        old_raw = getattr(inst_obj, attr, "") if inst_obj else ""
+        old_snap[key] = old_raw
+        new_str = (", ".join(str(x) for x in new_raw) if isinstance(new_raw, list) else str(new_raw or "").strip())[:260]
+        old_str = (", ".join(str(x) for x in old_raw) if isinstance(old_raw, list) else str(old_raw or "").strip())[:260]
+        if new_str == old_str:
+            continue
+        rows.append(
+            "<tr>"
+            f'<td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#430d6e;font-size:12px;">{_html_mod.escape(label)}</td>'
+            f'<td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:12px;text-decoration:line-through;">{_html_mod.escape(old_str or "—")}</td>'
+            f'<td style="padding:8px 10px;border-bottom:1px solid #e2e8f0;color:#047857;font-weight:700;font-size:12px;">{_html_mod.escape(new_str or "—")}</td>'
+            "</tr>"
+        )
+    if not rows:
+        rows.append('<tr><td colspan="3" style="padding:10px;font-size:12px;color:#475569;">Owner submitted institution profile updates for review.</td></tr>')
+    table = (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="margin:14px 0;border:1px solid #e2d5f5;border-radius:10px;border-collapse:separate;overflow:hidden;background:#ffffff;">'
+        '<thead><tr style="background:#faf5ff;">'
+        '<th align="left" style="padding:8px 10px;font-size:11px;color:#430d6e;text-transform:uppercase;">Field</th>'
+        '<th align="left" style="padding:8px 10px;font-size:11px;color:#64748b;text-transform:uppercase;">Before</th>'
+        '<th align="left" style="padding:8px 10px;font-size:11px;color:#047857;text-transform:uppercase;">Requested Change</th>'
+        '</tr></thead><tbody>'
+        + "".join(rows)
+        + "</tbody></table>"
+    )
+    return table, len(rows), old_snap
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_send_action_otp(request):
+    """Send 6-digit Email OTP to authenticated School/Institution Owner before editing details or opening plan payment."""
+    import random as _rand
+    from .models import OtpChallenge
+    acc = _get_account(request.user)
+    if not acc:
+        return Response({"error": "School owner account not found."}, status=403)
+    purpose = (request.data.get("purpose") or "school_edit").strip().lower()
+    if purpose not in ("school_edit", "plan_payment", "school_delete"):
+        purpose = "school_edit"
+
+    email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    if not email or "@" not in email:
+        return Response({"error": "No official email address linked to your account."}, status=400)
+
+    code = f"{_rand.randint(100000, 999999)}"
+    OtpChallenge.objects.filter(email__iexact=email, purpose=purpose, is_verified=False).delete()
+    OtpChallenge.objects.create(
+        email=email,
+        code=code,
+        purpose=purpose,
+        expires_at=timezone.now() + timedelta(minutes=10),
+    )
+
+    action_label = "Edit Institution Details" if purpose == "school_edit" else "Activate / Pay for Plan"
+    ok, _info = send_email(
+        "action_otp",
+        "school",
+        {
+            "name": acc.full_name or "Institution Partner",
+            "email": email,
+            "institution": acc.institution_name or "Your Institution",
+            "action_label": action_label,
+            "otp": code,
+        },
+    )
+    masked = email
+    if "@" in email:
+        u, dom = email.split("@", 1)
+        masked = f"{u[:2]}***@{dom}" if len(u) > 2 else f"***@{dom}"
+    resp = {
+        "ok": True,
+        "emailSent": bool(ok),
+        "maskedEmail": masked,
+        "message": f"6-digit verification OTP sent to {masked} for {action_label}.",
+    }
+    from django.conf import settings as _dj_settings
+    if not ok and getattr(_dj_settings, "DEBUG", False):
+        resp["devOtpPreview"] = code
+        resp["message"] = f"Verification OTP generated for {masked} (Local Dev Code: {code})."
+    return Response(resp)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_verify_action_otp(request):
+    """Verify 6-digit OTP before opening Plan Payment modal (or submitting profile edits)."""
+    acc = _get_account(request.user)
+    if not acc:
+        return Response({"error": "School owner account not found."}, status=403)
+    purpose = (request.data.get("purpose") or "plan_payment").strip().lower()
+    if purpose not in ("school_edit", "plan_payment", "school_delete"):
+        purpose = "plan_payment"
+    otp_code = str(request.data.get("otpCode") or request.data.get("otp") or "").strip()
+    if len("".join(ch for ch in otp_code if ch.isdigit())) != 6:
+        return Response({"error": "Please enter the 6-digit verification OTP."}, status=400)
+
+    email = (acc.email or (request.user.email if request.user else "") or "").strip().lower()
+    ok, err = _verify_school_action_otp(email, purpose, otp_code=otp_code, consume=False)
+    if not ok:
+        return Response({"error": err}, status=400)
+    return Response({"ok": True, "verified": True, "message": "OTP verified successfully."})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def portal_school_request_delete(request):
+    """
+    Institution Owner requests deletion of their linked institution.
+    Requires 6-digit Email OTP (`purpose="school_delete"`) AND Super Admin approval before deletion.
+    """
+    acc = _get_account(request.user)
+    if not acc or acc.role != "school":
+        return Response({"error": "Institution owner account not found."}, status=404)
+    if acc.status != "approved":
+        return Response({"error": "Your owner profile must be approved first."}, status=403)
+
+    d = request.data
+    otp_code = (d.get("otpCode") or d.get("otp") or "").strip()
+    reason = (d.get("reason") or "").strip()[:500] or "Requested by Institution Owner"
+
+    if not otp_code:
+        return Response({"error": "Email OTP verification is required to request deletion.", "code": "OTP_REQUIRED"}, status=400)
+    ok_otp, otp_err = _verify_school_action_otp(acc.email, "school_delete", otp_code, consume=True)
+    if not ok_otp:
+        return Response({"error": otp_err, "code": "INVALID_OTP"}, status=400)
+
+    inst_obj, inst_kind = resolve_linked_institution(acc)
+    inst_id = inst_obj.id if inst_obj else acc.linked_school_id
+    inst_name = (inst_obj.name if inst_obj else acc.institution_name) or "Linked Institution"
+    if not inst_obj and not inst_id:
+        return Response({"error": "No linked institution found to delete."}, status=404)
+
+    PendingChangeRequest.objects.create(
+        owner=acc,
+        request_type="school_delete",
+        institution_id=inst_id,
+        institution_kind=inst_kind or "college",
+        title=f"Delete Request: {inst_name}",
+        old_data={"name": inst_name, "city": getattr(inst_obj, "city", acc.city or "")},
+        new_data={
+            "reason": reason,
+            "institutionName": inst_name,
+            "institutionId": inst_id,
+            "institutionKind": inst_kind or "college",
+        },
+        status="pending",
+    )
+    acc.edit_approval_status = "pending"
+    acc.save(update_fields=["edit_approval_status"])
+
+    try:
+        from .services import ensure_workflow_email_templates
+        ensure_workflow_email_templates()
+        send_email(
+            "admin_school_delete_request",
+            "admin",
+            {
+                "owner_name": acc.full_name or acc.email,
+                "owner_email": acc.email,
+                "institution": inst_name,
+                "reason": reason,
+            },
+        )
+    except Exception:
+        pass
+
+    return Response({
+        "ok": True,
+        "message": f"OTP verified! Deletion request for '{inst_name}' has been submitted for Super Admin approval.",
+        "deletePending": True,
+    })
