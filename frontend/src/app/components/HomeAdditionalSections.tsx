@@ -62,7 +62,7 @@ export default function HomeAdditionalSections() {
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
     let active = true;
-    fetch(`${apiBase}/featured-showcase/?category=${encodeURIComponent(selectedCategory)}`, { cache: "no-store" })
+    fetch(`${apiBase}/featured-showcase/?section=all`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && data && Array.isArray(data.recommended)) {

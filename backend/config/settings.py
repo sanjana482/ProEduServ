@@ -114,6 +114,7 @@ for _extra in [
     "https://proeduserv.in",
     "https://www.proeduserv.in",
     "https://proeduserv.vercel.app",
+    "https://pro-edu-serv-one.vercel.app",
 ]:
     if _extra not in CORS_ALLOWED_ORIGINS:
         CORS_ALLOWED_ORIGINS.append(_extra)

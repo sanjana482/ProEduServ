@@ -938,7 +938,7 @@ def serialize_showcase_item(request, item):
     if not obj:
         return None
     rating = obj.manual_rating if obj.manual_rating is not None else obj.rating
-    desc = (obj.description or "").strip()
+    desc = (getattr(obj, "description", None) or getattr(obj, "short_description", None) or "").strip()
     if len(desc) > 240:
         desc = desc[:240].rsplit(" ", 1)[0] + "…"
     slug = obj.slug or ""
@@ -952,7 +952,7 @@ def serialize_showcase_item(request, item):
         "reviews": int(obj.extra_reviews or 0),
         "views": int(obj.view_count or 0) + int(obj.extra_views or 0),
         "badge": item.badge,
-        "highlight": item.highlight_text,
+        "highlight": getattr(item, "highlight_text", "") or "",
         "kind": "boarding_school" if is_school else "college",
         "section": item.section,
         "category": {"boarding_school": "Boarding School", "management": "Management", "engineering": "Engineering"}.get(item.section, "Featured"),
@@ -989,11 +989,17 @@ def public_featured_showcase(request):
         .select_related("college", "boarding_school")
         .order_by("order", "-created_at")[:100]
     )
-    rec_qs = (
+    rec_qs = list(
         RecommendedInstitution.objects.filter(**rec_filter)
         .select_related("college", "boarding_school")
-        .order_by("order", "-created_at")[:8]
+        .order_by("order", "-created_at")[:12]
     )
+    if not rec_qs and sec != "all":
+        rec_qs = list(
+            RecommendedInstitution.objects.filter(is_active=True)
+            .select_related("college", "boarding_school")
+            .order_by("order", "-created_at")[:12]
+        )
 
     feat_items = [x for x in (serialize_showcase_item(request, i) for i in feat_qs) if x]
     if not feat_items:
