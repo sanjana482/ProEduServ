@@ -970,6 +970,14 @@ def serialize_showcase_item(request, item):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def _safe_serialize_showcase(request, item):
+    try:
+        return serialize_showcase_item(request, item)
+    except Exception as exc:
+        print(f'[ProEduServ showcase serialize err] {exc}')
+        return None
+
+
 def public_featured_showcase(request):
     cat = (request.GET.get("category") or "").lower()
     explicit = (request.GET.get("section") or "").strip().lower()
@@ -1001,7 +1009,7 @@ def public_featured_showcase(request):
             .order_by("order", "-created_at")[:12]
         )
 
-    feat_items = [x for x in (serialize_showcase_item(request, i) for i in feat_qs) if x]
+    feat_items = [x for x in (_safe_serialize_showcase(request, i) for i in feat_qs) if x]
     if not feat_items:
         # Auto-fallback from live College & BoardingSchool records when FeaturedInstitution is empty
         if sec in ("all", "engineering"):
@@ -1060,7 +1068,7 @@ def public_featured_showcase(request):
         {
             "section": sec,
             "featured": feat_items,
-            "recommended": [x for x in (serialize_showcase_item(request, i) for i in rec_qs) if x],
+            "recommended": [x for x in (_safe_serialize_showcase(request, i) for i in rec_qs) if x],
         }
     )
 

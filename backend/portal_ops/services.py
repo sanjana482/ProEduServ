@@ -195,6 +195,22 @@ def apply_email_logo(html_body: str, logo_url: str = "") -> str:
     return out
 
 
+def _html_to_plain_text(html_body: str, fallback: str = "") -> str:
+    import html as _html_mod
+    raw = str(html_body or "")
+    if not raw:
+        return str(fallback or "")
+    cleaned = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
+    cleaned = re.sub(r"(?i)<br\s*/?>", "\n", cleaned)
+    cleaned = re.sub(r"(?i)</(p|div|tr|li|h[1-6]|table)>", "\n", cleaned)
+    cleaned = re.sub(r"(?i)<li[^>]*>", "• ", cleaned)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    cleaned = _html_mod.unescape(cleaned)
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in cleaned.splitlines()]
+    text = "\n".join([ln for ln in lines if ln])
+    return text or str(fallback or "")
+
+
 def _apply_site_url(html_body: str, site_url: str) -> str:
     if not html_body:
         return html_body
@@ -296,20 +312,30 @@ def _send_via_https_provider(
 
     if brevo_key:
         custom_from = (from_email or "").strip()
-        if custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
+        env_brevo_sender = os.getenv("BREVO_SENDER_EMAIL", "").strip()
+        _free_domains = ("@gmail.com", "@yahoo.com", "@outlook.com", "@hotmail.com")
+        _env_is_verified_domain = bool(env_brevo_sender and "@" in env_brevo_sender and not env_brevo_sender.lower().endswith(_free_domains))
+        if _env_is_verified_domain and (not custom_from or custom_from.lower() in ("noreply@proeduserv.com", "noreply@proeduserv.in") or custom_from.lower().endswith(_free_domains)):
+            sender_email = env_brevo_sender
+        elif custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
             sender_email = custom_from
         else:
             sender_email = (
-                os.getenv("BREVO_SENDER_EMAIL", "").strip()
+                env_brevo_sender
                 or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
                 or os.getenv("EMAIL_HOST_USER", "").strip()
                 or custom_from
                 or "noreply@proeduserv.com"
             )
+        reply_to_email = (
+            (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
+            or sender_email
+        )
         ok, info = _http_post_json(
             "https://api.brevo.com/v3/smtp/email",
             {
                 "sender": {"name": from_name or "ProEduServ", "email": sender_email},
+                "replyTo": {"name": from_name or "ProEduServ", "email": reply_to_email},
                 "to": [{"email": recipient}],
                 "subject": subject,
                 "htmlContent": body_html or f"<p>{plain_text}</p>",
@@ -327,19 +353,29 @@ def _send_via_https_provider(
 
     if resend_key:
         custom_from = (from_email or "").strip()
-        if custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
+        env_resend_sender = os.getenv("RESEND_FROM_EMAIL", "").strip()
+        _free_domains_r = ("@gmail.com", "@yahoo.com", "@outlook.com", "@hotmail.com")
+        _env_r_domain = bool(env_resend_sender and "@" in env_resend_sender and not env_resend_sender.lower().endswith(_free_domains_r))
+        if _env_r_domain and (not custom_from or custom_from.lower() in ("noreply@proeduserv.com", "noreply@proeduserv.in") or custom_from.lower().endswith(_free_domains_r)):
+            sender_email = env_resend_sender
+        elif custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in"):
             sender_email = custom_from
         else:
             sender_email = (
-                os.getenv("RESEND_FROM_EMAIL", "").strip()
+                env_resend_sender
                 or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
                 or "onboarding@resend.dev"
             )
+        resend_reply_to = (
+            (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
+            or sender_email
+        )
         formatted = f"{from_name} <{sender_email}>" if "<" not in sender_email else sender_email
         ok, info = _http_post_json(
             "https://api.resend.com/emails",
             {
                 "from": formatted,
+                "reply_to": resend_reply_to,
                 "to": [recipient],
                 "subject": subject,
                 "html": body_html or f"<p>{plain_text}</p>",
@@ -363,6 +399,7 @@ def _send_via_https_provider(
             "text": plain_text,
             "from_name": from_name or "ProEduServ",
             "from_email": (from_email or "").strip(),
+            "reply_to": (from_email or "").strip(),
             "secret": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
         }
         ok, info = _http_post_json(webhook_url, payload, {}, timeout=15.0)
@@ -400,11 +437,15 @@ def _send_smtp_ipv4(
     body_html: str,
     timeout: float = 8.0,
 ) -> None:
+    from email.utils import formatdate, make_msgid
+    _reply_addr = formatted_from.split("<", 1)[1].split(">", 1)[0].strip() if "<" in formatted_from else formatted_from
     msg = EmailMultiAlternatives(
         subject=subject,
         body=plain_text,
         from_email=formatted_from,
         to=[recipient],
+        reply_to=[_reply_addr] if "@" in _reply_addr else None,
+        headers={"Date": formatdate(localtime=True), "Message-ID": make_msgid(domain=_reply_addr.split("@")[-1] if "@" in _reply_addr else "proeduserv.com")},
     )
     msg.attach_alternative(body_html, "text/html")
     raw_bytes = msg.message().as_bytes()
@@ -475,9 +516,8 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         EmailLog.objects.create(recipient="unknown@missing.local", subject=subject, template_slug=template_slug, status="failed", error_message="Missing recipient email")
         return False, "Missing recipient email"
 
-    body_html = apply_email_logo(body_html or "", addrs.get("logo_url", ""))
-    plain_text = re.sub(r"<[^>]+>", " ", body_html or "")
-    plain_text = re.sub(r"\s+", " ", plain_text).strip() or subject
+    body_html = _apply_site_url(apply_email_logo(body_html or "", addrs.get("logo_url", "")), addrs.get("site_url", "https://pro-edu-serv-one.vercel.app"))
+    plain_text = _html_to_plain_text(body_html or "", subject)
 
     # 1. Try HTTPS Port 443 provider first (Brevo / Resend / Google Apps Script Webhook)
     https_result = _send_via_https_provider(
@@ -1339,8 +1379,7 @@ def ensure_workflow_email_templates():
                 "name": name,
                 "subject": subj,
                 "body_html": body,
-                "placeholders": phs,
-                "is_active": True,
+                "variables": phs,
             },
         )
 
@@ -1356,6 +1395,11 @@ def send_email(event: str, receiver_type: str, data: dict | None = None) -> tupl
     ensure_defaults()
     ensure_workflow_email_templates()
     payload = dict(data or {})
+    _su = get_superadmin_email_addresses().get("site_url", "https://pro-edu-serv-one.vercel.app").rstrip("/")
+    payload.setdefault("site_url", _su)
+    payload.setdefault("login_url", f"{_su}/login")
+    payload.setdefault("dashboard_url", f"{_su}/school")
+    payload.setdefault("admin_url", f"{_su}/super-admin")
     ev = (event or "").strip().lower()
     rt = (receiver_type or "").strip().lower()
     addrs = get_superadmin_email_addresses()

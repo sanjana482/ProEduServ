@@ -67,21 +67,57 @@ export function ListingSeoAndTopBlock({
       })
       .catch(() => {});
 
+    const normListingFeat = (row: any) => {
+      const isSchool = Boolean(row?.boarding_school_data || row?.boarding_school);
+      const obj = isSchool ? row?.boarding_school_data : row?.college_data;
+      if (!obj) return null;
+      const slug = obj.slug || "";
+      return {
+        id: obj.id,
+        name: obj.name,
+        slug,
+        city: obj.city || "",
+        state: obj.state || "",
+        rating: Number(obj.effective_rating ?? obj.manual_rating ?? obj.rating ?? 4.5),
+        badge: row.badge || "Featured",
+        section: row.section || (isSchool ? "boarding_school" : "management"),
+        link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
+      };
+    };
+    const cmsPicked = (cms?.featured?.items || []).filter((it: any) => {
+      const catText = `${it.category || ""} ${it.badge || ""} ${it.link || ""}`.toLowerCase();
+      if (kind === "boarding_school") return catText.includes("boarding") || catText.includes("school");
+      if (kind === "management") return catText.includes("management") || catText.includes("mba");
+      return catText.includes("engineering") || catText.includes("b.tech") || catText.includes("college");
+    });
     aqApi
       .get("/featured-showcase/", { params: { section: kind } })
       .then((res) => {
         if (!alive) return;
         const apiFeat = Array.isArray(res.data?.featured) ? res.data.featured : [];
-        const cmsPicked = (cms?.featured?.items || []).filter((it: any) => {
-          const catText = `${it.category || ""} ${it.badge || ""} ${it.link || ""}`.toLowerCase();
-          if (kind === "boarding_school") return catText.includes("boarding") || catText.includes("school");
-          if (kind === "management") return catText.includes("management") || catText.includes("mba");
-          return catText.includes("engineering") || catText.includes("b.tech") || catText.includes("college");
-        });
         const merged = cmsPicked.length > 0 ? cmsPicked : apiFeat;
-        setFeaturedList(merged.slice(0, 6));
+        if (merged.length > 0) {
+          setFeaturedList(merged.slice(0, 6));
+          return;
+        }
+        throw new Error("empty");
       })
-      .catch(() => {});
+      .catch(() => {
+        aqApi
+          .get("/sections/featured/")
+          .then((r2) => {
+            if (!alive) return;
+            const rows = Array.isArray(r2.data?.results) ? r2.data.results : Array.isArray(r2.data) ? r2.data : [];
+            const secRows = rows.filter((x: any) => x?.is_active !== false && (!x?.section || x.section === kind));
+            const norm = (secRows.length > 0 ? secRows : rows.filter((x: any) => x?.is_active !== false))
+              .map(normListingFeat)
+              .filter(Boolean);
+            setFeaturedList((cmsPicked.length > 0 ? cmsPicked : norm).slice(0, 6));
+          })
+          .catch(() => {
+            if (alive && cmsPicked.length > 0) setFeaturedList(cmsPicked.slice(0, 6));
+          });
+      });
 
     return () => {
       alive = false;

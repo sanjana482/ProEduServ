@@ -31,6 +31,7 @@ from .models import (
     LandingVersionSnapshot,
     MasterDataItem,
     Notification,
+    OtpChallenge,
     ParentReview,
     ParentShortlist,
     PaymentInvoice,
@@ -153,6 +154,7 @@ def portal_parent_register(request):
     if not email or len(password) < 6 or not parent_name:
         return Response({"error": "Name, email, and password (min 6 chars) are required."}, status=400)
 
+    _purge_orphan_portal_user(email)
     if User.objects.filter(Q(username=email) | Q(email=email)).exists():
         return Response({"error": "An account with this email already exists."}, status=400)
 
@@ -181,15 +183,18 @@ def portal_parent_register(request):
     )
     access, refresh = _jwt_for_user(user)
     log_audit(request, "auth", "register", acc.id, f"Parent: {parent_name}")
-    send_email("user_registration", "parent", {"name": parent_name, "email": email, "institution": "ProEduServ"})
-    send_email("user_registration", "admin", {
-        "role": "Parent / Student",
-        "name": parent_name,
-        "user_email": email,
-        "mobile": mobile,
-        "institution": f"Parent Registration ({data.get('admissionType') or 'School'})",
-        "city_state": data.get("preferredCity") or "India",
-    })
+    try:
+        send_email("user_registration", "parent", {"name": parent_name, "email": email, "institution": "ProEduServ"})
+        send_email("user_registration", "admin", {
+            "role": "Parent / Student",
+            "name": parent_name,
+            "user_email": email,
+            "mobile": mobile,
+            "institution": f"Parent Registration ({data.get('admissionType') or 'School'})",
+            "city_state": data.get("preferredCity") or "India",
+        })
+    except Exception as _mail_err:
+        print(f"[ProEduServ parent register mail err] {_mail_err}")
     return Response(
         {
             "token": access,
@@ -219,8 +224,17 @@ def portal_school_register(request):
 
     if not email or len(password) < 6 or not contact_person or not institution_name:
         return Response({"error": "Contact person, institution name, email, and password are required."}, status=400)
+    _purge_orphan_portal_user(email)
     if User.objects.filter(Q(username=email) | Q(email=email)).exists():
         return Response({"error": "An account with this email already exists."}, status=400)
+
+    otp_val = (data.get("otp") or data.get("otpCode") or "").strip()
+    if otp_val:
+        ok_otp, otp_msg = verify_otp_code(email, otp_val)
+        if not ok_otp:
+            return Response({"error": otp_msg}, status=400)
+    elif not OtpChallenge.objects.filter(email=email, is_verified=True, expires_at__gt=timezone.now()).exists():
+        return Response({"error": "Please verify your 6-digit Email OTP before completing registration."}, status=400)
 
     user = User.objects.create_user(username=email, email=email, password=password, first_name=contact_person[:30])
     selected_id = data.get("selectedSchoolId")
@@ -267,15 +281,18 @@ def portal_school_register(request):
         "/school",
     )
     log_audit(request, "auth", "register", acc.id, f"School Owner: {institution_name}")
-    send_email("user_registration", "school", {"name": contact_person, "email": email, "institution": institution_name})
-    send_email("user_registration", "admin", {
-        "role": "School / Institution Owner",
-        "name": contact_person,
-        "user_email": email,
-        "mobile": acc.mobile or "",
-        "institution": institution_name,
-        "city_state": ", ".join([x for x in (acc.city, acc.state) if x]) or "India",
-    })
+    try:
+        send_email("user_registration", "school", {"name": contact_person, "email": email, "institution": institution_name})
+        send_email("user_registration", "admin", {
+            "role": "School / Institution Owner",
+            "name": contact_person,
+            "user_email": email,
+            "mobile": acc.mobile or "",
+            "institution": institution_name,
+            "city_state": ", ".join([x for x in (acc.city, acc.state) if x]) or "India",
+        })
+    except Exception as _mail_err:
+        print(f"[ProEduServ school register mail err] {_mail_err}")
     access, refresh = _jwt_for_user(user)
     return Response(
         {

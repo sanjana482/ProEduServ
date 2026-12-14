@@ -42,13 +42,48 @@ export default function HomePage() {
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
     let active = true;
+    const normalizeSectionRow = (row: any) => {
+      const isSchool = Boolean(row?.boarding_school_data || row?.boarding_school);
+      const obj = isSchool ? row?.boarding_school_data : row?.college_data;
+      if (!obj) return null;
+      const slug = obj.slug || "";
+      return {
+        id: obj.id,
+        name: obj.name,
+        slug,
+        city: obj.city || "",
+        state: obj.state || "",
+        rating: Number(obj.effective_rating ?? obj.manual_rating ?? obj.rating ?? 4.5),
+        reviews: Number(obj.extra_reviews || 0),
+        views: Number(obj.view_count || 0) + Number(obj.extra_views || 0),
+        badge: row.badge || "Featured",
+        highlight: row.highlight_text || "",
+        kind: isSchool ? "boarding_school" : "college",
+        section: row.section || (isSchool ? "boarding_school" : "management"),
+        category: row.section === "boarding_school" ? "Boarding School" : row.section === "engineering" ? "Engineering" : "Management",
+        image: obj.cover_image_url || obj.cover_image || "",
+        logo: obj.logo_url || obj.logo || "",
+        description: obj.description || obj.short_description || "",
+        link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
+      };
+    };
     fetch(`${apiBase}/featured-showcase/?section=all`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active) setFeaturedItems(Array.isArray(data?.featured) ? data.featured : []);
+      .then(async (data) => {
+        if (Array.isArray(data?.featured) && data.featured.length > 0) {
+          if (active) setFeaturedItems(data.featured);
+          return;
+        }
+        const fb = await fetch(`${apiBase}/sections/featured/`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const rows = Array.isArray(fb?.results) ? fb.results : Array.isArray(fb) ? fb : [];
+        const norm = rows.filter((x: any) => x?.is_active !== false).map(normalizeSectionRow).filter(Boolean);
+        if (active) setFeaturedItems(norm);
       })
-      .catch(() => {
-        if (active) setFeaturedItems([]);
+      .catch(async () => {
+        const fb = await fetch(`${apiBase}/sections/featured/`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const rows = Array.isArray(fb?.results) ? fb.results : Array.isArray(fb) ? fb : [];
+        const norm = rows.filter((x: any) => x?.is_active !== false).map(normalizeSectionRow).filter(Boolean);
+        if (active) setFeaturedItems(norm);
       });
 
     fetch(`${apiBase}/site-config/`)

@@ -168,7 +168,12 @@ export async function portalApi<T = any>(path: string, options: RequestInit = {}
       try {
         data = text ? JSON.parse(text) : {};
       } catch {
-        data = { error: text || "Server error" };
+        const isHtml = /^\s*<(!doctype|html)/i.test(text || "");
+        data = {
+          error: isHtml
+            ? `Server encountered a temporary error (${res.status}). Please try again in a moment.`
+            : (text || "").slice(0, 260) || "Server error",
+        };
       }
       if (!res.ok) {
         const err: any = new Error(data.error || data.detail || `Request failed (${res.status})`);

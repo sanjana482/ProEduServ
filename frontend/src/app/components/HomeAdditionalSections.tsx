@@ -62,14 +62,47 @@ export default function HomeAdditionalSections() {
   useEffect(() => {
     const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
     let active = true;
+    const normRecRow = (row: any) => {
+      const isSchool = Boolean(row?.boarding_school_data || row?.boarding_school);
+      const obj = isSchool ? row?.boarding_school_data : row?.college_data;
+      if (!obj) return null;
+      const slug = obj.slug || "";
+      return {
+        id: obj.id,
+        name: obj.name,
+        slug,
+        city: obj.city || "",
+        state: obj.state || "",
+        rating: Number(obj.effective_rating ?? obj.manual_rating ?? obj.rating ?? 4.5),
+        reviews: Number(obj.extra_reviews || 0),
+        badge: row.badge || "Recommended",
+        kind: isSchool ? "boarding_school" : "college",
+        section: row.section || (isSchool ? "boarding_school" : "management"),
+        category: row.section === "boarding_school" ? "Boarding School" : row.section === "engineering" ? "Engineering" : "Management",
+        image: obj.cover_image_url || obj.cover_image || "",
+        logo: obj.logo_url || obj.logo || "",
+        description: obj.description || obj.short_description || "",
+        link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
+      };
+    };
     fetch(`${apiBase}/featured-showcase/?section=all`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && data && Array.isArray(data.recommended)) {
-          setRecommendedItems(data.recommended);
+      .then(async (data) => {
+        if (data && Array.isArray(data.recommended) && data.recommended.length > 0) {
+          if (active) setRecommendedItems(data.recommended);
+          return;
         }
+        const fb = await fetch(`${apiBase}/sections/recommended/`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const rows = Array.isArray(fb?.results) ? fb.results : Array.isArray(fb) ? fb : [];
+        const norm = rows.filter((x: any) => x?.is_active !== false).map(normRecRow).filter(Boolean);
+        if (active && norm.length > 0) setRecommendedItems(norm);
       })
-      .catch(() => {});
+      .catch(async () => {
+        const fb = await fetch(`${apiBase}/sections/recommended/`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const rows = Array.isArray(fb?.results) ? fb.results : Array.isArray(fb) ? fb : [];
+        const norm = rows.filter((x: any) => x?.is_active !== false).map(normRecRow).filter(Boolean);
+        if (active && norm.length > 0) setRecommendedItems(norm);
+      });
 
     Promise.all([
       fetch(`${apiBase}/colleges/?ordering=-effective_rating,-extra_reviews&page_size=4`).then((r) => (r.ok ? r.json() : null)),
