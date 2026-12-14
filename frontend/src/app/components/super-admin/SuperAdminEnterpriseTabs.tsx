@@ -79,6 +79,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [pwResetInput, setPwResetInput] = useState<Record<number, string>>({});
   const [pwResetShown, setPwResetShown] = useState<Record<number, string>>({});
   const [decisionReason, setDecisionReason] = useState('');
+  const [reasonMap, setReasonMap] = useState<Record<number, string>>({});
 
   // Duplicates
   const [duplicates, setDuplicates] = useState<any[]>([]);

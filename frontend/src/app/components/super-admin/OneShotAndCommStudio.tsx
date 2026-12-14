@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { aqApi as api } from '../../lib/aqApi';
+import { API_URL } from '../../lib/api';
 import { DefaultField } from './DefaultField';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -104,6 +105,8 @@ export const OneShotAndCommStudio: React.FC<{
 
   // Email Templates + Broadcast
   const [templates, setTemplates] = useState<Record<string, any>>({});
+  const [emailLogoUrl, setEmailLogoUrl] = useState('');
+  const [logoUploading, setLogoUploading] = useState(false);
   const [activeTplKey, setActiveTplKey] = useState('institution_registration');
   const [bcSegment, setBcSegment] = useState<'all' | 'owners' | 'parents'>('all');
   const [bcState, setBcState] = useState('');

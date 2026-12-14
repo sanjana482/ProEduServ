@@ -419,7 +419,7 @@ export default function SchoolDashboardPage() {
   };
 
   const requestActionOtp = async (
-    purpose: "school_edit" | "plan_payment",
+    purpose: "school_edit" | "plan_payment" | "school_delete",
     opts?: { pendingNextStep?: number; pendingPlan?: PortalPlan; deleteReason?: string }
   ) => {
     setActionOtpCode("");
