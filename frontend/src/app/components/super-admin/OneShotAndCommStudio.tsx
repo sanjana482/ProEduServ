@@ -108,6 +108,10 @@ export const OneShotAndCommStudio: React.FC<{
   // Email Templates + Broadcast
   const [templates, setTemplates] = useState<Record<string, any>>({});
   const [emailLogoUrl, setEmailLogoUrl] = useState('');
+  const [emailSiteUrl, setEmailSiteUrl] = useState('https://pro-edu-serv-one.vercel.app');
+  const [tplFromEmail, setTplFromEmail] = useState('');
+  const [tplToEmail, setTplToEmail] = useState('');
+  const [tplLeadEmail, setTplLeadEmail] = useState('');
   const [logoUploading, setLogoUploading] = useState(false);
   const [activeTplKey, setActiveTplKey] = useState('institution_registration');
   const [bcSegment, setBcSegment] = useState<'all' | 'owners' | 'parents'>('all');
@@ -131,11 +135,16 @@ export const OneShotAndCommStudio: React.FC<{
       }
     }).catch(() => {});
     api.get('/superadmin/email-templates/').then((res: any) => {
-      if (res?.emailLogoUrl) setEmailLogoUrl(res.emailLogoUrl);
-      if (res?.templates) {
-        setTemplates(res.templates);
-        const ks = Object.keys(res.templates);
-        if (ks.length > 0 && !res.templates[activeTplKey]) setActiveTplKey(ks[0]);
+      const _d = res?.data || res;
+      if (_d?.emailLogoUrl) setEmailLogoUrl(_d.emailLogoUrl);
+      if (_d?.siteUrl) setEmailSiteUrl(_d.siteUrl);
+      if (_d?.fromEmail) setTplFromEmail(_d.fromEmail);
+      if (_d?.toEmail) setTplToEmail(_d.toEmail);
+      if (_d?.leadEmail) setTplLeadEmail(_d.leadEmail);
+      if (_d?.templates) {
+        setTemplates(_d.templates);
+        const ks = Object.keys(_d.templates);
+        if (ks.length > 0 && !_d.templates[activeTplKey]) setActiveTplKey(ks[0]);
       }
     }).catch(() => {});
   }, []);
@@ -257,7 +266,7 @@ export const OneShotAndCommStudio: React.FC<{
   const saveTemplates = async () => {
     setBusy(true);
     try {
-      await api.post('/superadmin/email-templates/', { templates, emailLogoUrl });
+      await api.post('/superadmin/email-templates/', { templates, emailLogoUrl, siteUrl: emailSiteUrl, fromEmail: tplFromEmail, toEmail: tplToEmail, leadEmail: tplLeadEmail });
       onNotify('Email Templates saved!');
     } catch (e: any) {
       onNotify(e?.message || 'Save failed');
@@ -778,6 +787,24 @@ export const OneShotAndCommStudio: React.FC<{
             {emailLogoUrl && /^(https?:\/\/|\/)/i.test(emailLogoUrl.trim()) && (
               <img src={emailLogoUrl.trim()} alt="Email Logo Preview" className="h-9 rounded-md border border-slate-300 bg-white px-2 py-1 object-contain" />
             )}
+          </div>
+          <div className="mt-3 pt-3 border-t border-purple-200/70 grid gap-2 sm:grid-cols-4">
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#4F1D85] mb-1">Website Base URL (Email Links)</label>
+              <input className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" value={emailSiteUrl} onChange={(e) => setEmailSiteUrl(e.target.value)} placeholder="https://pro-edu-serv-one.vercel.app" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#4F1D85] mb-1">From Email (Sender Domain)</label>
+              <input className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" value={tplFromEmail} onChange={(e) => setTplFromEmail(e.target.value)} placeholder="noreply@yourdomain.com" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#4F1D85] mb-1">To Email (Admin Alerts)</label>
+              <input className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" value={tplToEmail} onChange={(e) => setTplToEmail(e.target.value)} placeholder="admin@yourdomain.com" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-[#4F1D85] mb-1">Lead Email (Enquiries)</label>
+              <input className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs" value={tplLeadEmail} onChange={(e) => setTplLeadEmail(e.target.value)} placeholder="leads@yourdomain.com" />
+            </div>
           </div>
         </div>
 
