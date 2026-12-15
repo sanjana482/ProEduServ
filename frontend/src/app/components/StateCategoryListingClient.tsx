@@ -847,7 +847,7 @@ export function StateCategoryListingClient({
           <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-2 sm:grid-cols-4">
             <div className="py-6 px-3 text-[#1c0d3d]">
               <strong className="block font-extrabold text-2xl sm:text-4xl tracking-tight">
-                {institutions.filter((i) => matchesCategory(i, "boarding")).length}
+                {countsLoading && categories[0].count === 0 ? "…" : categories[0].count.toLocaleString("en-IN")}
               </strong>
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#4a3a78]">
                 Boarding Schools
@@ -855,7 +855,7 @@ export function StateCategoryListingClient({
             </div>
             <div className="py-6 px-3 text-[#1c0d3d] sm:border-l border-purple-900/15">
               <strong className="block font-extrabold text-2xl sm:text-4xl tracking-tight">
-                {institutions.filter((i) => matchesCategory(i, "management")).length}
+                {countsLoading && categories[1].count === 0 ? "…" : categories[1].count.toLocaleString("en-IN")}
               </strong>
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#4a3a78]">
                 Management Colleges
@@ -863,7 +863,7 @@ export function StateCategoryListingClient({
             </div>
             <div className="py-6 px-3 text-[#1c0d3d] sm:border-l border-purple-900/15">
               <strong className="block font-extrabold text-2xl sm:text-4xl tracking-tight">
-                {institutions.filter((i) => matchesCategory(i, "engineering")).length}
+                {countsLoading && categories[2].count === 0 ? "…" : categories[2].count.toLocaleString("en-IN")}
               </strong>
               <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#4a3a78]">
                 Engineering Colleges
