@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { formatViews } from "../lib/formatViews";
 import EngineeringDiscoveryWidgets from "./EngineeringDiscoveryWidgets";
@@ -48,6 +48,15 @@ export default function HomeAdditionalSections() {
   const [highestRatedLive, setHighestRatedLive] = useState<any[]>([]);
   const [liveBlogs, setLiveBlogs] = useState<BlogItem[]>([]);
   const [customHomeFaqs, setCustomHomeFaqs] = useState<Array<{ q: string; a: string; accent: string }>>([]);
+  const recScrollRef = useRef<HTMLDivElement | null>(null);
+  const blogScrollRef = useRef<HTMLDivElement | null>(null);
+  const ratedScrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollRow = (ref: { current: HTMLDivElement | null }, dir: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const step = Math.max(280, Math.round(el.clientWidth * 0.8));
+    el.scrollBy({ left: dir * step, behavior: "smooth" });
+  };
 
   useEffect(() => {
     const syncPref = () => {
@@ -105,8 +114,8 @@ export default function HomeAdditionalSections() {
       });
 
     Promise.all([
-      fetch(`${apiBase}/colleges/?ordering=-effective_rating,-extra_reviews&page_size=4`).then((r) => (r.ok ? r.json() : null)),
-      fetch(`${apiBase}/boarding-schools/?ordering=-effective_rating,-extra_reviews&page_size=4`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/colleges/?ordering=-effective_rating,-extra_reviews&page_size=10`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/boarding-schools/?ordering=-effective_rating,-extra_reviews&page_size=10`).then((r) => (r.ok ? r.json() : null)),
     ])
       .then(([colJson, bsJson]) => {
         if (!active) return;
@@ -118,7 +127,7 @@ export default function HomeAdditionalSections() {
           if (rb !== ra) return rb - ra;
           return Number(b.extra_reviews || 0) - Number(a.extra_reviews || 0);
         });
-        if (combined.length > 0) setHighestRatedLive(combined.slice(0, 3));
+        if (combined.length > 0) setHighestRatedLive(combined.slice(0, 12));
       })
       .catch(() => {});
 
@@ -126,9 +135,9 @@ export default function HomeAdditionalSections() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && Array.isArray(data)) {
-          setLiveBlogs(data.slice(0, 3));
+          setLiveBlogs(data.slice(0, 12));
         } else if (active && data && Array.isArray(data.results)) {
-          setLiveBlogs(data.results.slice(0, 3));
+          setLiveBlogs(data.results.slice(0, 12));
         }
       })
       .catch(() => {});
@@ -289,30 +298,50 @@ export default function HomeAdditionalSections() {
       </section>
 
       {/* SECTION: Recommended Schools & Colleges (Curated Institutional Excellence) */}
-      <section className="w-full py-20 md:py-28 bg-[#faf5ff] border-b border-purple-100/70 relative overflow-hidden">
+      <section className="w-full py-14 md:py-24 bg-[#faf5ff] border-b border-purple-100/70 relative overflow-hidden">
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-purple-200/30 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute bottom-0 left-10 w-80 h-80 bg-amber-200/25 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-12 gap-5">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2 px-3.5 py-1 bg-secondary-fixed/50 w-fit rounded-full">
                 ✨ Curated Institutional Excellence
               </span>
-              <h2 className="font-serif text-3xl md:text-5xl text-on-surface font-bold">
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-5xl text-on-surface font-bold leading-tight">
                 Recommended Schools &amp; Colleges
               </h2>
-              <p className="text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
+              <p className="text-sm sm:text-base text-on-surface-variant mt-2.5 max-w-2xl leading-relaxed">
                 Handpicked institutions vetted for academic rigour, verified placement disclosures, pastoral care standards, and premier campus infrastructure across India.
               </p>
             </div>
-            <Link
-              href="/states"
-              className="inline-flex items-center gap-2 bg-primary-container hover:bg-primary text-white text-xs md:text-sm font-bold px-6 py-3 rounded-xl shadow-md hover:shadow-lg transition-all flex-shrink-0"
-            >
-              <span>Explore All 14,500+ Institutes</span>
-              <span className="material-symbols-outlined text-base">arrow_forward</span>
-            </Link>
+            <div className="flex items-center justify-between md:justify-end gap-2.5 flex-shrink-0">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollRow(recScrollRef, -1)}
+                  aria-label="Scroll recommended left"
+                  className="w-10 h-10 rounded-full bg-white border border-purple-200 text-primary hover:bg-primary hover:text-white shadow-sm flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollRow(recScrollRef, 1)}
+                  aria-label="Scroll recommended right"
+                  className="w-10 h-10 rounded-full bg-white border border-purple-200 text-primary hover:bg-primary hover:text-white shadow-sm flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_right</span>
+                </button>
+              </div>
+              <Link
+                href="/states"
+                className="inline-flex items-center gap-1.5 bg-primary-container hover:bg-primary text-white text-xs md:text-sm font-bold px-4 sm:px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all"
+              >
+                <span>Explore All</span>
+                <span className="material-symbols-outlined text-base">arrow_forward</span>
+              </Link>
+            </div>
           </div>
 
           {/* Recommended Institutes Grid (Dynamic from Super Admin Showcase Manager or Homepage Control) */}
@@ -323,13 +352,16 @@ export default function HomeAdditionalSections() {
                 : (recommendedItems.length > 0 ? recommendedItems : (cms.recommended?.items || []));
             if (recList.length === 0) return null;
             return (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              {recList.slice(0, 8).map((item: any) => {
+            <div
+              ref={recScrollRef}
+              className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar mb-6"
+            >
+              {recList.slice(0, 24).map((item: any) => {
                 const detailHref = item.link || (item.kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`);
                 return (
                   <div
                     key={`${item.kind || "inst"}-${item.id || item.slug}`}
-                    className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group"
+                    className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group"
                   >
                     <div>
                       <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center text-white">
@@ -395,9 +427,9 @@ export default function HomeAdditionalSections() {
               (cms.recommended?.items?.length || 0) > 0;
             return !hasRec;
           })() && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div ref={recScrollRef} className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar">
             {/* Card 1: Mayo College, Ajmer */}
-            <div className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
+            <div className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
               <div>
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -456,7 +488,7 @@ export default function HomeAdditionalSections() {
             </div>
 
             {/* Card 2: SIBM Pune */}
-            <div className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
+            <div className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
               <div>
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -515,7 +547,7 @@ export default function HomeAdditionalSections() {
             </div>
 
             {/* Card 3: COEP Technological University */}
-            <div className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
+            <div className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
               <div>
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -574,7 +606,7 @@ export default function HomeAdditionalSections() {
             </div>
 
             {/* Card 4: Woodstock School, Mussoorie */}
-            <div className="bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
+            <div className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
               <div>
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -637,26 +669,49 @@ export default function HomeAdditionalSections() {
       </section>
 
       {/* SECTION: Education Blogs & Admission Guides (Dark Purple Deck Format) */}
-      <section className="w-full py-20 md:py-28 bg-[#1f1633] text-white relative overflow-hidden">
+      <section className="w-full py-14 md:py-24 bg-[#1f1633] text-white relative overflow-hidden">
         <div className="absolute -left-20 top-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -right-20 top-10 w-96 h-96 bg-amber-600/15 rounded-full blur-3xl pointer-events-none"></div>
         <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-12 gap-5">
             <div>
               <span className="text-xs text-secondary-fixed font-bold uppercase tracking-wider block mb-2 flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm">article</span> ProEduServ Journal &amp; Guides
               </span>
-              <h2 className="font-serif text-3xl md:text-5xl text-white font-bold">
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-5xl text-white font-bold leading-tight">
                 Admission Blogs &amp; Campus Guides
               </h2>
             </div>
-            <div className="flex items-center gap-2.5 bg-white/10 backdrop-blur-md border border-white/15 px-5 py-2.5 rounded-2xl shadow-lg">
-              <span className="material-symbols-outlined text-amber-400 text-lg">auto_stories</span>
-              <Link href="/blog" className="text-sm text-white font-bold hover:underline">2026 Admission Playbooks →</Link>
+            <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollRow(blogScrollRef, -1)}
+                  aria-label="Scroll blogs left"
+                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white border border-white/20 flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollRow(blogScrollRef, 1)}
+                  aria-label="Scroll blogs right"
+                  className="w-10 h-10 rounded-full bg-white/10 hover:bg-amber-400 hover:text-slate-900 text-white border border-white/20 flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_right</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2 bg-white/10 backdrop-blur-md border border-white/15 px-4 py-2.5 rounded-2xl shadow-lg">
+                <span className="material-symbols-outlined text-amber-400 text-lg">auto_stories</span>
+                <Link href="/blog" className="text-xs sm:text-sm text-white font-bold hover:underline">All Admission Blogs →</Link>
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
+            ref={blogScrollRef}
+            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar"
+          >
             {(() => {
               const picked =
                 cms.blog?.mode === "manual" && cms.blog?.postSlugs?.length
@@ -666,7 +721,7 @@ export default function HomeAdditionalSections() {
             })().map((blog) => (
               <div
                 key={blog.id}
-                className="bg-gradient-to-b from-white/[0.14] to-white/[0.06] backdrop-blur-md rounded-[22px] border border-amber-400/35 shadow-xl hover:border-amber-400/70 transition-all flex flex-col justify-between group overflow-hidden"
+                className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-gradient-to-b from-white/[0.14] to-white/[0.06] backdrop-blur-md rounded-[22px] border border-amber-400/35 shadow-xl hover:border-amber-400/70 transition-all flex flex-col justify-between group overflow-hidden"
               >
                 <div>
                   {blog.image_url && (
@@ -718,7 +773,7 @@ export default function HomeAdditionalSections() {
               </div>
             ))}
             {liveBlogs.length === 0 && (<>
-            <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-amber-400/50 transition-all flex flex-col justify-between group">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-6 sm:p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-amber-400/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-bold bg-amber-400/10 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
@@ -753,7 +808,7 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
 
-            <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-secondary-container/50 transition-all flex flex-col justify-between group">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-6 sm:p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-secondary-container/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center gap-1 text-[11px] text-secondary-fixed font-bold bg-secondary-container/20 border border-secondary-container/40 px-2.5 py-0.5 rounded-full">
@@ -788,7 +843,7 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
 
-            <div className="bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-emerald-400/50 transition-all flex flex-col justify-between group">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-gradient-to-b from-white/[0.12] to-white/[0.04] backdrop-blur-md p-6 sm:p-7 rounded-[22px] border border-white/15 shadow-xl hover:border-emerald-400/50 transition-all flex flex-col justify-between group">
               <div className="mb-6">
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 font-bold bg-emerald-400/10 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
@@ -831,26 +886,52 @@ export default function HomeAdditionalSections() {
       <EngineeringDiscoveryWidgets category={selectedCategory} />
 
       {/* SECTION: Highest Rated Schools & Colleges in India (Clean Light Spotlight Format) */}
-      <section className="w-full py-20 md:py-28 bg-[#faf6fe] border-b border-purple-100">
+      <section className="w-full py-14 md:py-24 bg-[#faf6fe] border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-12 gap-5">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
                 National Benchmark Ratings &amp; Audits
               </span>
-              <h2 className="font-serif text-3xl md:text-5xl text-on-surface font-bold">
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-5xl text-on-surface font-bold leading-tight">
                 Highest Rated Schools &amp; Colleges in India
               </h2>
             </div>
-            <div className="text-xs text-on-surface-variant bg-white px-4 py-2.5 rounded-xl flex items-center gap-2 border border-purple-200/60 shadow-sm">
-              <span className="material-symbols-outlined text-amber-500 text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
-                star
-              </span>
-              <span className="font-bold text-primary">4.9 / 5.0 Verified Campus Ratings</span>
+            <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => scrollRow(ratedScrollRef, -1)}
+                  aria-label="Scroll highest rated left"
+                  className="w-10 h-10 rounded-full bg-white border border-purple-200 text-primary hover:bg-primary hover:text-white shadow-sm flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_left</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollRow(ratedScrollRef, 1)}
+                  aria-label="Scroll highest rated right"
+                  className="w-10 h-10 rounded-full bg-white border border-purple-200 text-primary hover:bg-primary hover:text-white shadow-sm flex items-center justify-center transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-lg">chevron_right</span>
+                </button>
+              </div>
+              <Link
+                href="/states"
+                className="text-xs text-primary font-bold bg-white hover:bg-primary hover:text-white px-4 py-2.5 rounded-xl flex items-center gap-1.5 border border-purple-200/80 shadow-sm transition-all"
+              >
+                <span className="material-symbols-outlined text-amber-500 text-base" style={{ fontVariationSettings: "'FILL' 1" }}>
+                  star
+                </span>
+                <span>View All Top Rated →</span>
+              </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div
+            ref={ratedScrollRef}
+            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar"
+          >
             {highestRatedLive.length > 0 ? (
               highestRatedLive.map((item: any, idx: number) => {
                 const isSchool = item._kind === "boarding_school";
@@ -864,7 +945,7 @@ export default function HomeAdditionalSections() {
                   ? "Management (MBA)"
                   : "Engineering (B.Tech)";
                 return (
-                  <div key={item.slug || idx} className="bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+                  <div key={item.slug || idx} className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
                     <div className="p-6 space-y-4">
                       <div className="flex items-center justify-between gap-2">
                         <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-primary">
@@ -905,7 +986,7 @@ export default function HomeAdditionalSections() {
               })
             ) : (
             <>
-            <div className="bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-white rounded-[24px] shadow-md border border-purple-200/70 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
               <div className="p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-purple-100 text-primary">
@@ -944,7 +1025,7 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
 
-            <div className="bg-white rounded-[24px] shadow-md border border-orange-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-white rounded-[24px] shadow-md border border-orange-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
               <div className="p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-secondary">
@@ -983,7 +1064,7 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
 
-            <div className="bg-white rounded-[24px] shadow-md border border-indigo-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
+            <div className="flex-none w-[84vw] sm:w-[335px] md:w-[360px] lg:w-[375px] snap-start bg-white rounded-[24px] shadow-md border border-indigo-200/80 overflow-hidden flex flex-col justify-between hover:shadow-xl hover:-translate-y-1 transition-all">
               <div className="p-6 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900">

@@ -173,6 +173,36 @@ const BOARDING_HUBS: ExamItem[] = [
   { short: "Panchgani", full: "Panchgani & Mahabaleshwar", by: "Sahyadri Boarding Cluster", levels: ["West"], acceptedBy: "New Era, Sanjeewan Vidyalaya, St. Peter's", subjects: "CBSE · ICSE · State Board", eligibility: "Classes 1–12 • Near Pune & Mumbai", count: 25, colors: ["#1c9a5a", "#7fd7a2"] },
   { short: "Bengaluru", full: "Bengaluru Global Residential", by: "Karnataka International Cluster", levels: ["South"], acceptedBy: "TISB, Indus International, Jain International", subjects: "IB PYP/MYP/DP · Cambridge · CBSE", eligibility: "Day-cum-Boarding & Weekly Boarding", count: 35, colors: ["#7a3b9f", "#d08be8"] },
 ];
+interface BoardingCityHub {
+  city: string;
+  state: string;
+  citySlug: string;
+  stateSlug: string;
+  region: "North" | "South" | "West" | "East";
+  tagline: string;
+  topSchools: string;
+  boards: string;
+  boardingInfo: string;
+  fallbackCount: string;
+  colors: [string, string];
+}
+
+const BOARDING_CITY_HUBS: BoardingCityHub[] = [
+  { city: "Dehradun", state: "Uttarakhand", citySlug: "dehradun", stateSlug: "uttarakhand", region: "North", tagline: "India's Boarding School Capital", topSchools: "The Doon School, Welham Boys' & Girls', Kasiga, Hopetown", boards: "CBSE · ICSE / ISC · IB · Cambridge", boardingInfo: "Classes 1–12 · Full & Weekly Residential", fallbackCount: "48+", colors: ["#430d6e", "#7c3aed"] },
+  { city: "Mussoorie", state: "Uttarakhand", citySlug: "mussoorie", stateSlug: "uttarakhand", region: "North", tagline: "Himalayan Heritage Campuses", topSchools: "Woodstock School, Wynberg-Allen, St. George's College", boards: "IB · Cambridge IGCSE · ICSE / ISC", boardingInfo: "Classes 3–12 · Heritage & International Boarding", fallbackCount: "22+", colors: ["#2c4fa8", "#6f93f0"] },
+  { city: "Bengaluru", state: "Karnataka", citySlug: "bengaluru", stateSlug: "karnataka", region: "South", tagline: "Global International Boarding Hub", topSchools: "TISB, Indus International, Jain International, Stonehill", boards: "IB PYP/MYP/DP · Cambridge · CBSE", boardingInfo: "Classes 1–12 · Day-cum-Boarding & Weekly", fallbackCount: "38+", colors: ["#6d28d9", "#c084fc"] },
+  { city: "Pune", state: "Maharashtra", citySlug: "pune", stateSlug: "maharashtra", region: "West", tagline: "Academic & Sports Residential Belt", topSchools: "Mercedes-Benz International, Cathedral Vidya, Indus Pune", boards: "CBSE · IB · IGCSE · ICSE", boardingInfo: "Classes 1–12 · Full & Weekday Boarding", fallbackCount: "34+", colors: ["#b83b5e", "#fc6a1f"] },
+  { city: "Ooty", state: "Tamil Nadu", citySlug: "ooty", stateSlug: "tamil-nadu", region: "South", tagline: "Nilgiris Green Hill Campuses", topSchools: "Lawrence School Lovedale, Good Shepherd, Hebron School", boards: "CBSE · ICSE · IB · IGCSE", boardingInfo: "Classes 1–12 · 100+ Acre Hilltop Campuses", fallbackCount: "28+", colors: ["#0f8f8f", "#3ec1d3"] },
+  { city: "Panchgani", state: "Maharashtra", citySlug: "panchgani", stateSlug: "maharashtra", region: "West", tagline: "Sahyadri Hill Boarding Cluster", topSchools: "New Era High School, St. Peter's, Sanjeewan Vidyalaya", boards: "CBSE · ICSE · State Board", boardingInfo: "Classes 1–12 · Close to Pune & Mumbai", fallbackCount: "25+", colors: ["#1c9a5a", "#5dd6c0"] },
+  { city: "Ajmer", state: "Rajasthan", citySlug: "ajmer", stateSlug: "rajasthan", region: "West", tagline: "Royal Heritage Boarding Schools", topSchools: "Mayo College, Mayo College Girls' School, Sophia", boards: "CBSE · Cambridge · CISCE", boardingInfo: "Classes 4–12 · Sports & Equestrian Campuses", fallbackCount: "16+", colors: ["#d97706", "#f59e0b"] },
+  { city: "Shimla", state: "Himachal Pradesh", citySlug: "shimla", stateSlug: "himachal-pradesh", region: "North", tagline: "Historic Himalayan Boarding Schools", topSchools: "Bishop Cotton School, Lawrence School Sanawar nearby", boards: "ICSE / ISC · CBSE", boardingInfo: "Classes 3–12 · Heritage Residential Traditions", fallbackCount: "18+", colors: ["#1d4ed8", "#60a5fa"] },
+  { city: "Nainital", state: "Uttarakhand", citySlug: "nainital", stateSlug: "uttarakhand", region: "North", tagline: "Lake-Town Residential Campuses", topSchools: "Sherwood College, St. Joseph's, Birla Vidya Mandir", boards: "ICSE / ISC · CBSE", boardingInfo: "Classes 3–12 · All-Round Residential Education", fallbackCount: "15+", colors: ["#047857", "#34d399"] },
+  { city: "Jaipur", state: "Rajasthan", citySlug: "jaipur", stateSlug: "rajasthan", region: "West", tagline: "Modern & Heritage Boarding Hub", topSchools: "Jayshree Periwal Global, MGD Girls' School, Neerja Modi", boards: "IB · Cambridge · CBSE", boardingInfo: "Classes 1–12 · Co-Ed & Girls Boarding", fallbackCount: "24+", colors: ["#c2410c", "#fb923c"] },
+  { city: "Darjeeling", state: "West Bengal", citySlug: "darjeeling", stateSlug: "west-bengal", region: "East", tagline: "Eastern Himalayan Boarding Schools", topSchools: "St. Paul's School, North Point, Loreto Convent", boards: "ICSE / ISC · CBSE", boardingInfo: "Classes 1–12 · Classic Hill Station Boarding", fallbackCount: "14+", colors: ["#4f46e5", "#818cf8"] },
+  { city: "Hyderabad", state: "Telangana", citySlug: "hyderabad", stateSlug: "telangana", region: "South", tagline: "Premier South India Residential Hub", topSchools: "Hyderabad Public School, Aga Khan Academy, Sreenidhi", boards: "IB · Cambridge · CBSE · ICSE", boardingInfo: "Classes 1–12 · Modern Boarding Campuses", fallbackCount: "26+", colors: ["#7e22ce", "#e879f9"] },
+];
+const BOARDING_CITY_TABS: Array<"All" | "North" | "South" | "West" | "East"> = ["All", "North", "South", "West", "East"];
+
 const BOARDING_HUB_TABS = ["All", "North", "South", "West"];
 
 export default function EngineeringDiscoveryWidgets({ category = "Engineering" }: { category?: string }) {
@@ -284,9 +314,22 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
 
   const activeRange = activeRangeIndex >= 0 ? FEE_RANGES[activeRangeIndex] : null;
 
-  // Widget 3: Entrance Exam / Hub Explorer state
+  // Widget 3: Entrance Exam (Colleges) OR Boarding School Cities (ONLY for Boarding Schools)
   const [examTab, setExamTab] = useState("All");
   const [selectedExamIdx, setSelectedExamIdx] = useState(0);
+  const [boardingRegionTab, setBoardingRegionTab] = useState<"All" | "North" | "South" | "West" | "East">("All");
+  const [selectedCityIdx, setSelectedCityIdx] = useState(0);
+  const isBoardingCityMode = (activeExamCat?.key || selectedExamCatKey) === "boarding";
+  const filteredBoardingCities = BOARDING_CITY_HUBS.filter(
+    (c) => boardingRegionTab === "All" || c.region === boardingRegionTab
+  );
+  const activeBoardingCity = filteredBoardingCities[selectedCityIdx] || filteredBoardingCities[0];
+  const resolveBoardingCityCount = (cityHub: BoardingCityHub) => {
+    const map = dbStats?.boardingCityCounts || {};
+    const liveHit = map[cityHub.city.toLowerCase()] || map[cityHub.citySlug.toLowerCase()];
+    if (typeof liveHit === "number" && liveHit > 0) return `${liveHit}+`;
+    return cityHub.fallbackCount;
+  };
   const filteredExams = activeExams.filter(
     (e) => examTab === "All" || e.levels.includes(examTab)
   );
@@ -627,24 +670,40 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
       </section>
 
       {/* ================================================================= */}
-      {/* SECTION 3: CATEGORY-WISE ENTRANCE EXAM EXPLORER                   */}
+      {/* SECTION 3: CATEGORY-WISE EXPLORER (Boarding = Cities, Colleges = Exams) */}
       {/* ================================================================= */}
-      <section className="w-full py-20 md:py-28 bg-white border-b border-purple-100">
+      <section className="w-full py-14 md:py-24 bg-white border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-6 md:mb-8 gap-5">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                {activeExamCat?.label || "Entrance"} Exams &amp; Admissions
+                {isBoardingCityMode
+                  ? "Top Residential School Cities"
+                  : `${activeExamCat?.label || "Entrance"} Exams & Admissions`}
               </span>
-              <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                {(activeExamCat?.headingText || "Explore {category} Colleges").replace("{category}", activeExamCat?.label || "Management")}{" "}
-                <span className="italic text-primary-container">
-                  {activeExamCat?.headingHighlight || "By Entrance Exam"}
-                </span>
+              <h2 className="font-serif text-2xl sm:text-3xl md:text-5xl text-primary font-bold leading-tight">
+                {isBoardingCityMode ? (
+                  <>
+                    Explore Boarding Schools{" "}
+                    <span className="italic text-primary-container">By City</span>
+                  </>
+                ) : (
+                  <>
+                    {(activeExamCat?.headingText || "Explore {category} Colleges").replace(
+                      "{category}",
+                      activeExamCat?.label || "Management"
+                    )}{" "}
+                    <span className="italic text-primary-container">
+                      {activeExamCat?.headingHighlight || "By Entrance Exam"}
+                    </span>
+                  </>
+                )}
               </h2>
-              <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                {activeExamCat?.subtext ||
-                  "Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body."}
+              <p className="text-sm md:text-base text-on-surface-variant mt-2.5 max-w-2xl leading-relaxed">
+                {isBoardingCityMode
+                  ? "Pick a popular boarding school city across India to explore verified residential campuses, curricula, and direct admissions."
+                  : activeExamCat?.subtext ||
+                    "Pick the exam you are preparing for and instantly see the colleges that accept your score, along with eligibility, subjects, and conducting body."}
               </p>
             </div>
             {/* Category Tabs */}
@@ -657,8 +716,10 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                     setSelectedExamCatKey(c.key);
                     setExamTab("All");
                     setSelectedExamIdx(0);
+                    setBoardingRegionTab("All");
+                    setSelectedCityIdx(0);
                   }}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
                     (activeExamCat?.key || "") === c.key
                       ? "bg-[#fc6a1f] text-white shadow-sm"
                       : "bg-purple-50 text-primary border border-purple-200 hover:bg-purple-100"
@@ -670,173 +731,333 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
             </div>
           </div>
 
-          {/* Exam Level Filter Tabs */}
-          <div className="flex items-center gap-2.5 flex-wrap mb-8">
-            {activeExamTabs.map((t) => {
-              const active = examTab === t;
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    setExamTab(t);
-                    setSelectedExamIdx(0);
-                  }}
-                  className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer border ${
-                    active
-                      ? "bg-primary border-primary text-on-primary shadow-md shadow-purple-900/15"
-                      : "bg-surface-container-lowest border-purple-200/70 text-on-surface-variant hover:border-primary/40 hover:text-primary"
-                  }`}
-                >
-                  {t}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Split Box: Exam List + Detail Panel */}
-          <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-7 items-start">
-            {/* Left Exam Selector List */}
-            <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pt-2 pb-3 px-1 lg:pr-2 no-scrollbar">
-              {filteredExams.map((ex: any, i) => {
-                const isSelected = i === selectedExamIdx;
-                return (
-                  <button
-                    key={ex.short}
-                    type="button"
-                    onClick={() => setSelectedExamIdx(i)}
-                    className={`flex items-center gap-3.5 rounded-2xl p-3.5 text-left transition-all duration-200 cursor-pointer flex-[0_0_235px] lg:flex-none border ${
-                      isSelected
-                        ? "border-transparent text-white shadow-lg lg:translate-x-1"
-                        : "border-purple-100 bg-white text-on-surface hover:border-primary/40 lg:hover:translate-x-1"
-                    }`}
-                    style={
-                      isSelected
-                        ? {
-                            background: `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
-                            boxShadow: `0 12px 24px -8px ${ex.colors[0]}`,
-                          }
-                        : undefined
-                    }
-                  >
-                    <span
-                      className="w-14 h-12 rounded-xl grid place-items-center font-bold text-[10px] leading-none whitespace-nowrap text-center text-white flex-shrink-0 px-1.5"
-                      style={{
-                        background: isSelected
-                          ? "rgba(255,255,255,0.22)"
-                          : `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
+          {isBoardingCityMode ? (
+            <>
+              {/* Region Filter Tabs (Mobile scrollable) */}
+              <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto no-scrollbar pb-2 mb-6 md:mb-8">
+                {BOARDING_CITY_TABS.map((region) => {
+                  const active = boardingRegionTab === region;
+                  return (
+                    <button
+                      key={region}
+                      type="button"
+                      onClick={() => {
+                        setBoardingRegionTab(region);
+                        setSelectedCityIdx(0);
                       }}
+                      className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer border flex-shrink-0 ${
+                        active
+                          ? "bg-primary border-primary text-on-primary shadow-md shadow-purple-900/15"
+                          : "bg-surface-container-lowest border-purple-200/70 text-on-surface-variant hover:border-primary/40 hover:text-primary"
+                      }`}
                     >
-                      {ex.short.slice(0, 7)}
-                    </span>
-                    <div className="min-w-0">
-                      <b className="block text-sm font-bold truncate">{ex.short}</b>
-                      <small
-                        className={`block text-xs truncate mt-0.5 ${
-                          isSelected ? "text-white/85" : "text-on-surface-variant"
+                      {region === "All" ? "All Cities" : `${region} India`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Split Box: Boarding School Cities List + City Detail Spotlight */}
+              <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 lg:gap-7 items-start">
+                {/* Left City Selector List (Horizontal swipe on mobile, vertical scroll on desktop) */}
+                <div className="flex lg:flex-col gap-2.5 sm:gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pt-1 pb-3 px-1 lg:pr-2 snap-x no-scrollbar">
+                  {filteredBoardingCities.map((cityHub, i) => {
+                    const isSelected = i === selectedCityIdx;
+                    const cnt = resolveBoardingCityCount(cityHub);
+                    return (
+                      <button
+                        key={cityHub.citySlug}
+                        type="button"
+                        onClick={() => setSelectedCityIdx(i)}
+                        className={`flex items-center gap-3 rounded-2xl p-3 sm:p-3.5 text-left transition-all duration-200 cursor-pointer flex-[0_0_215px] sm:flex-[0_0_235px] lg:flex-none snap-start border ${
+                          isSelected
+                            ? "border-transparent text-white shadow-lg lg:translate-x-1"
+                            : "border-purple-100 bg-white text-on-surface hover:border-primary/40 lg:hover:translate-x-1"
                         }`}
-                      >
-                        {ex.levels[0]} · {ex.displayCount || ex.count} {activeExamCat?.detailLabels?.countSuffix?.includes("school") ? "schools" : "colleges"}
-                      </small>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right Exam Detail Panel */}
-            {activeExam && (
-              <div className="rounded-[24px] border border-purple-100 overflow-hidden bg-white shadow-lg">
-                {/* Gradient Header */}
-                <div
-                  className="relative p-7 sm:p-9 text-white overflow-hidden"
-                  style={{
-                    background: `linear-gradient(135deg, ${activeExam.colors[0]}, ${activeExam.colors[1]})`,
-                  }}
-                >
-                  <div className="absolute -right-14 -top-20 w-60 h-60 rounded-full bg-white/15 pointer-events-none" />
-                  <div className="absolute right-20 -bottom-20 w-36 h-36 rounded-full bg-white/10 pointer-events-none" />
-
-                  <div className="relative z-10">
-                    <div className="font-serif text-4xl sm:text-6xl font-bold tracking-tight leading-none">
-                      {activeExam.short}
-                    </div>
-                    <div className="mt-2.5 text-sm sm:text-base opacity-95 font-medium">
-                      {activeExam.full}
-                    </div>
-                    <div className="flex flex-wrap gap-2 mt-4">
-                      {activeExam.levels.map((lv) => (
-                        <span
-                          key={lv}
-                          className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold"
-                        >
-                          {lv}
-                        </span>
-                      ))}
-                      <span className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold">
-                        By {activeExam.by}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Body */}
-                <div className="p-7 sm:p-8">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
-                      <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        {activeExamCat?.detailLabels?.acceptedBy || "Accepted By"}
-                      </small>
-                      <b className="text-sm text-on-surface font-semibold leading-snug block">
-                        {activeExam.acceptedBy}
-                      </b>
-                    </div>
-                    <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
-                      <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        {activeExamCat?.detailLabels?.subjects || "Subjects"}
-                      </small>
-                      <b className="text-sm text-on-surface font-semibold leading-snug block">
-                        {activeExam.subjects}
-                      </b>
-                    </div>
-                    <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
-                      <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
-                        {activeExamCat?.detailLabels?.eligibility || "Eligibility"}
-                      </small>
-                      <b className="text-sm text-on-surface font-semibold leading-snug block">
-                        {activeExam.eligibility}
-                      </b>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3.5 mt-6 flex-wrap">
-                    <strong className="font-serif text-4xl font-bold text-primary">
-                      {(activeExam as any).displayCount || activeExam.count.toLocaleString()}
-                    </strong>
-                    <span className="text-sm text-on-surface-variant font-medium">
-                      {activeExamCat?.detailLabels?.countSuffix || "colleges accept"} {activeExam.short}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-3 mt-6">
-                    {((activeExam as any).links?.length ? (activeExam as any).links : [{ text: "View colleges", url: categoryRoute }]).map((lk: any, idx: number) => (
-                      <Link
-                        key={idx}
-                        href={lk.url || categoryRoute}
-                        className={
-                          idx === 0
-                            ? "px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all"
-                            : "px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all"
+                        style={
+                          isSelected
+                            ? {
+                                background: `linear-gradient(135deg, ${cityHub.colors[0]}, ${cityHub.colors[1]})`,
+                                boxShadow: `0 12px 24px -8px ${cityHub.colors[0]}`,
+                              }
+                            : undefined
                         }
                       >
-                        {lk.text}
-                      </Link>
-                    ))}
-                  </div>
+                        <span
+                          className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl grid place-items-center text-white flex-shrink-0"
+                          style={{
+                            background: isSelected
+                              ? "rgba(255,255,255,0.22)"
+                              : `linear-gradient(135deg, ${cityHub.colors[0]}, ${cityHub.colors[1]})`,
+                          }}
+                        >
+                          <span className="material-symbols-outlined text-xl">location_city</span>
+                        </span>
+                        <div className="min-w-0">
+                          <b className="block text-sm font-bold truncate">{cityHub.city}</b>
+                          <small
+                            className={`block text-xs truncate mt-0.5 ${
+                              isSelected ? "text-white/85" : "text-on-surface-variant"
+                            }`}
+                          >
+                            {cityHub.state} · {cnt} schools
+                          </small>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {/* Right Boarding City Detail Panel */}
+                {activeBoardingCity && (
+                  <div className="rounded-[24px] border border-purple-100 overflow-hidden bg-white shadow-lg">
+                    <div
+                      className="relative p-6 sm:p-8 md:p-9 text-white overflow-hidden"
+                      style={{
+                        background: `linear-gradient(135deg, ${activeBoardingCity.colors[0]}, ${activeBoardingCity.colors[1]})`,
+                      }}
+                    >
+                      <div className="absolute -right-14 -top-20 w-60 h-60 rounded-full bg-white/15 pointer-events-none" />
+                      <div className="absolute right-20 -bottom-20 w-36 h-36 rounded-full bg-white/10 pointer-events-none" />
+                      <div className="relative z-10">
+                        <div className="font-serif text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-none">
+                          {activeBoardingCity.city}
+                        </div>
+                        <div className="mt-2.5 text-sm sm:text-base opacity-95 font-medium">
+                          {activeBoardingCity.tagline}
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-4">
+                          <span className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold">
+                            {activeBoardingCity.state}
+                          </span>
+                          <span className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold">
+                            {activeBoardingCity.region} India Hub
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-5 sm:p-7 md:p-8">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            Popular Boarding Campuses
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeBoardingCity.topSchools}
+                          </b>
+                        </div>
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            Boards Available
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeBoardingCity.boards}
+                          </b>
+                        </div>
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            Classes &amp; Boarding
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeBoardingCity.boardingInfo}
+                          </b>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 mt-5 sm:mt-6 flex-wrap">
+                        <strong className="font-serif text-3xl sm:text-4xl font-bold text-primary">
+                          {resolveBoardingCityCount(activeBoardingCity)}
+                        </strong>
+                        <span className="text-sm text-on-surface-variant font-medium">
+                          verified boarding schools in {activeBoardingCity.city}
+                        </span>
+                      </div>
+                      <div className="flex flex-col sm:flex-row flex-wrap gap-3 mt-5 sm:mt-6">
+                        <Link
+                          href={`/boarding-schools/${activeBoardingCity.stateSlug}/${activeBoardingCity.citySlug}`}
+                          className="px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all text-center"
+                        >
+                          Explore {activeBoardingCity.city} Boarding Schools →
+                        </Link>
+                        <Link
+                          href={`/boarding-schools/${activeBoardingCity.stateSlug}`}
+                          className="px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all text-center"
+                        >
+                          All {activeBoardingCity.state} Schools
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            <>
+              {/* Exam Level Filter Tabs */}
+              <div className="flex items-center gap-2.5 flex-wrap mb-8">
+                {activeExamTabs.map((t) => {
+                  const active = examTab === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        setExamTab(t);
+                        setSelectedExamIdx(0);
+                      }}
+                      className={`px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                        active
+                          ? "bg-primary border-primary text-on-primary shadow-md shadow-purple-900/15"
+                          : "bg-surface-container-lowest border-purple-200/70 text-on-surface-variant hover:border-primary/40 hover:text-primary"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Split Box: Exam List + Detail Panel */}
+              <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-7 items-start">
+                {/* Left Exam Selector List */}
+                <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pt-2 pb-3 px-1 lg:pr-2 no-scrollbar">
+                  {filteredExams.map((ex: any, i) => {
+                    const isSelected = i === selectedExamIdx;
+                    return (
+                      <button
+                        key={ex.short}
+                        type="button"
+                        onClick={() => setSelectedExamIdx(i)}
+                        className={`flex items-center gap-3.5 rounded-2xl p-3.5 text-left transition-all duration-200 cursor-pointer flex-[0_0_235px] lg:flex-none border ${
+                          isSelected
+                            ? "border-transparent text-white shadow-lg lg:translate-x-1"
+                            : "border-purple-100 bg-white text-on-surface hover:border-primary/40 lg:hover:translate-x-1"
+                        }`}
+                        style={
+                          isSelected
+                            ? {
+                                background: `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
+                                boxShadow: `0 12px 24px -8px ${ex.colors[0]}`,
+                              }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="w-14 h-12 rounded-xl grid place-items-center font-bold text-[10px] leading-none whitespace-nowrap text-center text-white flex-shrink-0 px-1.5"
+                          style={{
+                            background: isSelected
+                              ? "rgba(255,255,255,0.22)"
+                              : `linear-gradient(135deg, ${ex.colors[0]}, ${ex.colors[1]})`,
+                          }}
+                        >
+                          {ex.short.slice(0, 7)}
+                        </span>
+                        <div className="min-w-0">
+                          <b className="block text-sm font-bold truncate">{ex.short}</b>
+                          <small
+                            className={`block text-xs truncate mt-0.5 ${
+                              isSelected ? "text-white/85" : "text-on-surface-variant"
+                            }`}
+                          >
+                            {ex.levels[0]} · {ex.displayCount || ex.count} colleges
+                          </small>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Right Exam Detail Panel */}
+                {activeExam && (
+                  <div className="rounded-[24px] border border-purple-100 overflow-hidden bg-white shadow-lg">
+                    <div
+                      className="relative p-6 sm:p-9 text-white overflow-hidden"
+                      style={{
+                        background: `linear-gradient(135deg, ${activeExam.colors[0]}, ${activeExam.colors[1]})`,
+                      }}
+                    >
+                      <div className="absolute -right-14 -top-20 w-60 h-60 rounded-full bg-white/15 pointer-events-none" />
+                      <div className="absolute right-20 -bottom-20 w-36 h-36 rounded-full bg-white/10 pointer-events-none" />
+                      <div className="relative z-10">
+                        <div className="font-serif text-4xl sm:text-6xl font-bold tracking-tight leading-none">
+                          {activeExam.short}
+                        </div>
+                        <div className="mt-2.5 text-sm sm:text-base opacity-95 font-medium">
+                          {activeExam.full}
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-4">
+                          {activeExam.levels.map((lv) => (
+                            <span
+                              key={lv}
+                              className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold"
+                            >
+                              {lv}
+                            </span>
+                          ))}
+                          <span className="bg-white/20 border border-white/30 rounded-full px-3.5 py-1 text-xs font-semibold">
+                            By {activeExam.by}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-5 sm:p-8">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            {activeExamCat?.detailLabels?.acceptedBy || "Accepted By"}
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeExam.acceptedBy}
+                          </b>
+                        </div>
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            {activeExamCat?.detailLabels?.subjects || "Subjects"}
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeExam.subjects}
+                          </b>
+                        </div>
+                        <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
+                          <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                            {activeExamCat?.detailLabels?.eligibility || "Eligibility"}
+                          </small>
+                          <b className="text-sm text-on-surface font-semibold leading-snug block">
+                            {activeExam.eligibility}
+                          </b>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3.5 mt-6 flex-wrap">
+                        <strong className="font-serif text-4xl font-bold text-primary">
+                          {(activeExam as any).displayCount || activeExam.count.toLocaleString()}
+                        </strong>
+                        <span className="text-sm text-on-surface-variant font-medium">
+                          {activeExamCat?.detailLabels?.countSuffix || "colleges accept"} {activeExam.short}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-3 mt-6">
+                        {((activeExam as any).links?.length
+                          ? (activeExam as any).links
+                          : [{ text: "View colleges", url: categoryRoute }]
+                        ).map((lk: any, idx: number) => (
+                          <Link
+                            key={idx}
+                            href={lk.url || categoryRoute}
+                            className={
+                              idx === 0
+                                ? "px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all"
+                                : "px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all"
+                            }
+                          >
+                            {lk.text}
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </section>
     </>

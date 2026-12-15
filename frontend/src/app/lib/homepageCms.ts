@@ -1418,8 +1418,8 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         key: "boarding",
         label: "Boarding Schools",
         headingText: "Explore {category}",
-        headingHighlight: "By Entrance & Scholarship",
-        subtext: "Compare verified residential school entrance exams, test patterns, and class/age eligibility across India.",
+        headingHighlight: "By City",
+        subtext: "Pick a popular boarding school city across India to explore verified residential campuses, curricula, and direct admissions.",
         tabs: ["All", "National", "Scholarship"],
         detailLabels: { acceptedBy: "Participating Schools", subjects: "Test Pattern", eligibility: "Class & Age Eligibility", countSuffix: "schools accept" },
         exams: [
