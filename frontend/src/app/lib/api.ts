@@ -1,7 +1,8 @@
 import { INSTITUTIONS_DATA, type CourseInfo, type Institution } from "../data/institutions";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "https://proeduserv.onrender.com/api"
+).replace(/\/+$/, "");
 
 function normalizeOwnership(raw: string | undefined): Institution["ownership"] {
   const s = (raw || "").toLowerCase();
@@ -216,37 +217,216 @@ export async function fetchBoardingSchoolsFromApi(
 export async function fetchInstitutionsByCategory(
   category: "boarding" | "engineering" | "management"
 ): Promise<Institution[]> {
-  try {
-    if (category === "engineering" || category === "management") {
-      const colleges = await fetchCollegesFromApi(`section=${category}`, category);
-      if (colleges.length > 0) return colleges;
-    } else {
-      const bsList = await fetchBoardingSchoolsFromApi("");
-      if (bsList.length > 0) {
-        return bsList;
-      }
+  const res = await fetchPagedInstitutions({ category, page: 1, pageSize: 24 });
+  if (res.ok && res.items.length > 0) return res.items;
+  return INSTITUTIONS_DATA.filter((i) => i.category === category);
+}
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 20000);
-      const res = await fetch(`${API_URL}/institutions/?category=${category}&all=true`, {
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        const data = await res.json();
-        const results = Array.isArray(data) ? data : data.results;
-        if (Array.isArray(results) && results.length > 0) {
-          return results.map((item: any) => ({
-            ...item,
-            id: String(item.id),
-            rating: Number(item.rating) || 4.5,
-          }));
-        }
+// --- ProEduServ Fast Listing API v9 ---
+export interface CategoryCounts {
+  boarding: number;
+  management: number;
+  engineering: number;
+}
+
+export interface PagedInstitutionsResult {
+  items: Institution[];
+  totalCount: number;
+  ok: boolean;
+}
+
+export interface ListingFacets {
+  cities: Array<{ name: string; count: number }>;
+  ownerships: Array<{ label: string; count: number }>;
+  instituteTypes: Array<{ label: string; count: number }>;
+  boards: Array<{ label: string; count: number }>;
+  genders: Array<{ label: string; count: number }>;
+  boardingTypes: Array<{ label: string; count: number }>;
+  exams: Array<{ label: string; count: number }>;
+}
+
+export function isAllIndiaStateName(state?: string | null): boolean {
+  const s = String(state || "").trim().toLowerCase();
+  return !s || s === "india" || s === "all" || s === "all-india" || s === "all india";
+}
+
+async function fetchJsonWithRetry(url: string, timeoutMs = 15000, retries = 1): Promise<any> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+      clearTimeout(tid);
+      if (!res.ok) throw new Error(`API error: ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      clearTimeout(tid);
+      lastErr = err;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 600));
       }
     }
-  } catch {
-    // Fallback to local data when backend is offline or during static build
   }
-  return INSTITUTIONS_DATA.filter((i) => i.category === category);
+  throw lastErr || new Error("Request failed");
+}
+
+export interface FetchPagedOptions {
+  category: "boarding" | "management" | "engineering";
+  state?: string;
+  city?: string;
+  search?: string;
+  ownership?: string;
+  board?: string;
+  gender?: string;
+  boardingType?: string;
+  instituteType?: string;
+  exam?: string;
+  course?: string;
+  minFee?: string;
+  maxFee?: string;
+  minRating?: number;
+  sortBy?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function fetchPagedInstitutions(opts: FetchPagedOptions): Promise<PagedInstitutionsResult> {
+  const params = new URLSearchParams();
+  const page = Math.max(1, opts.page || 1);
+  const pageSize = Math.min(Math.max(1, opts.pageSize || 20), 60);
+  params.set("page", String(page));
+  params.set("page_size", String(pageSize));
+
+  if (opts.state && !isAllIndiaStateName(opts.state)) {
+    params.set("state", opts.state.trim());
+  }
+  if (opts.city && opts.city.trim()) params.set("city", opts.city.trim());
+  if (opts.search && opts.search.trim()) params.set("search", opts.search.trim());
+  if (opts.ownership && opts.ownership.trim()) params.set("ownership", opts.ownership.trim());
+  if (opts.minFee && String(opts.minFee).trim()) params.set("min_fee", String(opts.minFee).trim());
+  if (opts.maxFee && String(opts.maxFee).trim()) params.set("max_fee", String(opts.maxFee).trim());
+  if (opts.minRating && opts.minRating > 0) params.set("min_rating", String(opts.minRating));
+
+  if (opts.sortBy === "rating") {
+    params.set("ordering", "-effective_rating");
+  } else if (opts.sortBy === "fee-low" && opts.category === "boarding") {
+    params.set("ordering", "annual_fee_min_inr");
+  }
+
+  let endpoint = "";
+  if (opts.category === "boarding") {
+    if (opts.board && opts.board.trim()) params.set("board", opts.board.trim());
+    if (opts.gender && opts.gender.trim()) params.set("gender_type", opts.gender.trim());
+    if (opts.boardingType && opts.boardingType.trim()) params.set("boarding_type", opts.boardingType.trim());
+    endpoint = `${API_URL}/boarding-schools/?${params.toString()}`;
+  } else {
+    params.set("section", opts.category);
+    if (opts.instituteType && opts.instituteType.trim()) params.set("institution_type", opts.instituteType.trim());
+    if (opts.exam && opts.exam.trim()) params.set("exam", opts.exam.trim());
+    if (opts.course && opts.course.trim()) params.set("course", opts.course.trim());
+    endpoint = `${API_URL}/colleges/?${params.toString()}`;
+  }
+
+  try {
+    const data = await fetchJsonWithRetry(endpoint, 15000, 1);
+    const rawList = Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : [];
+    const totalCount =
+      typeof data?.count === "number" && Number.isFinite(data.count) ? data.count : rawList.length;
+    const items: Institution[] =
+      opts.category === "boarding"
+        ? rawList.map(mapBoardingSchoolToInstitution)
+        : rawList.map((row: any) => mapCollegeToInstitution(row, opts.category as "engineering" | "management"));
+    return { items, totalCount, ok: true };
+  } catch {
+    return { items: [], totalCount: 0, ok: false };
+  }
+}
+
+export async function fetchCategoryCounts(state?: string): Promise<CategoryCounts> {
+  const stateParam = !isAllIndiaStateName(state) ? `&state=${encodeURIComponent(String(state).trim())}` : "";
+  const getCount = async (url: string): Promise<number> => {
+    try {
+      const data = await fetchJsonWithRetry(url, 12000, 1);
+      if (typeof data?.count === "number" && Number.isFinite(data.count)) return data.count;
+      if (Array.isArray(data)) return data.length;
+      if (Array.isArray(data?.results)) return data.results.length;
+      return 0;
+    } catch {
+      return 0;
+    }
+  };
+
+  const [boarding, management, engineering] = await Promise.all([
+    getCount(`${API_URL}/boarding-schools/?page_size=1${stateParam}`),
+    getCount(`${API_URL}/colleges/?section=management&page_size=1${stateParam}`),
+    getCount(`${API_URL}/colleges/?section=engineering&page_size=1${stateParam}`),
+  ]);
+  return { boarding, management, engineering };
+}
+
+export async function fetchListingFacets(
+  category: "boarding" | "management" | "engineering",
+  state?: string
+): Promise<ListingFacets | null> {
+  const params = new URLSearchParams();
+  if (category !== "boarding") params.set("section", category);
+  if (state && !isAllIndiaStateName(state)) params.set("state", state.trim());
+  const url =
+    category === "boarding"
+      ? `${API_URL}/boarding-schools/facets/?${params.toString()}`
+      : `${API_URL}/colleges/facets/?${params.toString()}`;
+  try {
+    const data = await fetchJsonWithRetry(url, 12000, 1);
+    const cities = Array.isArray(data?.city_counts) && data.city_counts.length > 0
+      ? data.city_counts.map((c: any) => ({ name: String(c.name || ""), count: Number(c.count || 0) })).filter((c: any) => c.name)
+      : Array.isArray(data?.cities)
+        ? data.cities.map((name: any) => ({ name: String(name || ""), count: 0 })).filter((c: any) => c.name)
+        : [];
+    const mapLabelCounts = (countsArr: any, rawArr: any) => {
+      if (Array.isArray(countsArr) && countsArr.length > 0) {
+        return countsArr.map((x: any) => ({ label: String(x.label || ""), count: Number(x.count || 0) })).filter((x: any) => x.label);
+      }
+      if (Array.isArray(rawArr)) {
+        return rawArr.map((label: any) => ({ label: String(label || ""), count: 0 })).filter((x: any) => x.label);
+      }
+      return [];
+    };
+    return {
+      cities,
+      ownerships: mapLabelCounts(data?.ownership_counts, data?.ownerships),
+      instituteTypes: mapLabelCounts(data?.institution_type_counts, data?.institution_types),
+      boards: mapLabelCounts(data?.board_counts, data?.boards),
+      genders: mapLabelCounts(data?.gender_counts, data?.gender_types),
+      boardingTypes: mapLabelCounts(data?.boarding_type_counts, data?.boarding_types),
+      exams: mapLabelCounts(data?.exam_counts, data?.exams),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchInitialListingData(
+  category: "boarding" | "management" | "engineering",
+  state?: string,
+  city?: string
+): Promise<{
+  items: Institution[];
+  totalCount: number;
+  categoryCounts: CategoryCounts;
+}> {
+  const [paged, categoryCounts] = await Promise.all([
+    fetchPagedInstitutions({ category, state, city, page: 1, pageSize: 20 }),
+    fetchCategoryCounts(state),
+  ]);
+  const mergedCounts: CategoryCounts = {
+    boarding: category === "boarding" && !city ? Math.max(categoryCounts.boarding, paged.totalCount) : categoryCounts.boarding,
+    management: category === "management" && !city ? Math.max(categoryCounts.management, paged.totalCount) : categoryCounts.management,
+    engineering: category === "engineering" && !city ? Math.max(categoryCounts.engineering, paged.totalCount) : categoryCounts.engineering,
+  };
+  return {
+    items: paged.items,
+    totalCount: paged.totalCount,
+    categoryCounts: mergedCounts,
+  };
 }

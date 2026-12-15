@@ -56,6 +56,16 @@ class BaseAdminOrReadViewSet(viewsets.ModelViewSet):
         cache.delete('aq_homepage_aggregate')
 
 
+def _is_all_india_state(val) -> bool:
+    return (str(val or '').strip().lower() in ('', 'india', 'all', 'all-india', 'all india'))
+
+
+def _split_csv_filter(val) -> list:
+    if not val:
+        return []
+    return [x.strip() for x in str(val).split(',') if x.strip()]
+
+
 class CollegeViewSet(BaseAdminOrReadViewSet):
     queryset = College.objects.all()
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -84,7 +94,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         return CollegeDetailSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset().prefetch_related('fees', 'facilities', 'images').annotate(effective_rating=Coalesce('manual_rating', 'rating'))
+        qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         if self.action == 'list':
             qs = qs.prefetch_related('courses', 'fees', 'scholarships', 'entrance_exams', 'rankings')
         else:
@@ -98,9 +108,9 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         section = params.get('section')
         if section:
             sec_norm = section.lower().strip()
-            if sec_norm in ('m', 'management'):
+            if sec_norm in ('m', 'management', 'mgmt'):
                 sec_norm = 'management'
-            elif sec_norm in ('e', 'engineering'):
+            elif sec_norm in ('e', 'engineering', 'eng'):
                 sec_norm = 'engineering'
             qs = qs.filter(sections__contains=[sec_norm])
 
@@ -109,32 +119,53 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             qs = qs.filter(Q(streams__contains=[stream]) | Q(courses__stream__iexact=stream)).distinct()
 
         state = params.get('state')
-        if state:
-            qs = qs.filter(state__iexact=state)
+        if state and not _is_all_india_state(state):
+            qs = qs.filter(state__iexact=state.strip())
 
-        city = params.get('city')
-        if city:
-            qs = qs.filter(city__iexact=city)
+        city_vals = _split_csv_filter(params.get('city'))
+        if city_vals:
+            q_city = Q()
+            for cv in city_vals:
+                q_city |= Q(city__iexact=cv)
+            qs = qs.filter(q_city)
 
-        ownership = params.get('ownership')
-        if ownership:
-            qs = qs.filter(ownership__iexact=ownership)
+        ownership_vals = _split_csv_filter(params.get('ownership'))
+        if ownership_vals:
+            q_own = Q()
+            for ov in ownership_vals:
+                ov_l = ov.lower()
+                if 'central' in ov_l:
+                    q_own |= Q(ownership__icontains='central')
+                elif 'aided' in ov_l:
+                    q_own |= Q(ownership__icontains='aided')
+                elif 'public-private' in ov_l or 'ppp' in ov_l:
+                    q_own |= Q(ownership__icontains='public-private') | Q(ownership__icontains='ppp')
+                elif 'gov' in ov_l or 'public' in ov_l:
+                    q_own |= Q(ownership__icontains='gov') | Q(ownership__icontains='public')
+                else:
+                    q_own |= Q(ownership__iexact=ov) | Q(ownership__icontains=ov)
+            qs = qs.filter(q_own)
 
-        inst_type = params.get('institution_type')
-        if inst_type:
-            qs = qs.filter(institution_type__iexact=inst_type)
+        inst_type_vals = _split_csv_filter(params.get('institution_type'))
+        if inst_type_vals:
+            q_it = Q()
+            for itv in inst_type_vals:
+                q_it |= Q(institution_type__iexact=itv)
+            qs = qs.filter(q_it)
 
-        course = params.get('course')
-        if course:
-            qs = qs.filter(
-                Q(courses__degree__icontains=course) | Q(courses__specialization__icontains=course)
-            ).distinct()
+        course_vals = _split_csv_filter(params.get('course'))
+        if course_vals:
+            q_course = Q()
+            for crv in course_vals:
+                q_course |= Q(courses__degree__icontains=crv) | Q(courses__specialization__icontains=crv)
+            qs = qs.filter(q_course).distinct()
 
-        exam = params.get('exam')
-        if exam:
-            qs = qs.filter(
-                Q(entrance_exams__exam__icontains=exam) | Q(courses__exams_accepted__contains=[exam])
-            ).distinct()
+        exam_vals = _split_csv_filter(params.get('exam'))
+        if exam_vals:
+            q_exam = Q()
+            for exv in exam_vals:
+                q_exam |= Q(entrance_exams__exam__icontains=exv) | Q(courses__exams_accepted__contains=[exv])
+            qs = qs.filter(q_exam).distinct()
 
         budget = params.get('budget')
         if budget == 'under_1l':
@@ -144,9 +175,22 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         elif budget == '3l_plus':
             qs = qs.filter(fees__annual_fee_min_inr__gt=300000).distinct()
 
+        min_fee = params.get('min_fee')
+        if min_fee and str(min_fee).isdigit():
+            qs = qs.filter(fees__annual_fee_min_inr__gte=int(min_fee)).distinct()
+
         max_fee = params.get('max_fee')
         if max_fee and str(max_fee).isdigit():
             qs = qs.filter(fees__annual_fee_min_inr__lte=int(max_fee)).distinct()
+
+        min_rating = params.get('min_rating')
+        if min_rating:
+            try:
+                mr = float(min_rating)
+                if mr > 0:
+                    qs = qs.filter(effective_rating__gte=mr)
+            except (TypeError, ValueError):
+                pass
 
         accreditation = params.get('accreditation')
         if accreditation:
@@ -170,7 +214,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             qs = qs.annotate(
                 _has_courses=Exists(CollegeCourse.objects.filter(college=OuterRef('pk'))),
                 _has_fees=Exists(CourseFee.objects.filter(college=OuterRef('pk'))),
-            ).order_by('-_has_courses', '-_has_fees', '-rating', 'name')
+            ).order_by('-_has_courses', '-_has_fees', '-effective_rating', 'name')
 
         return qs
 
@@ -187,7 +231,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             qs = qs.filter(sections__contains=[sec_norm])
 
         state = request.query_params.get('state')
-        city_qs = qs.filter(state__iexact=state) if state else qs
+        city_qs = qs.filter(state__iexact=state.strip()) if (state and not _is_all_india_state(state)) else qs
 
         states = sorted({s.strip() for s in qs.values_list('state', flat=True) if s and s.strip()})
         cities = sorted({c.strip() for c in city_qs.values_list('city', flat=True) if c and c.strip()})
@@ -394,26 +438,58 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
         qs = super().get_queryset().annotate(effective_rating=Coalesce('manual_rating', 'rating'))
         params = self.request.query_params
         state = params.get('state')
-        if state:
-            qs = qs.filter(state__iexact=state)
-        city = params.get('city')
-        if city:
-            qs = qs.filter(city__iexact=city)
-        board = params.get('board')
-        if board:
-            qs = qs.filter(boards__contains=[board])
-        gender = params.get('gender_type')
-        if gender:
-            qs = qs.filter(gender_type__iexact=gender)
-        btype = params.get('boarding_type')
-        if btype:
-            qs = qs.filter(boarding_type__iexact=btype)
+        if state and not _is_all_india_state(state):
+            qs = qs.filter(state__iexact=state.strip())
+
+        city_vals = _split_csv_filter(params.get('city'))
+        if city_vals:
+            q_city = Q()
+            for cv in city_vals:
+                q_city |= Q(city__iexact=cv)
+            qs = qs.filter(q_city)
+
+        board_vals = _split_csv_filter(params.get('board'))
+        if board_vals:
+            q_board = Q()
+            for bv in board_vals:
+                q_board |= Q(boards__contains=[bv])
+            qs = qs.filter(q_board)
+
+        gender_vals = _split_csv_filter(params.get('gender_type'))
+        if gender_vals:
+            q_gen = Q()
+            for gv in gender_vals:
+                q_gen |= Q(gender_type__iexact=gv)
+            qs = qs.filter(q_gen)
+
+        btype_vals = _split_csv_filter(params.get('boarding_type'))
+        if btype_vals:
+            q_bt = Q()
+            for btv in btype_vals:
+                q_bt |= Q(boarding_type__iexact=btv)
+            qs = qs.filter(q_bt)
+
         grades = params.get('grades')
         if grades:
             qs = qs.filter(grades_offered__iexact=grades)
-        ownership = params.get('ownership')
-        if ownership:
-            qs = qs.filter(ownership__iexact=ownership)
+
+        ownership_vals = _split_csv_filter(params.get('ownership'))
+        if ownership_vals:
+            q_own = Q()
+            for ov in ownership_vals:
+                ov_l = ov.lower()
+                if 'central' in ov_l:
+                    q_own |= Q(ownership__icontains='central')
+                elif 'aided' in ov_l:
+                    q_own |= Q(ownership__icontains='aided')
+                elif 'public-private' in ov_l or 'ppp' in ov_l:
+                    q_own |= Q(ownership__icontains='public-private') | Q(ownership__icontains='ppp')
+                elif 'gov' in ov_l or 'public' in ov_l:
+                    q_own |= Q(ownership__icontains='gov') | Q(ownership__icontains='public')
+                else:
+                    q_own |= Q(ownership__iexact=ov) | Q(ownership__icontains=ov)
+            qs = qs.filter(q_own)
+
         budget = params.get('budget')
         if budget == 'under_1l':
             qs = qs.filter(annual_fee_min_inr__lt=100000)
@@ -421,13 +497,34 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
             qs = qs.filter(annual_fee_min_inr__gte=100000, annual_fee_min_inr__lte=300000)
         elif budget == '3l_plus':
             qs = qs.filter(annual_fee_min_inr__gt=300000)
+
+        min_fee = params.get('min_fee')
+        if min_fee and str(min_fee).isdigit():
+            qs = qs.filter(annual_fee_min_inr__gte=int(min_fee))
+
+        max_fee = params.get('max_fee')
+        if max_fee and str(max_fee).isdigit():
+            qs = qs.filter(annual_fee_min_inr__lte=int(max_fee))
+
+        min_rating = params.get('min_rating')
+        if min_rating:
+            try:
+                mr = float(min_rating)
+                if mr > 0:
+                    qs = qs.filter(effective_rating__gte=mr)
+            except (TypeError, ValueError):
+                pass
+
+        if self.action == 'list' and not params.get('ordering'):
+            qs = qs.order_by('-effective_rating', 'name')
+
         return qs
 
     @action(detail=False, methods=['get'], url_path='facets', permission_classes=[AllowAny])
     def facets(self, request):
         qs = BoardingSchool.objects.all()
         state = request.query_params.get('state')
-        city_qs = qs.filter(state__iexact=state) if state else qs
+        city_qs = qs.filter(state__iexact=state.strip()) if (state and not _is_all_india_state(state)) else qs
 
         states = sorted({s.strip() for s in qs.values_list('state', flat=True) if s and s.strip()})
         cities = sorted({c.strip() for c in city_qs.values_list('city', flat=True) if c and c.strip()})

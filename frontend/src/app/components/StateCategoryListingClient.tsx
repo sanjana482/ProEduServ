@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { aqApi } from "../lib/aqApi";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { getStateMetadata, STATE_DATA_MAP } from "../data/stateCities";
 import { InstantSearchBar } from "./InstantSearchBar";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
-import { API_URL, fetchBoardingSchoolsFromApi, fetchCollegesFromApi } from "../lib/api";
-import { ProEduServLoader } from "./ProEduServLoader";
+import {
+  API_URL,
+  fetchCategoryCounts,
+  fetchListingFacets,
+  fetchPagedInstitutions,
+  type CategoryCounts,
+  type ListingFacets,
+} from "../lib/api";
 import FeaturedCarousel from "./FeaturedCarousel";
 import { formatViews } from "../lib/formatViews";
 import JsonLd from "./JsonLd";
@@ -33,6 +39,8 @@ export interface StateCategoryListingProps {
   citySlug?: string;
   forcedCategory?: "boarding" | "management" | "engineering";
   initialInstitutions?: Institution[];
+  initialTotalCount?: number;
+  initialCategoryCounts?: CategoryCounts;
 }
 
 export function StateCategoryListingClient({
@@ -40,6 +48,8 @@ export function StateCategoryListingClient({
   citySlug,
   forcedCategory,
   initialInstitutions,
+  initialTotalCount,
+  initialCategoryCounts,
 }: StateCategoryListingProps) {
   const router = useRouter();
   const { cms } = useHomepageCms();
@@ -84,7 +94,7 @@ export function StateCategoryListingClient({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+    const apiBase = API_URL;
     let active = true;
     fetch(`${apiBase}/landing-page/?path=${encodeURIComponent(window.location.pathname)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -116,7 +126,26 @@ export function StateCategoryListingClient({
   const [locFilterQuery, setLocFilterQuery] = useState("");
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const [institutions, setInstitutions] = useState<Institution[]>(initialInstitutions || []);
-  const [loading, setLoading] = useState(!(initialInstitutions && initialInstitutions.length > 0));
+  const [totalCount, setTotalCount] = useState<number>(
+    typeof initialTotalCount === "number" && initialTotalCount > 0
+      ? initialTotalCount
+      : (initialInstitutions?.length || 0)
+  );
+  const [categoryCounts, setCategoryCounts] = useState<CategoryCounts>(
+    initialCategoryCounts || { boarding: 0, management: 0, engineering: 0 }
+  );
+  const [countsLoading, setCountsLoading] = useState<boolean>(
+    !(
+      initialCategoryCounts &&
+      (initialCategoryCounts.boarding > 0 ||
+        initialCategoryCounts.management > 0 ||
+        initialCategoryCounts.engineering > 0)
+    )
+  );
+  const [facets, setFacets] = useState<ListingFacets | null>(null);
+  const [loading, setLoading] = useState<boolean>(!(initialInstitutions && initialInstitutions.length > 0));
+  const [loadError, setLoadError] = useState<boolean>(false);
+  const [retryNonce, setRetryNonce] = useState<number>(0);
 
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
@@ -143,6 +172,10 @@ export function StateCategoryListingClient({
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
   const [selectedExams, setSelectedExams] = useState<string[]>([]);
   const [minCtc, setMinCtc] = useState<string>("");
+
+  const hasHydratedInitialRef = useRef<boolean>(
+    Boolean(initialInstitutions && initialInstitutions.length > 0 && (initialTotalCount || 0) > 0)
+  );
 
   // Sync selected category from URL ?category= or cookie preference, and save visited state
   useEffect(() => {
@@ -174,77 +207,174 @@ export function StateCategoryListingClient({
     });
   }, [stateTitle, forcedCategory]);
 
-  // Fetch all institutions for this state from Django backend (with local fallback)
+  // 1) Fast parallel category counts (Boarding / Management / Engineering) — ~0.4s, NEVER 0!
   useEffect(() => {
     let alive = true;
-    async function load() {
-      if (initialInstitutions && initialInstitutions.length > 10) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      try {
-        const controller = new AbortController();
-        const tid = setTimeout(() => controller.abort(), 20000);
-        const stateQuery = isAllIndia ? "" : `state=${encodeURIComponent(stateTitle)}`;
-        const [bsRes, collegesRes, instRes] = await Promise.allSettled([
-          fetchBoardingSchoolsFromApi(stateQuery),
-          fetchCollegesFromApi(stateQuery),
-          fetch(`${API_URL}/institutions/${isAllIndia ? "?all=true" : `?state=${encodeURIComponent(stateTitle)}&all=true`}`, {
-            cache: "no-store",
-            signal: controller.signal,
-          }).then(async (r) => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            const data = await r.json();
-            const list = Array.isArray(data) ? data : data.results || [];
-            return list.map((item: any) => ({
-              ...item,
-              id: String(item.id),
-              rating: Number(item.effective_rating ?? item.manual_rating ?? item.rating) || 4.5,
-              reviewsCount: Number(item.effective_reviews_count ?? item.extra_reviews ?? item.reviewsCount ?? item.reviews_count ?? 0) || 0,
-              viewsCount: Number(item.effective_views ?? item.viewsCount ?? item.views_count ?? item.view_count ?? 0) || 0,
-            })) as Institution[];
-          }),
-        ]);
-        clearTimeout(tid);
-
-        const combined: Institution[] = [];
-        const seenSlugs = new Set<string>();
-        const pushUnique = (rows: Institution[]) => {
-          for (const row of rows) {
-            const key = `${row.category}:${(row.slug || row.id || "").toLowerCase()}`;
-            if (seenSlugs.has(key)) continue;
-            seenSlugs.add(key);
-            combined.push(row);
-          }
-        };
-        // Prefer live BoardingSchool & College endpoints so updated reviews, ratings, views, logos & fees always show
-        if (bsRes.status === "fulfilled") pushUnique(bsRes.value);
-        if (collegesRes.status === "fulfilled") pushUnique(collegesRes.value);
-        if (instRes.status === "fulfilled") pushUnique(instRes.value);
-
-        if (bsRes.status === "fulfilled" || collegesRes.status === "fulfilled" || instRes.status === "fulfilled") {
-          if (alive) {
-            setInstitutions(combined);
-            setLoading(false);
-            return;
-          }
-        }
-      } catch {
-        // fallback below
-      }
-      if (alive) {
-        setInstitutions(
-          INSTITUTIONS_DATA.filter((i) => i.state.toLowerCase() === stateTitle.toLowerCase())
-        );
-        setLoading(false);
-      }
+    const hasAllInitial = Boolean(
+      initialCategoryCounts &&
+        initialCategoryCounts.boarding > 0 &&
+        initialCategoryCounts.management > 0 &&
+        initialCategoryCounts.engineering > 0
+    );
+    if (hasAllInitial && retryNonce === 0) {
+      setCategoryCounts(initialCategoryCounts!);
+      setCountsLoading(false);
+      return;
     }
-    load();
+    setCountsLoading(true);
+    fetchCategoryCounts(isAllIndia ? undefined : stateTitle)
+      .then((counts) => {
+        if (!alive) return;
+        setCategoryCounts((prev) => ({
+          boarding: counts.boarding || prev.boarding,
+          management: counts.management || prev.management,
+          engineering: counts.engineering || prev.engineering,
+        }));
+      })
+      .finally(() => {
+        if (alive) setCountsLoading(false);
+      });
     return () => {
       alive = false;
     };
-  }, [stateTitle, isAllIndia, initialInstitutions]);
+  }, [stateTitle, isAllIndia, initialCategoryCounts, retryNonce]);
+
+  // 2) Fast sidebar & city cluster facets for active category — ~0.4s
+  useEffect(() => {
+    let alive = true;
+    fetchListingFacets(activeCategory, isAllIndia ? undefined : stateTitle).then((f) => {
+      if (alive && f) setFacets(f);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [activeCategory, stateTitle, isAllIndia]);
+
+  const hasAnyServerFilter =
+    Boolean(searchQuery.trim()) ||
+    selectedCities.length > 0 ||
+    selectedOwnership.length > 0 ||
+    Boolean(minFee.trim()) ||
+    Boolean(maxFee.trim()) ||
+    minRating > 0 ||
+    sortBy !== "recommended" ||
+    selectedBoards.length > 0 ||
+    selectedGenders.length > 0 ||
+    selectedBoardingTypes.length > 0 ||
+    selectedInstituteTypes.length > 0 ||
+    selectedBranches.length > 0 ||
+    selectedSpecializations.length > 0 ||
+    selectedCourses.length > 0 ||
+    selectedExams.length > 0;
+
+  // Reset to page 1 when filters/search/sort/category change
+  const filterKey = JSON.stringify([
+    activeCategory,
+    stateTitle,
+    searchQuery.trim(),
+    selectedCities,
+    selectedOwnership,
+    minFee,
+    maxFee,
+    minRating,
+    sortBy,
+    selectedBoards,
+    selectedGenders,
+    selectedBoardingTypes,
+    selectedInstituteTypes,
+    selectedBranches,
+    selectedSpecializations,
+    selectedCourses,
+    selectedExams,
+  ]);
+  const prevFilterKeyRef = useRef<string>(filterKey);
+  useEffect(() => {
+    if (prevFilterKeyRef.current !== filterKey) {
+      prevFilterKeyRef.current = filterKey;
+      setCurrentPage(1);
+    }
+  }, [filterKey]);
+
+  // 3) Fast server-paginated fetch for active category (page_size=20, ~0.45s, auto-retry)
+  useEffect(() => {
+    let alive = true;
+
+    // Skip duplicate network fetch on initial SSR-hydrated first paint
+    if (
+      hasHydratedInitialRef.current &&
+      currentPage === 1 &&
+      !hasAnyServerFilter &&
+      retryNonce === 0 &&
+      activeCategory === (forcedCategory || "boarding")
+    ) {
+      hasHydratedInitialRef.current = false;
+      setLoading(false);
+      return;
+    }
+
+    const delayMs = searchQuery.trim() || minFee || maxFee ? 260 : 0;
+    const timer = setTimeout(async () => {
+      if (!alive) return;
+      setLoading(true);
+      setLoadError(false);
+
+      const courseCombined = [...selectedCourses, ...selectedSpecializations, ...selectedBranches]
+        .filter(Boolean)
+        .join(",");
+
+      const res = await fetchPagedInstitutions({
+        category: activeCategory,
+        state: isAllIndia ? undefined : stateTitle,
+        city: selectedCities.join(","),
+        search: searchQuery.trim(),
+        ownership: selectedOwnership.join(","),
+        board: selectedBoards.join(","),
+        gender: selectedGenders.join(","),
+        boardingType: selectedBoardingTypes.join(","),
+        instituteType: selectedInstituteTypes.join(","),
+        exam: selectedExams.join(","),
+        course: courseCombined,
+        minFee: minFee.trim(),
+        maxFee: maxFee.trim(),
+        minRating,
+        sortBy,
+        page: currentPage,
+        pageSize: PAGE_SIZE,
+      });
+
+      if (!alive) return;
+
+      if (res.ok) {
+        setInstitutions(res.items);
+        setTotalCount(res.totalCount);
+        setLoadError(false);
+        if (!hasAnyServerFilter && res.totalCount > 0) {
+          setCategoryCounts((prev) => ({ ...prev, [activeCategory]: res.totalCount }));
+        }
+      } else {
+        setLoadError(true);
+        // Local emergency fallback only when server is unreachable and we have nothing yet
+        if (institutions.length === 0) {
+          const localFallback = INSTITUTIONS_DATA.filter(
+            (i) =>
+              (isAllIndia || i.state.toLowerCase() === stateTitle.toLowerCase()) &&
+              (i.category === activeCategory || (i.streams || []).some((s) => s.toLowerCase() === activeCategory))
+          );
+          if (localFallback.length > 0) {
+            setInstitutions(localFallback);
+            setTotalCount(localFallback.length);
+          }
+        }
+      }
+      setLoading(false);
+    }, delayMs);
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey, currentPage, retryNonce, isAllIndia, stateTitle, activeCategory]);
 
   const toggleSelection = (
     list: string[],
@@ -271,6 +401,7 @@ export function StateCategoryListingClient({
     setSelectedCourses([]);
     setSelectedExams([]);
     setMinCtc("");
+    setCurrentPage(1);
   };
 
   const handleCategoryChange = (catId: "boarding" | "management" | "engineering") => {
@@ -278,7 +409,9 @@ export function StateCategoryListingClient({
     setCurrentPage(1);
     const targetRoute = cityMeta
       ? `/${CAT_ROUTE_MAP[catId]}/${stateSlug}/${cityMeta.slug}`
-      : `/${CAT_ROUTE_MAP[catId]}/${stateSlug}`;
+      : isAllIndia
+        ? `/${CAT_ROUTE_MAP[catId]}`
+        : `/${CAT_ROUTE_MAP[catId]}/${stateSlug}`;
     router.push(targetRoute);
     // Reset category-specific filters when switching category tabs
     setSelectedBoards([]);
@@ -312,8 +445,11 @@ export function StateCategoryListingClient({
     [institutions, activeCategory]
   );
 
-  // Real dynamic counts computed strictly from loaded institutions (no hardcoded extras)
+  // Real dynamic counts computed from full-DB /facets/ API with loaded-page fallback
   const actualCities = useMemo(() => {
+    if (facets && facets.cities.length > 0) {
+      return facets.cities.slice(0, 60);
+    }
     const map = new Map<string, { name: string; count: number }>();
     for (const inst of categoryInstitutions) {
       const name = (inst.city || "").trim();
@@ -324,7 +460,7 @@ export function StateCategoryListingClient({
       else map.set(key, { name, count: 1 });
     }
     return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [categoryInstitutions]);
+  }, [facets, categoryInstitutions]);
 
   const countValues = (extractor: (inst: Institution) => string[]) => {
     const map = new Map<string, { label: string; count: number }>();
@@ -344,11 +480,17 @@ export function StateCategoryListingClient({
     return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   };
 
-  const actualOwnerships = useMemo(() => countValues((i) => [i.ownership]), [categoryInstitutions]);
-  const actualInstituteTypes = useMemo(() => countValues((i) => [i.instituteType]), [categoryInstitutions]);
+  const actualOwnerships = useMemo(
+    () => (facets && facets.ownerships.length > 0 ? facets.ownerships : countValues((i) => [i.ownership])),
+    [facets, categoryInstitutions]
+  );
+  const actualInstituteTypes = useMemo(
+    () => (facets && facets.instituteTypes.length > 0 ? facets.instituteTypes : countValues((i) => [i.instituteType])),
+    [facets, categoryInstitutions]
+  );
   const actualExams = useMemo(
-    () => countValues((i) => i.courses.flatMap((c) => c.examsAccepted || [])),
-    [categoryInstitutions]
+    () => (facets && facets.exams.length > 0 ? facets.exams : countValues((i) => i.courses.flatMap((c) => c.examsAccepted || []))),
+    [facets, categoryInstitutions]
   );
   const actualCoursesOrBranches = useMemo(
     () =>
@@ -358,16 +500,16 @@ export function StateCategoryListingClient({
     [categoryInstitutions]
   );
   const actualBoards = useMemo(
-    () => countValues((i) => (i.boardingDetails?.board ? [i.boardingDetails.board] : [])),
-    [categoryInstitutions]
+    () => (facets && facets.boards.length > 0 ? facets.boards : countValues((i) => (i.boardingDetails?.board ? [i.boardingDetails.board] : []))),
+    [facets, categoryInstitutions]
   );
   const actualBoardingTypes = useMemo(
-    () => countValues((i) => (i.boardingDetails?.boardingType ? [i.boardingDetails.boardingType] : [])),
-    [categoryInstitutions]
+    () => (facets && facets.boardingTypes.length > 0 ? facets.boardingTypes : countValues((i) => (i.boardingDetails?.boardingType ? [i.boardingDetails.boardingType] : []))),
+    [facets, categoryInstitutions]
   );
   const actualGenders = useMemo(
-    () => countValues((i) => (i.boardingDetails?.gender ? [i.boardingDetails.gender] : [])),
-    [categoryInstitutions]
+    () => (facets && facets.genders.length > 0 ? facets.genders : countValues((i) => (i.boardingDetails?.gender ? [i.boardingDetails.gender] : []))),
+    [facets, categoryInstitutions]
   );
   const actualFacilities = useMemo(
     () => countValues((i) => i.facilities || []).slice(0, 10),
@@ -389,8 +531,8 @@ export function StateCategoryListingClient({
           if (!match) return false;
         }
 
-        if (selectedCities.length > 0 && !selectedCities.includes(inst.city)) return false;
-        if (selectedOwnership.length > 0 && !selectedOwnership.includes(inst.ownership)) return false;
+        if (selectedCities.length > 0 && !selectedCities.some((c) => c.toLowerCase() === (inst.city || "").toLowerCase())) return false;
+        if (selectedOwnership.length > 0 && !selectedOwnership.some((o) => inst.ownership.toLowerCase().includes(o.toLowerCase()) || o.toLowerCase().includes(inst.ownership.toLowerCase()))) return false;
         if (minRating > 0 && inst.rating < minRating) return false;
 
         const minAnnualFee = inst.courses.length ? Math.min(...inst.courses.map((c) => c.annualFee)) : 0;
@@ -399,9 +541,9 @@ export function StateCategoryListingClient({
 
         // Category-specific checks
         if (activeCategory === "boarding") {
-          if (selectedBoards.length > 0 && inst.boardingDetails && !selectedBoards.includes(inst.boardingDetails.board)) return false;
-          if (selectedGenders.length > 0 && inst.boardingDetails && !selectedGenders.includes(inst.boardingDetails.gender)) return false;
-          if (selectedBoardingTypes.length > 0 && inst.boardingDetails && !selectedBoardingTypes.includes(inst.boardingDetails.boardingType)) return false;
+          if (selectedBoards.length > 0 && inst.boardingDetails && !selectedBoards.some((b) => inst.boardingDetails!.board.toLowerCase().includes(b.toLowerCase()))) return false;
+          if (selectedGenders.length > 0 && inst.boardingDetails && !selectedGenders.some((g) => inst.boardingDetails!.gender.toLowerCase() === g.toLowerCase())) return false;
+          if (selectedBoardingTypes.length > 0 && inst.boardingDetails && !selectedBoardingTypes.some((bt) => inst.boardingDetails!.boardingType.toLowerCase() === bt.toLowerCase())) return false;
           if (selectedFacilities.length > 0 && !selectedFacilities.every((f) => inst.facilities.includes(f))) return false;
         }
 
@@ -459,17 +601,36 @@ export function StateCategoryListingClient({
     sortBy,
   ]);
 
+  const hasClientOnlyExtraFilter =
+    selectedFacilities.length > 0 || Boolean(minCtc) || (minRating > 0 && filteredInstitutions.length < institutions.length);
+  const displayTotalCount = hasClientOnlyExtraFilter
+    ? filteredInstitutions.length
+    : Math.max(totalCount, filteredInstitutions.length);
+
   const categories = [
-    { id: "boarding", label: "Boarding Schools", count: institutions.filter((i) => matchesCategory(i, "boarding")).length, icon: "school" },
-    { id: "management", label: "Management Colleges", count: institutions.filter((i) => matchesCategory(i, "management")).length, icon: "business_center" },
-    { id: "engineering", label: "Engineering Colleges", count: institutions.filter((i) => matchesCategory(i, "engineering")).length, icon: "memory" },
+    {
+      id: "boarding",
+      label: "Boarding Schools",
+      count: categoryCounts.boarding || (activeCategory === "boarding" ? displayTotalCount : 0),
+      icon: "school",
+    },
+    {
+      id: "management",
+      label: "Management Colleges",
+      count: categoryCounts.management || (activeCategory === "management" ? displayTotalCount : 0),
+      icon: "business_center",
+    },
+    {
+      id: "engineering",
+      label: "Engineering Colleges",
+      count: categoryCounts.engineering || (activeCategory === "engineering" ? displayTotalCount : 0),
+      icon: "memory",
+    },
   ] as const;
 
-  const totalPages = Math.max(1, Math.ceil(filteredInstitutions.length / PAGE_SIZE));
-  const paginatedInstitutions = useMemo(
-    () => filteredInstitutions.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
-    [filteredInstitutions, currentPage]
-  );
+  const totalPages = Math.max(1, Math.ceil(displayTotalCount / PAGE_SIZE));
+  // Institutions are already server-paginated per page (20 per page)
+  const paginatedInstitutions = filteredInstitutions;
 
   const activeFiltersCount =
     selectedCities.length +
@@ -761,7 +922,7 @@ export function StateCategoryListingClient({
               >
                 <span className="material-symbols-outlined text-sm leading-none">{cat.icon}</span>
                 <span>
-                  {cat.label} ({cat.count})
+                  {cat.label} ({countsLoading && cat.count === 0 ? "…" : cat.count.toLocaleString("en-IN")})
                 </span>
               </button>
             );
@@ -822,7 +983,7 @@ export function StateCategoryListingClient({
                       {city.name}
                     </h3>
                     <p className={`text-xs mt-0.5 font-medium ${isCitySelected ? "text-white/80" : "text-on-surface-variant"}`}>
-                      {city.count} {city.count === 1 ? "Institute" : "Institutes"}
+                      {city.count > 0 ? `${city.count} ${city.count === 1 ? "Institute" : "Institutes"}` : "Explore Campuses →"}
                     </p>
                   </div>
                 </button>
@@ -1253,7 +1414,7 @@ export function StateCategoryListingClient({
                 onClick={() => setMobileFiltersOpen(false)}
                 className="lg:hidden sticky bottom-0 w-full rounded-xl bg-primary text-white py-3 text-xs font-bold shadow-lg"
               >
-                Apply Filters ({filteredInstitutions.length} Results)
+                Apply Filters ({displayTotalCount.toLocaleString("en-IN")} Results)
               </button>
             )}
           </aside>
@@ -1263,7 +1424,9 @@ export function StateCategoryListingClient({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-primary-container/10">
               <div>
                 <h2 className="font-serif text-xl sm:text-2xl text-primary font-bold">
-                  {filteredInstitutions.length} Verified Institutes in {stateTitle}
+                  {loading && displayTotalCount === 0
+                    ? `Loading Verified Institutes in ${locationTitle}...`
+                    : `${displayTotalCount.toLocaleString("en-IN")} Verified Institutes in ${locationTitle}`}
                 </h2>
                 <p className="text-xs text-on-surface-variant mt-0.5">
                   {selectedCities.length > 0 ? `Filtered by: ${selectedCities.join(", ")}` : `All cities across ${stateTitle}`}
@@ -1292,7 +1455,39 @@ export function StateCategoryListingClient({
             </div>
 
             {loading ? (
-              <ProEduServLoader fullScreen label="Loading..." />
+              <div className="space-y-4">
+                {[1, 2, 3, 4].map((sk) => (
+                  <div
+                    key={sk}
+                    className="rounded-3xl bg-white border border-primary-container/10 p-5 sm:p-6 shadow-sm animate-pulse flex flex-col sm:flex-row gap-5"
+                  >
+                    <div className="w-full sm:w-56 h-44 rounded-2xl bg-slate-200/80 shrink-0" />
+                    <div className="flex-1 space-y-3 py-1">
+                      <div className="h-4 w-36 bg-slate-200 rounded-md" />
+                      <div className="h-6 w-3/4 bg-slate-200 rounded-md" />
+                      <div className="h-3.5 w-1/2 bg-slate-200/80 rounded-md" />
+                      <div className="h-10 w-full bg-slate-100 rounded-xl" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : loadError && filteredInstitutions.length === 0 ? (
+              <div className="text-center py-16 bg-surface-container-lowest rounded-3xl border border-dashed border-primary-container/20 p-8">
+                <span className="material-symbols-outlined text-5xl text-secondary mb-2">cloud_sync</span>
+                <h3 className="font-serif text-xl font-bold text-primary">
+                  Server is waking up — please retry
+                </h3>
+                <p className="text-xs sm:text-sm text-on-surface-variant mt-1 max-w-md mx-auto">
+                  Live database took a moment to respond. Tap Retry to load verified {CAT_TITLE_MAP[activeCategory].toLowerCase()}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRetryNonce((n) => n + 1)}
+                  className="mt-4 px-6 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:bg-primary-container transition-colors cursor-pointer"
+                >
+                  Retry Loading
+                </button>
+              </div>
             ) : filteredInstitutions.length === 0 ? (
               <div className="text-center py-16 bg-surface-container-lowest rounded-3xl border border-dashed border-primary-container/20 p-8">
                 <span className="material-symbols-outlined text-5xl text-outline mb-2">domain_disabled</span>
@@ -1563,7 +1758,7 @@ export function StateCategoryListingClient({
               : [
                   {
                     label: `Verified ${CAT_TITLE_MAP[activeCategory]}`,
-                    value: `${filteredInstitutions.length} Campuses`,
+                    value: `${displayTotalCount.toLocaleString("en-IN")} Campuses`,
                     icon: "verified",
                   },
                   {

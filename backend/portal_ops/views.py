@@ -1284,18 +1284,25 @@ def public_site_config(request):
                 city_counts[kl] = city_counts.get(kl, 0) + 1
                 boarding_city_counts[kl] = boarding_city_counts.get(kl, 0) + 1
 
+        total_engineering = col_qs.filter(sections__contains=["engineering"]).count()
+        total_management = col_qs.filter(sections__contains=["management"]).count()
+
         exam_counts = {}
-        for ex_list in col_qs.values_list("exams", flat=True):
-            if isinstance(ex_list, list):
-                for ex in ex_list:
-                    ek = str(ex).strip().upper()
-                    if ek:
-                        exam_counts[ek] = exam_counts.get(ek, 0) + 1
+        try:
+            from colleges.models import CollegeEntranceExam
+            for ex in CollegeEntranceExam.objects.values_list("exam", flat=True):
+                ek = str(ex or "").strip().upper()
+                if ek:
+                    exam_counts[ek] = exam_counts.get(ek, 0) + 1
+        except Exception:
+            exam_counts = {}
 
         out["db_stats"] = {
             "totalInstitutes": total_institutes,
             "totalColleges": total_colleges,
             "totalBoarding": total_boarding,
+            "totalEngineering": total_engineering,
+            "totalManagement": total_management,
             "totalStates": max(len(state_counts), 28) if state_counts else 28,
             "actualStates": len(state_counts),
             "totalCities": len(city_counts),

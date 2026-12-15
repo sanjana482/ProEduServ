@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-export const dynamic = "force-dynamic";
-import { fetchInstitutionsByCategory } from "../lib/api";
+export const revalidate = 120;
+import { fetchInitialListingData } from "../lib/api";
 import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
@@ -31,7 +31,14 @@ export const metadata: Metadata = {
 };
 
 export default async function BoardingSchoolsPage() {
-  const boardingSchools = await fetchInstitutionsByCategory("boarding");
-
-  return <StateCategoryListingClient stateSlug="india" forcedCategory="boarding" initialInstitutions={boardingSchools} />;
+  const { items, totalCount, categoryCounts } = await fetchInitialListingData("boarding");
+  return (
+    <StateCategoryListingClient
+      stateSlug="india"
+      forcedCategory="boarding"
+      initialInstitutions={items}
+      initialTotalCount={totalCount}
+      initialCategoryCounts={categoryCounts}
+    />
+  );
 }
