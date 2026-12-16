@@ -7,6 +7,7 @@ const seo = getLegacySeoByPath("/");
 export const metadata: Metadata = {
   title: seo.title,
   description: seo.description,
+  ...(seo.keywords ? { keywords: seo.keywords } : {}),
   robots: { index: true, follow: true },
   alternates: { canonical: "https://www.proeduserv.com/" },
   openGraph: {

@@ -81,6 +81,7 @@ export function generateMetadata({ params }: { params: { slug: string } }): Meta
   return {
     title: seo.title,
     description: seo.description,
+    ...(seo.keywords ? { keywords: seo.keywords } : {}),
     robots: { index: true, follow: true },
     alternates: { canonical: seo.canonical },
     openGraph: {

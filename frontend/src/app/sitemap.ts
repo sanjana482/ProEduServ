@@ -1,5 +1,5 @@
 import { MetadataRoute } from "next";
-import { ALL_LEGACY_SITEMAP_PATHS, LEGACY_SITE_URL } from "./data/legacySeoData";
+import { ALL_LEGACY_SITEMAP_PATHS, LEGACY_CSV_PATHS, LEGACY_SITE_URL } from "./data/legacySeoData";
 import { API_URL } from "./lib/api";
 
 export const revalidate = 300;
@@ -18,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({ url: full, lastModified: now, changeFrequency, priority });
   };
 
-  for (const p of ALL_LEGACY_SITEMAP_PATHS) {
+  for (const p of [...LEGACY_CSV_PATHS, ...ALL_LEGACY_SITEMAP_PATHS]) {
     const pri =
       p === "/"
         ? 1.0

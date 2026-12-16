@@ -153,6 +153,7 @@ export function generateMetadata({
   return {
     title: seo.title,
     description: seo.description,
+    ...(seo.keywords ? { keywords: seo.keywords } : {}),
     robots: { index: true, follow: true },
     alternates: { canonical: seo.canonical },
     openGraph: {

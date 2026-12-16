@@ -1,4 +1,6 @@
-// Auto-generated ProEduServ legacy URL & exact SEO lookup (all 906 indexed URLs)
+// Auto-generated ProEduServ legacy URL & exact SEO lookup (all 2,441 indexed URLs)
+import legacyExactSeoMapJson from "./legacyExactSeoMap.json";
+
 export const LEGACY_SITE_URL = "https://www.proeduserv.com";
 
 export type LegacyPatternCode = "bc" | "ec" | "mc" | "bs" | "es" | "ms" | "vd";
@@ -6,12 +8,19 @@ export type LegacyPatternCode = "bc" | "ec" | "mc" | "bs" | "es" | "ms" | "vd";
 export interface ExactSeoEntry {
   title: string;
   description: string;
+  keywords?: string;
 }
+
+const LEGACY_CSV_EXACT_MAP: Record<string, { t: string; d: string; k?: string }> =
+  legacyExactSeoMapJson as Record<string, { t: string; d: string; k?: string }>;
+
+export const LEGACY_CSV_PATHS: string[] = Object.keys(LEGACY_CSV_EXACT_MAP);
 
 export interface ResolvedLegacySeo {
   path: string;
   title: string;
   description: string;
+  keywords?: string;
   canonical: string;
   foundInCsv: boolean;
   label: string;
@@ -151,7 +160,9 @@ export function isLegacySeoPath(rawPath: string): boolean {
   const p = normalizeLegacyPath(rawPath);
   const pl = p.toLowerCase();
   return Boolean(
-    LEGACY_EXACT_ENTRIES[p] ||
+    LEGACY_CSV_EXACT_MAP[p] ||
+      LEGACY_CSV_EXACT_MAP[pl] ||
+      LEGACY_EXACT_ENTRIES[p] ||
       LEGACY_EXACT_ENTRIES[pl] ||
       LEGACY_PATTERN_ENTRIES[p] ||
       LEGACY_PATTERN_ENTRIES[pl] ||
@@ -170,6 +181,45 @@ export function isLegacySeoPath(rawPath: string): boolean {
 export function getLegacySeoByPath(rawPath: string): ResolvedLegacySeo {
   const p = normalizeLegacyPath(rawPath);
   const pl = p.toLowerCase();
+
+  const csvHit = LEGACY_CSV_EXACT_MAP[p] || LEGACY_CSV_EXACT_MAP[pl];
+  if (csvHit) {
+    const canonPath = pl === "/terms-conditions" || pl === "/engineering-college-in-kotputli-behror" ? "/" : p;
+    const prefixRulesForCsv: Array<[string, LegacyPatternCode, "boarding" | "engineering" | "management", "city" | "state"]> = [
+      ["/boarding-school-in-", "bc", "boarding", "city"],
+      ["/engineering-college-in-", "ec", "engineering", "city"],
+      ["/management-college-in-", "mc", "management", "city"],
+      ["/boarding-school-available-in-", "bs", "boarding", "state"],
+      ["/engineering-college-available-in-", "es", "engineering", "state"],
+      ["/management-college-available-in-", "ms", "management", "state"],
+    ];
+    let matchedCat: "boarding" | "engineering" | "management" | undefined;
+    let matchedScope: "city" | "state" | undefined;
+    let matchedCode: LegacyPatternCode | undefined;
+    let matchedLabel = formatReadableSlug(p.split("/").pop() || "");
+    for (const [prefix, code, category, scope] of prefixRulesForCsv) {
+      if (pl.startsWith(prefix)) {
+        matchedCat = category;
+        matchedScope = scope;
+        matchedCode = code;
+        matchedLabel = formatReadableSlug(p.slice(prefix.length)) || "India";
+        break;
+      }
+    }
+    const fallbackHome = LEGACY_EXACT_ENTRIES["/"];
+    return {
+      path: p,
+      title: csvHit.t || fallbackHome.title,
+      description: csvHit.d || fallbackHome.description,
+      keywords: csvHit.k,
+      canonical: canonPath === "/" ? `${LEGACY_SITE_URL}/` : `${LEGACY_SITE_URL}${canonPath}`,
+      foundInCsv: true,
+      label: matchedLabel,
+      category: matchedCat,
+      scope: matchedScope,
+      code: matchedCode,
+    };
+  }
 
   const exactHit = LEGACY_EXACT_ENTRIES[p] || LEGACY_EXACT_ENTRIES[pl];
   if (exactHit) {
