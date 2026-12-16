@@ -318,11 +318,45 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
   const [examTab, setExamTab] = useState("All");
   const [selectedExamIdx, setSelectedExamIdx] = useState(0);
   const [boardingRegionTab, setBoardingRegionTab] = useState<"All" | "North" | "South" | "West" | "East">("All");
+  const [boardingCitySearch, setBoardingCitySearch] = useState("");
   const [selectedCityIdx, setSelectedCityIdx] = useState(0);
   const isBoardingCityMode = (activeExamCat?.key || selectedExamCatKey) === "boarding";
-  const filteredBoardingCities = BOARDING_CITY_HUBS.filter(
-    (c) => boardingRegionTab === "All" || c.region === boardingRegionTab
-  );
+
+  const allBoardingCities: BoardingCityHub[] = React.useMemo(() => {
+    const map = new Map<string, BoardingCityHub>();
+    for (const h of BOARDING_CITY_HUBS) {
+      map.set(h.citySlug.toLowerCase(), h);
+    }
+    const dbMap = dbStats?.boardingCityCounts || {};
+    for (const [rawName, cnt] of Object.entries(dbMap)) {
+      const name = rawName.trim();
+      if (!name) continue;
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+      if (!slug || map.has(slug)) continue;
+      const titleName = name.replace(/\b\w/g, (ch) => ch.toUpperCase());
+      map.set(slug, {
+        city: titleName,
+        state: "India",
+        citySlug: slug,
+        stateSlug: "",
+        region: "North",
+        tagline: `Verified Boarding Schools in ${titleName}`,
+        topSchools: `Explore top residential campuses in ${titleName}`,
+        boards: "CBSE · ICSE / ISC · IB · State Board",
+        boardingInfo: "Full & Weekly Residential · Verified Fees",
+        fallbackCount: `${cnt}+`,
+        colors: ["#5b2a86", "#8f5de8"],
+      });
+    }
+    return Array.from(map.values());
+  }, [dbStats?.boardingCityCounts]);
+
+  const filteredBoardingCities = allBoardingCities.filter((c) => {
+    const regionOk = boardingRegionTab === "All" || c.region === boardingRegionTab || c.state === "India";
+    const q = boardingCitySearch.trim().toLowerCase();
+    const searchOk = !q || c.city.toLowerCase().includes(q) || c.state.toLowerCase().includes(q);
+    return regionOk && searchOk;
+  });
   const activeBoardingCity = filteredBoardingCities[selectedCityIdx] || filteredBoardingCities[0];
   const resolveBoardingCityCount = (cityHub: BoardingCityHub) => {
     const map = dbStats?.boardingCityCounts || {};
@@ -436,10 +470,24 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
             }}
             className="flex gap-5 overflow-x-auto scroll-smooth no-scrollbar py-4 px-1 cursor-grab active:cursor-grabbing select-none"
           >
-            {filteredBranches.map((b) => (
+            {filteredBranches.map((b) => {
+              const bLower = b.name.toLowerCase();
+              let branchHref = categoryRoute;
+              if (mode === "boarding") {
+                if (bLower.includes("cbse")) branchHref = "/boarding-schools?board=CBSE";
+                else if (bLower.includes("icse")) branchHref = "/boarding-schools?board=ICSE";
+                else if (bLower.includes("ib")) branchHref = "/boarding-schools?board=IB";
+                else if (bLower.includes("cambridge") || bLower.includes("igcse")) branchHref = "/boarding-schools?board=IGCSE";
+                else if (bLower.includes("girls")) branchHref = "/boarding-schools?gender=Girls";
+                else if (bLower.includes("boys")) branchHref = "/boarding-schools?gender=Boys";
+                else if (bLower.includes("co-ed")) branchHref = "/boarding-schools?gender=Co-Ed";
+              } else {
+                branchHref = `${categoryRoute}?course=${encodeURIComponent(b.name)}`;
+              }
+              return (
               <Link
                 key={b.name}
-                href={categoryRoute}
+                href={branchHref}
                 onClick={(e) => {
                   if (dragState.current.moved) {
                     e.preventDefault();
@@ -480,10 +528,11 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                   Avg {b.avgCtc}
                 </span>
                 <span className="text-xs font-bold text-secondary opacity-0 group-hover:opacity-100 transition-opacity mt-1">
-                  View colleges →
+                  {mode === "boarding" ? "View schools →" : "View colleges →"}
                 </span>
               </Link>
-            ))}
+              );
+            })}
           </div>
 
           {/* Scroll Progress Bar */}
@@ -610,10 +659,13 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                   const isSelected = i === activeRangeIndex;
                   const lo = r[0] / divisor;
                   const hi = r[1] === null ? null : r[1] / divisor;
+                  const annualMinInr = Math.round((r[0] / 4) * 100000);
+                  const annualMaxInr = r[1] === null ? null : Math.round((r[1] / 4) * 100000);
+                  const feeHref = `${categoryRoute}?minFee=${annualMinInr}${annualMaxInr !== null ? `&maxFee=${annualMaxInr}` : ""}`;
                   return (
                     <Link
                       key={i}
-                      href="/engineering-colleges"
+                      href={feeHref}
                       onClick={() => {
                         const mid = (r[0] + (r[1] === null ? r[0] + 2 : r[1])) / 2 / divisor;
                         setBudgetVal(Number(mid.toFixed(1)));
@@ -759,8 +811,22 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
 
               {/* Split Box: Boarding School Cities List + City Detail Spotlight */}
               <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 lg:gap-7 items-start">
-                {/* Left City Selector List (Horizontal swipe on mobile, vertical scroll on desktop) */}
-                <div className="flex lg:flex-col gap-2.5 sm:gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[490px] pt-1 pb-3 px-1 lg:pr-2 snap-x no-scrollbar">
+                {/* Left City Selector List (Search + Horizontal swipe on mobile, vertical scroll on desktop) */}
+                <div className="space-y-3">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={boardingCitySearch}
+                      onChange={(e) => {
+                        setBoardingCitySearch(e.target.value);
+                        setSelectedCityIdx(0);
+                      }}
+                      placeholder="Filter boarding city (e.g. Abu Road, Dehradun)..."
+                      className="w-full text-xs bg-surface-container-low rounded-xl px-3 py-2.5 pl-9 border border-purple-200 focus:outline-none focus:border-primary text-on-surface"
+                    />
+                    <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-base text-outline">search</span>
+                  </div>
+                  <div className="flex lg:flex-col gap-2.5 sm:gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[440px] pt-1 pb-3 px-1 lg:pr-2 snap-x no-scrollbar">
                   {filteredBoardingCities.map((cityHub, i) => {
                     const isSelected = i === selectedCityIdx;
                     const cnt = resolveBoardingCityCount(cityHub);
@@ -806,6 +872,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                       </button>
                     );
                   })}
+                  </div>
                 </div>
 
                 {/* Right Boarding City Detail Panel */}
@@ -873,16 +940,16 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                       </div>
                       <div className="flex flex-col sm:flex-row flex-wrap gap-3 mt-5 sm:mt-6">
                         <Link
-                          href={`/boarding-schools/${activeBoardingCity.stateSlug}/${activeBoardingCity.citySlug}`}
+                          href={`/boarding-school-in-${activeBoardingCity.citySlug}`}
                           className="px-6 py-3 rounded-xl text-xs sm:text-sm font-bold bg-secondary-container text-white hover:-translate-y-0.5 hover:shadow-lg transition-all text-center"
                         >
                           Explore {activeBoardingCity.city} Boarding Schools →
                         </Link>
                         <Link
-                          href={`/boarding-schools/${activeBoardingCity.stateSlug}`}
+                          href={activeBoardingCity.stateSlug ? `/boarding-school-available-in-${activeBoardingCity.stateSlug}` : "/boarding-schools"}
                           className="px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all text-center"
                         >
-                          All {activeBoardingCity.state} Schools
+                          {activeBoardingCity.stateSlug ? `All ${activeBoardingCity.state} Schools` : "All Boarding Schools"}
                         </Link>
                       </div>
                     </div>

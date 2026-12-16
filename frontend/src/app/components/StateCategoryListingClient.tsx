@@ -253,6 +253,19 @@ export function StateCategoryListingClient({
       management: "Management (MBA)",
       engineering: "Engineering (B.Tech)",
     };
+    const urlBoard = paramsObj.get("board");
+    const urlGender = paramsObj.get("gender");
+    const urlCourse = paramsObj.get("course");
+    const urlMinFee = paramsObj.get("minFee");
+    const urlMaxFee = paramsObj.get("maxFee");
+    const urlQ = paramsObj.get("q");
+    if (urlBoard && !initialBoardFilters?.length) setSelectedBoards([urlBoard]);
+    if (urlGender) setSelectedGenders([urlGender]);
+    if (urlCourse) setSelectedCourses([urlCourse]);
+    if (urlMinFee !== null) setMinFee(urlMinFee);
+    if (urlMaxFee !== null) setMaxFee(urlMaxFee);
+    if (urlQ) setSearchQuery(urlQ);
+
     savePreference({
       category: labelMap[resolvedCat],
       location: stateTitle,
@@ -488,6 +501,7 @@ export function StateCategoryListingClient({
       management: "Management (MBA)",
       engineering: "Engineering (B.Tech)",
     };
+
     savePreference({
       category: labelMap[catId],
       location: stateTitle,
