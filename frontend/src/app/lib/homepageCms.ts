@@ -544,14 +544,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       "India's most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state.",
     searchPlaceholder: "Search school, college or city (e.g. Pune, RVCE, Doon)...",
     locationLabel: "Location",
-    aboveFooter: {
-    visible: true,
-    placement: "homepage",
-    title: "Welcome to ProEduServ.com – Where Education Choices Get Clear",
-    htmlContent: DEFAULT_ABOVE_FOOTER_HTML,
-    style: { ...DEFAULT_STYLE },
-  },
-  locations: ["All India", "Maharashtra", "Karnataka", "Uttarakhand", "Delhi NCR", "Tamil Nadu", "Rajasthan", "Uttar Pradesh"],
+    locations: ["All India", "Maharashtra", "Karnataka", "Uttarakhand", "Delhi NCR", "Tamil Nadu", "Rajasthan", "Uttar Pradesh"],
     image: "/hero-campus.jpg",
     tourCard: {
       title: "Campus Discovery Tour",
@@ -1517,6 +1510,13 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         ],
       },
     ],
+  },
+  aboveFooter: {
+    visible: true,
+    placement: "homepage",
+    title: "Welcome to ProEduServ.com – Where Education Choices Get Clear",
+    htmlContent: DEFAULT_ABOVE_FOOTER_HTML,
+    style: { ...DEFAULT_STYLE },
   },
   locations: [
     { city: "Dehradun", state: "Uttarakhand", slug: "dehradun", image: "", showIn: ["boarding", "engineering", "management"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 1, count: "45+", auto: true, active: true },
