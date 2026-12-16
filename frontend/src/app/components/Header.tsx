@@ -76,7 +76,7 @@ export default function Header() {
       prefLabel: "Boarding Schools",
       label: institutesDropdown?.[0]?.title || "Boarding Schools",
       desc: selectedState ? `In ${selectedState} • CBSE, ICSE & IB` : (institutesDropdown?.[0]?.subtitle || "CBSE, ICSE, IB & Cambridge Residential"),
-      href: stateSlug ? `/boarding-schools/${stateSlug}` : (institutesDropdown?.[0]?.link || "/boarding-schools"),
+      href: stateSlug ? `/boarding-school-available-in-${stateSlug}` : (institutesDropdown?.[0]?.link || "/boarding-schools"),
       icon: institutesDropdown?.[0]?.icon || "school",
     },
     {
@@ -84,7 +84,7 @@ export default function Header() {
       prefLabel: "Engineering (B.Tech)",
       label: institutesDropdown?.[1]?.title || "Engineering Colleges",
       desc: selectedState ? `In ${selectedState} • B.Tech & Autonomous` : (institutesDropdown?.[1]?.subtitle || "IITs, NITs, B.Tech & Autonomous"),
-      href: stateSlug ? `/engineering-colleges/${stateSlug}` : (institutesDropdown?.[1]?.link || "/engineering-colleges"),
+      href: stateSlug ? `/engineering-college-available-in-${stateSlug}` : (institutesDropdown?.[1]?.link || "/engineering-colleges"),
       icon: institutesDropdown?.[1]?.icon || "memory",
     },
     {
@@ -92,7 +92,7 @@ export default function Header() {
       prefLabel: "Management (MBA)",
       label: institutesDropdown?.[2]?.title || "Management Colleges",
       desc: selectedState ? `In ${selectedState} • MBA / PGDM & B-Schools` : (institutesDropdown?.[2]?.subtitle || "IIMs, MBA / PGDM & Top B-Schools"),
-      href: stateSlug ? `/management-colleges/${stateSlug}` : (institutesDropdown?.[2]?.link || "/management-colleges"),
+      href: stateSlug ? `/management-college-available-in-${stateSlug}` : (institutesDropdown?.[2]?.link || "/management-colleges"),
       icon: institutesDropdown?.[2]?.icon || "business_center",
     },
   ];

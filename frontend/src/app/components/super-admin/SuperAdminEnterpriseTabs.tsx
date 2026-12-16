@@ -1815,9 +1815,11 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 { label: 'All Engineering (India)', path: '/engineering-colleges' },
                 { label: 'All Management (India)', path: '/management-colleges' },
                 { label: 'All Boarding (India)', path: '/boarding-schools' },
-                { label: 'Engineering Maharashtra', path: '/engineering-colleges/maharashtra' },
-                { label: 'Engineering Karnataka', path: '/engineering-colleges/karnataka' },
-                { label: 'Boarding Uttarakhand', path: '/boarding-schools/uttarakhand' },
+                { label: 'Management Wardha (City)', path: '/management-college-in-wardha' },
+                { label: 'Boarding Allahabad (City)', path: '/boarding-school-in-allahabad' },
+                { label: 'Engineering Maharashtra (State)', path: '/engineering-college-available-in-maharashtra' },
+                { label: 'Management Maharashtra (State)', path: '/management-college-available-in-maharashtra' },
+                { label: 'Boarding Uttarakhand (State)', path: '/boarding-school-available-in-uttarakhand' },
               ].map((preset) => (
                 <button
                   key={preset.path}

@@ -27,8 +27,8 @@ export default function Footer() {
     if (grp.source === "manual") {
       return (grp.items || []).filter((it: any) => it.visible !== false);
     }
-    const routeBase = grp.categoryRoute || (rowTitle.toLowerCase().includes("management") ? "/management-colleges" : rowTitle.toLowerCase().includes("engineering") ? "/engineering-colleges" : "/boarding-schools");
     const catKey = rowTitle.toLowerCase().includes("management") ? "management" : rowTitle.toLowerCase().includes("engineering") ? "engineering" : "boarding";
+    const singularPrefix = catKey === "management" ? "management-college" : catKey === "engineering" ? "engineering-college" : "boarding-school";
 
     if (grp.autoKind === "state") {
       const uniqueStates = Array.from(new Set(masterLocs.filter((l) => (l.showIn || []).includes(catKey)).map((l) => l.state).filter(Boolean)));
@@ -36,7 +36,7 @@ export default function Footer() {
         const slug = st.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
         return {
           name: (grp.pattern || "{item}").replace("{item}", st).replace("{category}", rowTitle.split(" ")[0]),
-          slug: `${routeBase}/${slug}`,
+          slug: `/${singularPrefix}-available-in-${slug}`,
         };
       });
     }
@@ -46,7 +46,7 @@ export default function Footer() {
       .slice(0, 12)
       .map((l) => ({
         name: (grp.pattern || "{item}").replace("{item}", l.city).replace("{category}", rowTitle.split(" ")[0]),
-        slug: `/city/${l.slug}`,
+        slug: `/${singularPrefix}-in-${l.slug}`,
       }));
   };
 

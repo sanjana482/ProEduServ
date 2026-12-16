@@ -29,6 +29,23 @@ const CAT_ROUTE_MAP: Record<"boarding" | "management" | "engineering", string> =
   management: "management-colleges",
 };
 
+const CAT_SINGULAR_MAP: Record<"boarding" | "management" | "engineering", string> = {
+  boarding: "boarding-school",
+  engineering: "engineering-college",
+  management: "management-college",
+};
+
+function buildCategoryLocationUrl(
+  cat: "boarding" | "management" | "engineering",
+  scope: "city" | "state",
+  slug: string
+): string {
+  const prefix = CAT_SINGULAR_MAP[cat];
+  return scope === "city"
+    ? `/${prefix}-in-${slug}`
+    : `/${prefix}-available-in-${slug}`;
+}
+
 const CAT_TITLE_MAP: Record<"boarding" | "management" | "engineering", string> = {
   boarding: "Boarding Schools",
   engineering: "Engineering Colleges",
@@ -449,10 +466,10 @@ export function StateCategoryListingClient({
     setActiveCategory(catId);
     setCurrentPage(1);
     const targetRoute = cityMeta
-      ? `/${CAT_ROUTE_MAP[catId]}/${stateSlug}/${cityMeta.slug}`
+      ? buildCategoryLocationUrl(catId, "city", cityMeta.slug)
       : isAllIndia
         ? `/${CAT_ROUTE_MAP[catId]}`
-        : `/${CAT_ROUTE_MAP[catId]}/${stateSlug}`;
+        : buildCategoryLocationUrl(catId, "state", stateSlug);
     router.push(targetRoute);
     // Reset category-specific filters when switching category tabs
     setSelectedBoards([]);
@@ -885,7 +902,7 @@ export function StateCategoryListingClient({
               <>
                 {!forcedBoardLabel && (
                   <>
-                    <Link href={isAllIndia ? `/${CAT_ROUTE_MAP[activeCategory]}` : `/${CAT_ROUTE_MAP[activeCategory]}/${stateSlug}`} className="hover:text-white transition-colors">
+                    <Link href={isAllIndia ? `/${CAT_ROUTE_MAP[activeCategory]}` : buildCategoryLocationUrl(activeCategory, "state", stateSlug)} className="hover:text-white transition-colors">
                       {stateTitle}
                     </Link>
                     <span className="text-[#ff7a2f]">/</span>
@@ -1195,7 +1212,7 @@ export function StateCategoryListingClient({
                             type="radio"
                             name="sidebar-state"
                             checked={isCurr}
-                            onChange={() => router.push(`/${CAT_ROUTE_MAP[activeCategory]}/${st.slug}`)}
+                            onChange={() => router.push(buildCategoryLocationUrl(activeCategory, "state", st.slug))}
                             className="h-4 w-4 accent-primary cursor-pointer"
                           />
                           <span className={`flex-1 ${isCurr ? "font-bold text-primary" : "text-on-surface-variant"}`}>

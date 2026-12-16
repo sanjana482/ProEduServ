@@ -37,19 +37,27 @@ function slugifyLoc(name: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
-async function resolveExactBoardingCityFromFacets(decodedSlug: string): Promise<string | null> {
+async function resolveExactCityFromFacets(
+  category: "boarding" | "engineering" | "management",
+  decodedSlug: string
+): Promise<string | null> {
   const targetSlug = slugifyLoc(decodedSlug);
   if (!targetSlug) return null;
   try {
-    const res = await fetch(`${API_URL}/boarding-schools/facets/`, {
+    const endpoint =
+      category === "boarding"
+        ? `${API_URL}/boarding-schools/facets/`
+        : `${API_URL}/colleges/facets/?section=${category}`;
+    const res = await fetch(endpoint, {
       next: { revalidate: 300 },
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const cities = Array.isArray(data?.cities) ? data.cities.map(String) : [];
-    for (const c of cities) {
-      if (slugifyLoc(c) === targetSlug) {
-        return c.trim();
+    const rawCities = Array.isArray(data?.cities) ? data.cities : [];
+    for (const entry of rawCities) {
+      const cityName = typeof entry === "string" ? entry : entry?.name || entry?.label || "";
+      if (cityName && slugifyLoc(cityName) === targetSlug) {
+        return cityName.trim();
       }
     }
   } catch {}
@@ -164,8 +172,7 @@ export default async function LegacyListingPage({
     );
   }
 
-  const exactFacetCity =
-    category === "boarding" ? await resolveExactBoardingCityFromFacets(decodedSlug) : null;
+  const exactFacetCity = await resolveExactCityFromFacets(category, decodedSlug);
   const ct = resolveLegacyCityQuery(
     decodedSlug,
     exactFacetCity || (boardLabel ? undefined : seo.label)

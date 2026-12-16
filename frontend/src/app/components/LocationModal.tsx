@@ -398,43 +398,16 @@ export default function LocationModal({
         onSelectLocation(itemToApply.name, selectedCategory);
       }
       onClose();
-      const catRoute = selectedCategory.toLowerCase().includes("engineering")
-        ? "engineering-colleges"
+      const singularPrefix = selectedCategory.toLowerCase().includes("engineering")
+        ? "engineering-college"
         : selectedCategory.toLowerCase().includes("management")
-        ? "management-colleges"
-        : "boarding-schools";
+        ? "management-college"
+        : "boarding-school";
 
       if (browseTab === "states") {
-        router.push(`/${catRoute}/${itemToApply.slug}`);
+        router.push(`/${singularPrefix}-available-in-${itemToApply.slug}`);
       } else {
-        const cityStateMap: Record<string, string> = {
-          pune: "maharashtra",
-          mumbai: "maharashtra",
-          nagpur: "maharashtra",
-          nashik: "maharashtra",
-          bengaluru: "karnataka",
-          bangalore: "karnataka",
-          mysuru: "karnataka",
-          manipal: "karnataka",
-          dehradun: "uttarakhand",
-          mussoorie: "uttarakhand",
-          roorkee: "uttarakhand",
-          delhi: "delhi-ncr",
-          noida: "uttar-pradesh",
-          gurugram: "haryana",
-          hyderabad: "telangana",
-          chennai: "tamil-nadu",
-          jaipur: "rajasthan",
-          kolkata: "west-bengal",
-          ahmedabad: "gujarat",
-          chandigarh: "punjab",
-        };
-        const stSlug = cityStateMap[itemToApply.slug.toLowerCase()];
-        if (stSlug) {
-          router.push(`/${catRoute}/${stSlug}/${itemToApply.slug}`);
-        } else {
-          router.push(`/city/${itemToApply.slug}`);
-        }
+        router.push(`/${singularPrefix}-in-${itemToApply.slug}`);
       }
     } else {
       savePreference({
