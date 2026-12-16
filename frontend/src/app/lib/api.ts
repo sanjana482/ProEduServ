@@ -236,6 +236,7 @@ export interface PagedInstitutionsResult {
 }
 
 export interface ListingFacets {
+  states: Array<{ name: string; count: number }>;
   cities: Array<{ name: string; count: number }>;
   ownerships: Array<{ label: string; count: number }>;
   instituteTypes: Array<{ label: string; count: number }>;
@@ -381,6 +382,11 @@ export async function fetchListingFacets(
       : `${API_URL}/colleges/facets/?${params.toString()}`;
   try {
     const data = await fetchJsonWithRetry(url, 12000, 1);
+    const states = Array.isArray(data?.state_counts) && data.state_counts.length > 0
+      ? data.state_counts.map((s: any) => ({ name: String(s.name || ""), count: Number(s.count || 0) })).filter((s: any) => s.name)
+      : Array.isArray(data?.states)
+        ? data.states.map((name: any) => ({ name: String(name || ""), count: 0 })).filter((s: any) => s.name)
+        : [];
     const cities = Array.isArray(data?.city_counts) && data.city_counts.length > 0
       ? data.city_counts.map((c: any) => ({ name: String(c.name || ""), count: Number(c.count || 0) })).filter((c: any) => c.name)
       : Array.isArray(data?.cities)
@@ -396,6 +402,7 @@ export async function fetchListingFacets(
       return [];
     };
     return {
+      states,
       cities,
       ownerships: mapLabelCounts(data?.ownership_counts, data?.ownerships),
       instituteTypes: mapLabelCounts(data?.institution_type_counts, data?.institution_types),

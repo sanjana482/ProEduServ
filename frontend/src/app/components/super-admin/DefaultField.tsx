@@ -39,7 +39,16 @@ export const DefaultField: React.FC<DefaultFieldProps> = ({
 
   return (
     <div className="space-y-1 w-full">
-      {label && <label className="block text-[11px] font-bold text-slate-600">{label}</label>}
+      {label && (
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-[11px] font-bold text-slate-600">{label}</label>
+          {maxLength ? (
+            <span className={`text-[10px] font-semibold ${curStr.length >= maxLength ? "text-amber-600" : "text-slate-400"}`}>
+              {curStr.length}/{maxLength}
+            </span>
+          ) : null}
+        </div>
+      )}
       {multiline ? (
         <textarea
           rows={rows}

@@ -645,17 +645,17 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         "Hero badge, H1, subtitle, search placeholder, 4 hero stats (Auto DB / Manual), image upload & 3 floating badges",
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <DefaultField label="Hero Badge" value={data.hero.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.badge} onChange={(v) => setData({ ...data, hero: { ...data.hero, badge: v } })} />
-            <DefaultField label="Hero H1 Title" value={data.hero.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, title: v } })} />
+            <DefaultField label="Hero Badge" maxLength={55} value={data.hero.badge} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.badge} onChange={(v) => setData({ ...data, hero: { ...data.hero, badge: v } })} />
+            <DefaultField label="Hero H1 Title" maxLength={75} value={data.hero.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, title: v } })} />
             <div className="md:col-span-2">
-              <DefaultField multiline rows={2} label="Hero Subtitle" value={data.hero.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, subtitle: v } })} />
+              <DefaultField multiline rows={2} maxLength={220} label="Hero Subtitle" value={data.hero.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, subtitle: v } })} />
             </div>
-            <DefaultField label="Search Placeholder" value={data.hero.searchPlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.searchPlaceholder} onChange={(v) => setData({ ...data, hero: { ...data.hero, searchPlaceholder: v } })} />
-            <DefaultField label="Location Button Label" value={data.hero.locationLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.locationLabel} onChange={(v) => setData({ ...data, hero: { ...data.hero, locationLabel: v } })} />
+            <DefaultField label="Search Placeholder" maxLength={70} value={data.hero.searchPlaceholder} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.searchPlaceholder} onChange={(v) => setData({ ...data, hero: { ...data.hero, searchPlaceholder: v } })} />
+            <DefaultField label="Location Button Label" maxLength={30} value={data.hero.locationLabel} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.locationLabel} onChange={(v) => setData({ ...data, hero: { ...data.hero, locationLabel: v } })} />
             <IconOrImageField label="Hero Campus Image" value={data.hero.image} onChange={(v) => setData({ ...data, hero: { ...data.hero, image: v } })} />
             <div className="grid grid-cols-2 gap-2">
-              <DefaultField label="Tour Card Title" value={data.hero.tourCard.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, title: v } } })} />
-              <DefaultField label="Tour Card Subtitle" value={data.hero.tourCard.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, subtitle: v } } })} />
+              <DefaultField label="Tour Card Title" maxLength={40} value={data.hero.tourCard.title} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.title} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, title: v } } })} />
+              <DefaultField label="Tour Card Subtitle" maxLength={50} value={data.hero.tourCard.subtitle} defaultValue={DEFAULT_HOMEPAGE_CMS.hero.tourCard.subtitle} onChange={(v) => setData({ ...data, hero: { ...data.hero, tourCard: { ...data.hero.tourCard, subtitle: v } } })} />
             </div>
           </div>
 

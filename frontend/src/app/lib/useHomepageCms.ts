@@ -18,12 +18,16 @@ export interface DbStats {
   examCounts?: Record<string, number>;
 }
 
-let cachedData: { cms: HomepageCmsData; dbStats: DbStats | null; contact: any; homeSeo: any } | null = null;
+let cachedData: { cms: HomepageCmsData; dbStats: DbStats | null; contact: any; homeSeo: any; ts: number } | null = null;
 let inflight: Promise<any> | null = null;
+const CACHE_TTL_MS = 5000;
 
 export function invalidateHomepageCmsCache() {
   cachedData = null;
   inflight = null;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("homepage-cms-updated"));
+  }
 }
 
 export function useHomepageCms() {
@@ -34,8 +38,8 @@ export function useHomepageCms() {
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      if (cachedData) {
+    const load = async (force = false) => {
+      if (!force && cachedData && Date.now() - cachedData.ts < CACHE_TTL_MS) {
         if (active) {
           setCms(cachedData.cms);
           setDbStats(cachedData.dbStats);
@@ -44,7 +48,7 @@ export function useHomepageCms() {
         }
         return;
       }
-      if (!inflight) {
+      if (!inflight || force) {
         inflight = fetch(`${API_URL}/site-config/`, { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
@@ -58,6 +62,7 @@ export function useHomepageCms() {
         dbStats: data.db_stats || null,
         contact: data.contact_settings || {},
         homeSeo: data.home_seo || {},
+        ts: Date.now(),
       };
       cachedData = next;
       if (active) {
@@ -68,8 +73,11 @@ export function useHomepageCms() {
       }
     };
     load();
+    const onRefresh = () => load(true);
+    window.addEventListener("homepage-cms-updated", onRefresh);
     return () => {
       active = false;
+      window.removeEventListener("homepage-cms-updated", onRefresh);
     };
   }, []);
 

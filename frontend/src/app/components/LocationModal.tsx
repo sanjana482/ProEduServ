@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useId, useEffect } from "react";
+import React, { useState, useId, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { API_URL } from "../lib/api";
 import {
   readPreference,
   savePreference,
@@ -43,6 +44,10 @@ export default function LocationModal({
   const [browseTab, setBrowseTab] = useState<"states" | "cities">("states");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedItem, setSelectedItem] = useState<LocationItem | null>(null);
+  const [visibleCount, setVisibleCount] = useState(20);
+  const [liveByCat, setLiveByCat] = useState<Record<string, { states: LocationItem[]; cities: LocationItem[] }>>({});
+  const [loadingFacets, setLoadingFacets] = useState(false);
+  const fetchedCatsRef = useRef<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!isOpen) return;
@@ -56,6 +61,65 @@ export default function LocationModal({
       else if (pref.kind === "state") setBrowseTab("states");
     }
   }, [isOpen, initialCategory]);
+
+  useEffect(() => {
+    setVisibleCount(20);
+  }, [selectedCategory, browseTab, searchQuery]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const catKey = selectedCategory.toLowerCase().includes("engineering")
+      ? "engineering"
+      : selectedCategory.toLowerCase().includes("management")
+      ? "management"
+      : "boarding";
+    if (fetchedCatsRef.current[catKey]) return;
+    let alive = true;
+    setLoadingFacets(true);
+    const url =
+      catKey === "boarding"
+        ? `${API_URL}/boarding-schools/facets/`
+        : `${API_URL}/colleges/facets/?section=${catKey}`;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive || !data) return;
+        const toSlug = (s: string) =>
+          s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+        const rawStates: string[] = Array.isArray(data.states) ? data.states.map(String) : [];
+        const rawCities: string[] = Array.isArray(data.cities) ? data.cities.map(String) : [];
+        const stateItems: LocationItem[] = rawStates
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name) => ({
+            id: toSlug(name),
+            name,
+            count: "",
+            slug: toSlug(name),
+          }));
+        const cityItems: LocationItem[] = rawCities
+          .map((name) => name.trim())
+          .filter(Boolean)
+          .map((name) => ({
+            id: toSlug(name),
+            name,
+            count: "",
+            slug: toSlug(name),
+          }));
+        fetchedCatsRef.current[catKey] = true;
+        setLiveByCat((prev) => ({
+          ...prev,
+          [catKey]: { states: stateItems, cities: cityItems },
+        }));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setLoadingFacets(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isOpen, selectedCategory]);
 
   if (!isOpen) return null;
 
@@ -375,7 +439,14 @@ export default function LocationModal({
     },
   ];
 
-  const currentList = browseTab === "states" ? statesData : citiesData;
+  const activeCatKey = selectedCategory.toLowerCase().includes("engineering")
+    ? "engineering"
+    : selectedCategory.toLowerCase().includes("management")
+    ? "management"
+    : "boarding";
+  const activeStatesList = liveByCat[activeCatKey]?.states?.length ? liveByCat[activeCatKey].states : statesData;
+  const activeCitiesList = liveByCat[activeCatKey]?.cities?.length ? liveByCat[activeCatKey].cities : citiesData;
+  const currentList = browseTab === "states" ? activeStatesList : activeCitiesList;
 
   const filteredList = currentList.filter((item) => {
     if (!searchQuery.trim()) return true;
@@ -385,6 +456,7 @@ export default function LocationModal({
       (item.tag && item.tag.toLowerCase().includes(q))
     );
   });
+  const visibleList = filteredList.slice(0, visibleCount);
 
   const handleApply = (itemOverride?: LocationItem) => {
     const itemToApply = itemOverride || selectedItem;
@@ -531,7 +603,7 @@ export default function LocationModal({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                All States (28)
+                All States ({activeStatesList.length})
               </button>
               <button
                 type="button"
@@ -542,14 +614,17 @@ export default function LocationModal({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Top Hub Cities
+                All Cities ({activeCitiesList.length})
               </button>
             </div>
           </div>
 
           {/* CARDS GRID */}
+          {loadingFacets && !liveByCat[activeCatKey] && (
+            <div className="text-xs text-slate-500 font-medium">Loading live locations...</div>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
-            {filteredList.map((item) => {
+            {visibleList.map((item) => {
               const isSelected = selectedItem?.id === item.id;
               const fallbackIcons: Record<string, string> = {
                 uttarakhand: "landscape",
@@ -601,6 +676,19 @@ export default function LocationModal({
               );
             })}
           </div>
+
+          {filteredList.length > visibleCount && (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + 20)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-purple-50 hover:bg-purple-100 text-[#430d6e] border border-purple-200 text-xs font-bold transition cursor-pointer"
+              >
+                <span>Show 20 More</span>
+                <span className="text-slate-500 font-semibold">({filteredList.length - visibleCount} remaining)</span>
+              </button>
+            </div>
+          )}
 
           {filteredList.length === 0 && (
             <div className="text-center py-12 text-slate-400">

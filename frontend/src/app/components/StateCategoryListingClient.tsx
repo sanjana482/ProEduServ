@@ -1189,20 +1189,37 @@ export function StateCategoryListingClient({
             </div>
 
             {(() => {
-              const allStates = Object.entries(STATE_DATA_MAP).map(([slug, meta]) => ({
-                slug,
-                title: meta.title,
-              }));
+              const stateBySlug = new Map<string, { slug: string; title: string; count: number }>();
+              for (const [slug, meta] of Object.entries(STATE_DATA_MAP)) {
+                stateBySlug.set(slug.toLowerCase(), { slug, title: meta.title, count: 0 });
+              }
+              for (const st of facets?.states || []) {
+                const name = String(st.name || "").trim();
+                if (!name) continue;
+                const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+                const existing = stateBySlug.get(slug);
+                if (existing) {
+                  existing.count = st.count || existing.count;
+                } else {
+                  stateBySlug.set(slug, { slug, title: name, count: st.count || 0 });
+                }
+              }
+              const allStates = Array.from(stateBySlug.values()).sort((a, b) => {
+                if (a.slug === stateSlug.toLowerCase()) return -1;
+                if (b.slug === stateSlug.toLowerCase()) return 1;
+                if (b.count !== a.count) return b.count - a.count;
+                return a.title.localeCompare(b.title);
+              });
               const q = locFilterQuery.trim().toLowerCase();
               const filteredStates = q
                 ? allStates.filter((st) => st.title.toLowerCase().includes(q))
                 : allStates;
               if (filteredStates.length === 0) return null;
               const expanded = Boolean(expandedGroups["states"]) || Boolean(q);
-              const visibleStates = expanded ? filteredStates : filteredStates.slice(0, 5);
+              const visibleStates = expanded ? filteredStates : filteredStates.slice(0, 8);
               return (
                 <div className="flex flex-col gap-2 border-b border-primary-container/10 pb-4">
-                  <label className="text-xs font-bold text-primary uppercase tracking-wider">State</label>
+                  <label className="text-xs font-bold text-primary uppercase tracking-wider">State ({filteredStates.length})</label>
                   <div className="space-y-1.5 text-xs">
                     {visibleStates.map((st) => {
                       const isCurr = st.slug.toLowerCase() === stateSlug.toLowerCase();
@@ -1218,11 +1235,12 @@ export function StateCategoryListingClient({
                           <span className={`flex-1 ${isCurr ? "font-bold text-primary" : "text-on-surface-variant"}`}>
                             {st.title}
                           </span>
+                          {st.count > 0 && <span className="text-[11px] text-outline">{st.count}</span>}
                         </label>
                       );
                     })}
                   </div>
-                  {!q && filteredStates.length > 5 && (
+                  {!q && filteredStates.length > 8 && (
                     <button
                       type="button"
                       onClick={() => setExpandedGroups((p) => ({ ...p, states: !p.states }))}

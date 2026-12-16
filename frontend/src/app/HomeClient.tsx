@@ -11,6 +11,7 @@ import { InstantSearchBar } from "./components/InstantSearchBar";
 import { readPreference, PREF_EVENT } from "./lib/preferences";
 import { useHomepageCms } from "./lib/useHomepageCms";
 import { styleToCss } from "./lib/homepageCms";
+import { API_URL } from "./lib/api";
 
 export default function HomeClient() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function HomeClient() {
   }, []);
 
   useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
+    const apiBase = API_URL;
     let active = true;
     const normalizeSectionRow = (row: any) => {
       const isSchool = Boolean(row?.boarding_school_data || row?.boarding_school);
@@ -234,7 +235,7 @@ export default function HomeClient() {
                 <span className="material-symbols-outlined text-secondary-container text-base">
                   verified
                 </span>
-                <span>{homeHero.badge || heroCfg.badge}</span>
+                <span>{heroCfg.badge || homeHero.badge}</span>
               </div>
 
               {/* Main Serif Headline */}
@@ -242,14 +243,14 @@ export default function HomeClient() {
                 className="animate-fade-in-up font-serif text-4xl sm:text-5xl md:text-6xl text-on-surface mb-6 tracking-tight leading-[1.15]"
                 style={{ animationDelay: "150ms", ...(heroCfg.style?.headingColor ? { color: heroCfg.style.headingColor } : {}) }}
               >
-                {homeHero.title || heroCfg.title}
+                {heroCfg.title || homeHero.title}
               </h1>
 
               <p
                 className="animate-fade-in-up font-sans text-base md:text-lg text-on-surface-variant max-w-xl mb-10 leading-relaxed"
                 style={{ animationDelay: "250ms", ...(heroCfg.style?.subtextColor ? { color: heroCfg.style.subtextColor } : {}) }}
               >
-                {homeHero.subtitle || heroCfg.subtitle}
+                {heroCfg.subtitle || homeHero.subtitle}
               </p>
 
               {/* Search Bar Box with Live College & School Autocomplete + Location Trigger */}
