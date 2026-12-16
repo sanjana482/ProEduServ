@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { aqApi } from "../lib/aqApi";
 import { useHomepageCms } from "../lib/useHomepageCms";
+import { isLegacySeoPath } from "../data/legacySeoData";
 
 export function ListingSeoAndTopBlock({
   category,
@@ -34,8 +35,9 @@ export function ListingSeoAndTopBlock({
       .then((res) => {
         if (!alive || !res.data?.ok) return;
         setSeo(res.data);
-        if (res.data.seoTitle) document.title = res.data.seoTitle;
-        if (res.data.seoDescription) {
+        const keepLegacy = typeof window !== 'undefined' && isLegacySeoPath(window.location.pathname);
+        if (!keepLegacy && res.data.seoTitle) document.title = res.data.seoTitle;
+        if (!keepLegacy && res.data.seoDescription) {
           let meta = document.querySelector('meta[name="description"]');
           if (!meta) {
             meta = document.createElement("meta");

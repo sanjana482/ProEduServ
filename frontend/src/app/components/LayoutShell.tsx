@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
+import AboveFooterContent from "./AboveFooterContent";
 import { EntryCounsellingPopup } from "./portal/EntryCounsellingPopup";
 import { EnquireModal } from "./portal/EnquireModal";
 import { CounsellorModal } from "./portal/CounsellorModal";
@@ -31,6 +32,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
     <div className="min-h-screen flex flex-col pb-[66px] lg:pb-0">
       <Header />
       <main className="w-full pt-16 md:pt-20 bg-background flex-1">{children}</main>
+      <AboveFooterContent />
       <Footer />
       <EntryCounsellingPopup />
       <EnquireModal />

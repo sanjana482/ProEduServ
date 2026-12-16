@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { aqApi } from "../lib/aqApi";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { getStateMetadata, STATE_DATA_MAP } from "../data/stateCities";
+import { isLegacySeoPath } from "../data/legacySeoData";
 import { InstantSearchBar } from "./InstantSearchBar";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
 import {
@@ -41,6 +42,34 @@ export interface StateCategoryListingProps {
   initialInstitutions?: Institution[];
   initialTotalCount?: number;
   initialCategoryCounts?: CategoryCounts;
+  lockSeoMeta?: boolean;
+  forcedLocationTitle?: string;
+  forcedBoardLabel?: string;
+  forcedBoardSlug?: string;
+  initialCityFilters?: string[];
+  initialBoardFilters?: string[];
+}
+
+// PES_BOARD_ALIAS_AND_HEADING_V13
+function normalizeBoardKey(val: string): string {
+  const s = (val || "").trim().toLowerCase();
+  if (s === "igcse" || s === "cambridge" || s === "cambridge (igcse)" || s === "caie") return "igcse";
+  if (s === "icse" || s === "cisce" || s === "isc" || s === "icse/isc") return "icse";
+  if (s === "state board" || s === "state-board" || s === "state") return "state-board";
+  if (s.startsWith("ib")) return "ib";
+  return s;
+}
+
+function matchesBoardFilter(instBoardStr: string, selectedBoard: string): boolean {
+  const target = normalizeBoardKey(selectedBoard);
+  const parts = (instBoardStr || "")
+    .split(/[/,|]+/)
+    .map((p) => normalizeBoardKey(p))
+    .filter(Boolean);
+  if (parts.includes(target)) return true;
+  const hay = (instBoardStr || "").toLowerCase();
+  const needle = (selectedBoard || "").trim().toLowerCase();
+  return Boolean(needle && (hay.includes(needle) || (target === "igcse" && hay.includes("cambridge"))));
 }
 
 export function StateCategoryListingClient({
@@ -50,6 +79,12 @@ export function StateCategoryListingClient({
   initialInstitutions,
   initialTotalCount,
   initialCategoryCounts,
+  lockSeoMeta = false,
+  forcedLocationTitle,
+  forcedBoardLabel,
+  forcedBoardSlug,
+  initialCityFilters,
+  initialBoardFilters,
 }: StateCategoryListingProps) {
   const router = useRouter();
   const { cms } = useHomepageCms();
@@ -72,7 +107,7 @@ export function StateCategoryListingClient({
     );
   }, [citySlug, stateMeta.cities]);
 
-  const locationTitle = cityMeta ? `${cityMeta.name}, ${stateTitle}` : stateTitle;
+  const locationTitle = forcedLocationTitle || (cityMeta ? (isAllIndia ? cityMeta.name : `${cityMeta.name}, ${stateTitle}`) : stateTitle);
 
   const [activeCategory, setActiveCategory] = useState<"boarding" | "management" | "engineering">(
     forcedCategory || "boarding"
@@ -101,8 +136,9 @@ export function StateCategoryListingClient({
       .then((data) => {
         if (active && data?.found) {
           setLandingOverride(data);
-          if (data.metaTitle) document.title = data.metaTitle;
-          if (data.metaDescription) {
+          const keepLegacy = lockSeoMeta || isLegacySeoPath(window.location.pathname);
+          if (!keepLegacy && data.metaTitle) document.title = data.metaTitle;
+          if (!keepLegacy && data.metaDescription) {
             let meta = document.querySelector('meta[name="description"]');
             if (!meta) {
               meta = document.createElement("meta");
@@ -151,7 +187,7 @@ export function StateCategoryListingClient({
   const PAGE_SIZE = 20;
 
   // Common Filters
-  const [selectedCities, setSelectedCities] = useState<string[]>(cityMeta ? [cityMeta.name] : []);
+  const [selectedCities, setSelectedCities] = useState<string[]>(initialCityFilters && initialCityFilters.length > 0 ? initialCityFilters : cityMeta ? [cityMeta.name] : []);
   const [selectedOwnership, setSelectedOwnership] = useState<string[]>([]);
   const [minFee, setMinFee] = useState<string>("");
   const [maxFee, setMaxFee] = useState<string>("");
@@ -160,7 +196,7 @@ export function StateCategoryListingClient({
   const [sortBy, setSortBy] = useState("recommended");
 
   // Boarding-specific Filters
-  const [selectedBoards, setSelectedBoards] = useState<string[]>([]);
+  const [selectedBoards, setSelectedBoards] = useState<string[]>(initialBoardFilters && initialBoardFilters.length > 0 ? initialBoardFilters : []);
   const [selectedGenders, setSelectedGenders] = useState<string[]>([]);
   const [selectedBoardingTypes, setSelectedBoardingTypes] = useState<string[]>([]);
   const [selectedFacilities, setSelectedFacilities] = useState<string[]>([]);
@@ -303,7 +339,6 @@ export function StateCategoryListingClient({
     if (
       hasHydratedInitialRef.current &&
       currentPage === 1 &&
-      !hasAnyServerFilter &&
       retryNonce === 0 &&
       activeCategory === (forcedCategory || "boarding")
     ) {
@@ -531,7 +566,18 @@ export function StateCategoryListingClient({
           if (!match) return false;
         }
 
-        if (selectedCities.length > 0 && !selectedCities.some((c) => c.toLowerCase() === (inst.city || "").toLowerCase())) return false;
+        if (selectedCities.length > 0 && !selectedCities.some((c) => {
+          const sc = c.toLowerCase().trim();
+          const ic = (inst.city || "").toLowerCase().trim();
+          if (sc === ic) return true;
+          if ((sc === "tirupur" && ic === "tiruppur") || (sc === "tiruppur" && ic === "tirupur")) return true;
+          if ((sc === "bangalore" && ic === "bengaluru") || (sc === "bengaluru" && ic === "bangalore")) return true;
+          if ((sc === "new delhi" && ic === "delhi") || (sc === "delhi" && ic === "new delhi")) return true;
+          if ((sc === "bhubaneshwar" && ic === "bhubaneswar") || (sc === "bhubaneswar" && ic === "bhubaneshwar")) return true;
+          if ((sc === "gurgaon" && ic === "gurugram") || (sc === "gurugram" && ic === "gurgaon")) return true;
+          if ((sc === "trichy" && ic === "tiruchirappalli") || (sc === "tiruchirappalli" && ic === "trichy")) return true;
+          return false;
+        })) return false;
         if (selectedOwnership.length > 0 && !selectedOwnership.some((o) => inst.ownership.toLowerCase().includes(o.toLowerCase()) || o.toLowerCase().includes(inst.ownership.toLowerCase()))) return false;
         if (minRating > 0 && inst.rating < minRating) return false;
 
@@ -541,7 +587,7 @@ export function StateCategoryListingClient({
 
         // Category-specific checks
         if (activeCategory === "boarding") {
-          if (selectedBoards.length > 0 && inst.boardingDetails && !selectedBoards.some((b) => inst.boardingDetails!.board.toLowerCase().includes(b.toLowerCase()))) return false;
+          if (selectedBoards.length > 0 && inst.boardingDetails && !selectedBoards.some((b) => matchesBoardFilter(inst.boardingDetails!.board, b))) return false;
           if (selectedGenders.length > 0 && inst.boardingDetails && !selectedGenders.some((g) => inst.boardingDetails!.gender.toLowerCase() === g.toLowerCase())) return false;
           if (selectedBoardingTypes.length > 0 && inst.boardingDetails && !selectedBoardingTypes.some((bt) => inst.boardingDetails!.boardingType.toLowerCase() === bt.toLowerCase())) return false;
           if (selectedFacilities.length > 0 && !selectedFacilities.every((f) => inst.facilities.includes(f))) return false;
@@ -649,10 +695,15 @@ export function StateCategoryListingClient({
     (minRating > 0 ? 1 : 0);
 
   useEffect(() => {
-    if (typeof document !== "undefined") {
-      document.title = `Best ${CAT_TITLE_MAP[activeCategory]} in ${locationTitle} 2026 | Fees, Cutoffs & Placements – ProEduServ`;
-    }
-  }, [activeCategory, locationTitle]);
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    if (lockSeoMeta || isLegacySeoPath(window.location.pathname)) return;
+    const catSlug = activeCategory === "boarding" ? "Boarding Schools" : activeCategory === "engineering" ? "Engineering Colleges" : "Management Colleges";
+    document.title = activeCategory === "boarding"
+      ? `Best ${catSlug} in ${locationTitle} for 2026-27 Session | ProEduServ.com | Latest Update`
+      : activeCategory === "engineering"
+      ? `Top Engineering Colleges in ${locationTitle} for 2026-27: Rankings, Fees and Stress-Free Admission at B.Tech in ${locationTitle}`
+      : `MBA/PGDM in ${locationTitle} for 2026-27 Session: Inside Life, Location & Tech at Management Colleges in ${locationTitle}`;
+  }, [activeCategory, locationTitle, lockSeoMeta]);
 
   return (
     <div className="flex flex-col w-full pb-20">
@@ -773,17 +824,36 @@ export function StateCategoryListingClient({
             <Link href={`/${CAT_ROUTE_MAP[activeCategory]}`} className="hover:text-white transition-colors">
               {CAT_TITLE_MAP[activeCategory]}
             </Link>
+            {forcedBoardLabel && forcedBoardSlug && (
+              <>
+                <span className="text-[#ff7a2f]">/</span>
+                <Link
+                  href={`/affilated/${forcedBoardSlug}/${citySlug ? "city" : "state"}`}
+                  className="hover:text-white transition-colors"
+                >
+                  {forcedBoardLabel} Boarding Schools
+                </Link>
+              </>
+            )}
             <span className="text-[#ff7a2f]">/</span>
             {cityMeta ? (
               <>
-                <Link href={`/${CAT_ROUTE_MAP[activeCategory]}/${stateSlug}`} className="hover:text-white transition-colors">
-                  {stateTitle}
-                </Link>
-                <span className="text-[#ff7a2f]">/</span>
-                <span className="text-white font-bold">{cityMeta.name}</span>
+                {!forcedBoardLabel && (
+                  <>
+                    <Link href={isAllIndia ? `/${CAT_ROUTE_MAP[activeCategory]}` : `/${CAT_ROUTE_MAP[activeCategory]}/${stateSlug}`} className="hover:text-white transition-colors">
+                      {stateTitle}
+                    </Link>
+                    <span className="text-[#ff7a2f]">/</span>
+                  </>
+                )}
+                <span className="text-white font-bold">
+                  {forcedBoardLabel ? `Best ${forcedBoardLabel} Boarding Schools in ${locationTitle}` : cityMeta.name}
+                </span>
               </>
             ) : (
-              <span className="text-white font-bold">{stateTitle}</span>
+              <span className="text-white font-bold">
+                {forcedBoardLabel ? `Best ${forcedBoardLabel} Boarding Schools in ${locationTitle}` : stateTitle}
+              </span>
             )}
           </nav>
 
@@ -800,7 +870,7 @@ export function StateCategoryListingClient({
 
           <div className="inline-flex items-center gap-2.5 border border-white/20 bg-white/5 backdrop-blur-sm px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[#ffa66b]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#ff7a2f] animate-ping" />
-            <span>{stateMeta.regionTag}</span>
+            <span>{isAllIndia ? `${locationTitle} • Verified Institutions & Admissions 2026-27` : stateMeta.regionTag}</span>
           </div>
 
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[68px] text-white font-extrabold tracking-tight leading-[1.04] mt-2 animate-fade-in-up">
@@ -808,7 +878,7 @@ export function StateCategoryListingClient({
               landingOverride.h1
             ) : (
               <>
-                Best {CAT_TITLE_MAP[activeCategory]} in{" "}
+                Best {forcedBoardLabel && activeCategory === "boarding" ? `${forcedBoardLabel} ` : ""}{CAT_TITLE_MAP[activeCategory]} in{" "}
                 <span className="block sm:inline">{locationTitle}</span>
               </>
             )}
@@ -1153,8 +1223,15 @@ export function StateCategoryListingClient({
                         <label key={b.label} className="flex items-center gap-2.5 cursor-pointer hover:text-primary py-0.5">
                           <input
                             type="checkbox"
-                            checked={selectedBoards.includes(b.label)}
-                            onChange={() => toggleSelection(selectedBoards, setSelectedBoards, b.label)}
+                            checked={selectedBoards.some((sb) => normalizeBoardKey(sb) === normalizeBoardKey(b.label))}
+                            onChange={() => {
+                              const k = normalizeBoardKey(b.label);
+                              setSelectedBoards((prev) =>
+                                prev.some((sb) => normalizeBoardKey(sb) === k)
+                                  ? prev.filter((sb) => normalizeBoardKey(sb) !== k)
+                                  : [...prev, b.label]
+                              );
+                            }}
                             className="h-4 w-4 rounded accent-primary cursor-pointer"
                           />
                           <span className="text-on-surface-variant flex-1">{b.label}</span>

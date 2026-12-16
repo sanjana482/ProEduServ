@@ -478,6 +478,25 @@ def portal_school_dashboard(request):
             ],
             "managedSchools": [],
             "pendingBranchClaims": [],
+            # PES_PLAN_APPROVAL_V12
+            "planRequests": [
+                {
+                    "id": pr.id,
+                    "planId": (pr.new_data or {}).get("planId"),
+                    "planName": (pr.new_data or {}).get("planName") or pr.title,
+                    "leadsIncluded": int((pr.new_data or {}).get("leadsIncluded") or 0),
+                    "validityDays": int((pr.new_data or {}).get("validityDays") or 365),
+                    "totalAmount": float((pr.new_data or {}).get("totalAmount") or 0),
+                    "paymentMode": (pr.new_data or {}).get("paymentMode") or "",
+                    "paymentNote": (pr.new_data or {}).get("paymentNote") or "",
+                    "status": pr.status,
+                    "reviewReason": pr.review_reason or "",
+                    "reviewedBy": pr.reviewed_by or "",
+                    "createdAt": pr.created_at.strftime("%d %b %Y, %I:%M %p"),
+                    "reviewedAt": pr.reviewed_at.strftime("%d %b %Y, %I:%M %p") if pr.reviewed_at else "",
+                }
+                for pr in PendingChangeRequest.objects.filter(owner=acc, request_type="plan_purchase").order_by("-created_at")[:20]
+            ],
         }
     )
 
@@ -488,7 +507,15 @@ def portal_school_unlock_lead(request, lead_id):
     acc = _get_account(request.user)
     sub = Subscription.objects.filter(owner_email__iexact=acc.email, status="active").order_by("-created_at").first() if acc else None
     if not sub or sub.leads_used >= sub.leads_allocated:
-        return Response({"error": "Not enough lead credits remaining.", "code": "NO_CREDITS"}, status=402)
+        has_pending_plan = bool(
+            acc and PendingChangeRequest.objects.filter(owner=acc, request_type="plan_purchase", status="pending").exists()
+        )
+        msg = (
+            "Your plan request is pending Super Admin approval. Lead credits unlock once Admin approves."
+            if has_pending_plan
+            else "Not enough lead credits remaining."
+        )
+        return Response({"error": msg, "code": "NO_CREDITS"}, status=402)
     enq = InstitutionEnquiry.objects.filter(id=lead_id).first()
     if not enq:
         return Response({"error": "Lead not found."}, status=404)
@@ -624,53 +651,142 @@ def portal_school_subscribe(request):
     )
     if not otp_ok:
         return Response({"error": otp_err, "code": "OTP_REQUIRED"}, status=400)
+
+    # Prevent duplicate pending approval request for the same plan
+    for existing_req in PendingChangeRequest.objects.filter(owner=acc, request_type="plan_purchase", status="pending"):
+        if int((existing_req.new_data or {}).get("planId") or 0) == int(plan.id):
+            return Response(
+                {
+                    "error": f"You already have a pending Super Admin approval request for {plan.name}. Please wait for Admin review.",
+                    "code": "PLAN_APPROVAL_PENDING",
+                },
+                status=400,
+            )
+
+    coupon_code = (request.data.get("couponCode") or "").strip().upper()
+    discount_amt = 0.0
+    applied_coupon = ""
+    if coupon_code:
+        cp = Coupon.objects.filter(code__iexact=coupon_code, is_active=True).first()
+        if cp:
+            discount_amt = min(float(cp.max_discount_inr), round(float(plan.price) * (cp.discount_percent / 100.0)))
+            applied_coupon = cp.code
+
+    taxable = max(0.0, float(plan.price) - discount_amt)
+    gst_amt = round(taxable * (float(plan.gst_percent) / 100.0), 2)
+    total_amt = round(taxable + gst_amt, 2)
+    payment_mode = (request.data.get("paymentMode") or "TEST_MODE").strip()
+    payment_note = (request.data.get("paymentNote") or "Portal Plan Request").strip()[:250]
+
+    # Create pending subscription (0 credits until Super Admin approves)
     sub = Subscription.objects.create(
         owner_name=acc.full_name,
         owner_email=acc.email,
         institution_name=acc.institution_name,
         plan=plan,
         plan_name=plan.name,
-        leads_allocated=plan.leads_included,
-        end_date=timezone.now().date() + timedelta(days=plan.validity_days),
+        status="pending",
+        leads_allocated=0,
+        end_date=None,
     )
-    gst_amt = round(float(plan.price) * (float(plan.gst_percent) / 100.0), 2)
-    PaymentInvoice.objects.create(
+    inv = PaymentInvoice.objects.create(
         invoice_number=f"INV-PRO-{int(timezone.now().timestamp())}",
         subscription=sub,
-        recipient_name=acc.institution_name,
+        recipient_name=acc.institution_name or acc.full_name,
         recipient_email=acc.email,
         plan_description=f"{plan.name} (+{plan.leads_included} Leads)",
         subtotal=plan.price,
+        discount=discount_amt,
         gst_percent=plan.gst_percent,
         gst_amount=gst_amt,
-        total_amount=float(plan.price) + gst_amt,
-        payment_mode=request.data.get("paymentMode") or "TEST_MODE",
+        total_amount=total_amt,
+        payment_mode=payment_mode,
+        status="pending_approval",
     )
-    # Automatically sync Featured / Recommended if plan includes it & school is linked/approved
-    if acc.status == "approved" and acc.linked_school_id:
-        col = College.objects.filter(id=acc.linked_school_id).first()
-        if col:
-            sec = "engineering" if "engineering" in [s.lower() for s in (col.sections or [])] else "management"
-            if plan.grants_featured:
-                FeaturedInstitution.objects.get_or_create(college=col, defaults={"section": sec, "badge": "Featured"})
-            if plan.grants_recommended:
-                RecommendedInstitution.objects.get_or_create(college=col, defaults={"section": sec, "badge": "Recommended"})
+    _linked_obj, linked_kind = resolve_linked_institution(acc)
+    plan_req = PendingChangeRequest.objects.create(
+        owner=acc,
+        institution_id=acc.linked_school_id,
+        institution_kind=linked_kind or "college",
+        request_type="plan_purchase",
+        title=f"Plan Request: {plan.name} (Rs. {int(round(total_amt))})",
+        old_data={},
+        new_data={
+            "planId": plan.id,
+            "planName": plan.name,
+            "planType": plan.plan_type,
+            "leadsIncluded": int(plan.leads_included),
+            "validityDays": int(plan.validity_days),
+            "subtotal": float(plan.price),
+            "discount": float(discount_amt),
+            "gstPercent": float(plan.gst_percent),
+            "gstAmount": float(gst_amt),
+            "totalAmount": float(total_amt),
+            "couponCode": applied_coupon,
+            "paymentMode": payment_mode,
+            "paymentNote": payment_note,
+            "subscriptionId": sub.id,
+            "invoiceId": inv.id,
+            "invoiceNumber": inv.invoice_number,
+            "grantsFeatured": bool(plan.grants_featured),
+            "grantsRecommended": bool(plan.grants_recommended),
+        },
+        status="pending",
+    )
 
-    notify_user(acc.email, f"Plan Activated: {plan.name}", f"+{plan.leads_included} leads added to your account.", "billing", "/school")
+    notify_user(
+        "",
+        f"Plan Approval Required: {plan.name}",
+        f"{acc.full_name} ({acc.institution_name}) requested {plan.name} (Rs. {int(round(total_amt))}). Approve or reject in Super Admin.",
+        "approval",
+        "/super-admin",
+    )
+    notify_user(
+        acc.email,
+        f"Plan Request Submitted: {plan.name}",
+        "Your plan request is awaiting Super Admin approval before activation.",
+        "billing",
+        "/school",
+    )
     try:
+        from .services import ensure_workflow_email_templates
+        ensure_workflow_email_templates()
         send_email(
-            "plan_purchase",
+            "plan_request_submitted",
             "school",
-            {"name": acc.full_name, "email": acc.email, "institution": acc.institution_name, "plan_name": plan.name},
+            {
+                "name": acc.full_name or "Institution Partner",
+                "email": owner_email,
+                "institution": acc.institution_name,
+                "plan_name": plan.name,
+                "total_amount": int(round(total_amt)),
+                "leads_included": plan.leads_included,
+            },
         )
         send_email(
-            "plan_purchase",
+            "admin_plan_request",
             "admin",
-            {"name": acc.full_name, "institution": acc.institution_name, "plan_name": plan.name},
+            {
+                "owner_name": acc.full_name or owner_email,
+                "owner_email": owner_email,
+                "institution": acc.institution_name,
+                "plan_name": plan.name,
+                "leads_included": plan.leads_included,
+                "total_amount": int(round(total_amt)),
+                "payment_mode": payment_mode,
+                "payment_note": payment_note,
+            },
         )
     except Exception as _sub_mail_err:
-        print(f"[ProEduServ plan mail err] {_sub_mail_err}")
-    return Response({"ok": True, "message": f"{plan.name} activated! +{plan.leads_included} leads added."})
+        print(f"[ProEduServ plan request mail err] {_sub_mail_err}")
+    return Response(
+        {
+            "ok": True,
+            "pendingApproval": True,
+            "requestId": plan_req.id,
+            "message": f"Plan request for {plan.name} submitted! It will activate only after Super Admin approval.",
+        }
+    )
 
 
 # ==============================================================================
@@ -1742,3 +1858,157 @@ def portal_school_claim_branch(request):
     except Exception:
         pass
     return Response({"ok": True, "message": f"OTP verified! Branch claim for '{inst_name}' submitted for Super Admin approval."})
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def public_legacy_vendor(request):
+    """Resolve legacy /vendor-details/<slug>/<b64id> to live BoardingSchool or College."""
+    import re
+    from django.core.cache import cache
+    from colleges.serializers import BoardingSchoolDetailSerializer, CollegeDetailSerializer
+
+    raw_slug = (request.GET.get("slug") or "").strip()
+    raw_name = (request.GET.get("name") or "").strip()
+    cache_key = f"aq_legacy_vendor:{raw_slug[:80]}:{raw_name[:80]}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return Response(cached)
+
+    def _norm(val: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "", (val or "").lower())
+
+    def _tokens(val: str) -> set[str]:
+        stop = {"of", "and", "the", "in", "for", "at", "school", "college", "institute", "public", "vidyalaya", "engineering", "technology", "management"}
+        parts = [p for p in re.findall(r"[a-z0-9]+", (val or "").lower()) if len(p) >= 2]
+        filtered = [p for p in parts if p not in stop]
+        return set(filtered or parts)
+
+    clean_name = re.sub(r"\s+", " ", raw_name).strip().rstrip(",")
+    head_name = clean_name.split(",")[0].strip() if clean_name else ""
+    slug_base = raw_slug.split(",")[0].strip()
+    target_norm = _norm(head_name or slug_base)
+    target_full_norm = _norm(clean_name or raw_slug)
+
+    hint_text = f"{raw_slug} {clean_name}".lower()
+    college_hint = any(k in hint_text for k in ("engineering", "technology", "mba", "pgdm", "management", "polytechnic", "b-school", "college of", "institute of"))
+
+    def _find_in_model(model_cls):
+        if raw_slug:
+            obj = model_cls.objects.filter(slug__iexact=raw_slug).first()
+            if obj:
+                return obj
+        if clean_name:
+            obj = model_cls.objects.filter(name__iexact=clean_name).first()
+            if obj:
+                return obj
+        if head_name:
+            obj = model_cls.objects.filter(name__iexact=head_name).first()
+            if obj:
+                return obj
+        if slug_base and len(slug_base) >= 5:
+            obj = model_cls.objects.filter(slug__istartswith=slug_base).first()
+            if obj:
+                return obj
+        if target_norm and len(target_norm) >= 5:
+            rows = list(model_cls.objects.values("id", "name", "slug"))
+            for r in rows:
+                rn = _norm(r["name"])
+                if rn == target_norm or rn == target_full_norm:
+                    return model_cls.objects.filter(pk=r["id"]).first()
+            t_toks = _tokens(head_name or slug_base)
+            if len(t_toks) >= 2:
+                best_id = None
+                best_score = 0.0
+                for r in rows:
+                    rtoks = _tokens(r["name"])
+                    if not rtoks:
+                        continue
+                    overlap = len(t_toks & rtoks)
+                    score = overlap / max(len(t_toks), len(rtoks))
+                    if overlap >= 2 and score >= 0.78 and score > best_score:
+                        best_score = score
+                        best_id = r["id"]
+                if best_id:
+                    return model_cls.objects.filter(pk=best_id).first()
+        return None
+
+    order = (College, BoardingSchool) if college_hint else (BoardingSchool, College)
+    matched_obj = None
+    matched_kind = "college" if college_hint else "boarding_school"
+    for model_cls in order:
+        found = _find_in_model(model_cls)
+        if found:
+            matched_obj = found
+            matched_kind = "boarding_school" if model_cls is BoardingSchool else "college"
+            break
+
+    approved_reviews = []
+    serialized_item = None
+    if matched_obj is not None:
+        if matched_kind == "boarding_school":
+            serialized_item = BoardingSchoolDetailSerializer(matched_obj, context={"request": request}).data
+        else:
+            serialized_item = CollegeDetailSerializer(matched_obj, context={"request": request}).data
+        rev_qs = ParentReview.objects.filter(
+            institution_kind=matched_kind,
+            institution_slug=matched_obj.slug,
+            status="approved",
+        ).order_by("-created_at")[:20]
+        approved_reviews = [
+            {
+                "id": rv.id,
+                "author": rv.reviewer_name or "Verified Parent",
+                "rating": rv.rating,
+                "comment": rv.comment,
+                "isoDate": rv.created_at.strftime("%Y-%m-%d") if rv.created_at else "",
+            }
+            for rv in rev_qs
+        ]
+
+    related = []
+    try:
+        if matched_kind == "boarding_school":
+            rel_qs = BoardingSchool.objects.order_by("-is_verified", "-rating")[:6]
+            related = [
+                {
+                    "id": x.id,
+                    "name": x.name,
+                    "slug": x.slug,
+                    "city": x.city,
+                    "state": x.state,
+                    "kind": "boarding_school",
+                    "rating": float(x.manual_rating or x.rating or 4.5),
+                    "image": x.cover_image_url or x.logo_url or "",
+                }
+                for x in rel_qs
+            ]
+        else:
+            rel_qs = College.objects.order_by("-is_verified", "-rating")[:6]
+            related = [
+                {
+                    "id": x.id,
+                    "name": x.name,
+                    "slug": x.slug,
+                    "city": x.city,
+                    "state": x.state,
+                    "kind": "college",
+                    "rating": float(x.manual_rating or x.rating or 4.5),
+                    "image": x.cover_image_url or x.logo_url or "",
+                }
+                for x in rel_qs
+            ]
+    except Exception:
+        related = []
+
+    res = {
+        "ok": True,
+        "matched": bool(serialized_item),
+        "kind": matched_kind,
+        "item": serialized_item,
+        "approved_reviews": approved_reviews,
+        "related": related,
+    }
+    cache.set(cache_key, res, 180)
+    return Response(res)

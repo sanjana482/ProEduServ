@@ -424,8 +424,34 @@ export interface HomepageCmsData {
     schoolLabel: string;
     style: SectionStyle;
   };
+  aboveFooter: {
+    visible: boolean;
+    placement: "homepage" | "all";
+    title: string;
+    htmlContent: string;
+    style: SectionStyle;
+  };
   infoPages: Record<string, InfoPageContent>;
 }
+
+// PES_BOARDING_EXPLORER_AND_ABOVE_FOOTER_V13
+export const BOARDING_EXPLORER_FOOTER_COLUMN = {
+  title: "Explore Boarding Schools By",
+  links: [
+    { label: "State Wise CBSE Boarding Schools", url: "/affilated/cbse/state" },
+    { label: "City Wise CBSE Boarding Schools", url: "/affilated/cbse/city" },
+    { label: "State Wise IB Boarding Schools", url: "/affilated/ib/state" },
+    { label: "City Wise IB Boarding Schools", url: "/affilated/ib/city" },
+    { label: "State Wise ICSE Boarding Schools", url: "/affilated/icse/state" },
+    { label: "City Wise ICSE Boarding Schools", url: "/affilated/icse/city" },
+    { label: "State Wise IGCSE Boarding Schools", url: "/affilated/igcse/state" },
+    { label: "City Wise IGCSE Boarding Schools", url: "/affilated/igcse/city" },
+    { label: "State Wise State Board Boarding Schools", url: "/affilated/state-board/state" },
+    { label: "City Wise State Board Boarding Schools", url: "/affilated/state-board/city" },
+  ],
+};
+
+export const DEFAULT_ABOVE_FOOTER_HTML = '<div class="af-wrap">\n  <h2 class="af-hero-title">Welcome to ProEduServ.com – Where Education Choices Get Clear</h2>\n  <p class="af-lead">This decision carries weight. Yet instead of clarity, families often face mixed messages – brochures that highlight only the best angles and calls that carefully sidestep what really matters. The result is more doubt, not confidence.</p>\n  <p>ProEduServ.com cuts through that noise.</p>\n  <p>This platform exists for one reason – clarity. Real data. Clean comparisons. No paywalls. No pressure. Just information that helps you choose confidently, whether you’re planning early schooling or mapping a professional degree.</p>\n  <p>From boarding schools to engineering colleges to management institutes, ProEduServ puts everything side by side so you can see what actually matters.</p>\n\n  <h2>Why Parents and Students Trust ProEduServ</h2>\n  <p>Every feature on ProEduServ.com serves a practical purpose. Nothing sits here just to look impressive.</p>\n  <div class="af-grid">\n    <div class="af-box">\n      <h3>Always Free. No Catch.</h3>\n      <p>You won’t hit a surprise login wall. You won’t get nudged into paid “premium” upgrades. ProEduServ stays open and accessible because informed decisions shouldn’t depend on budgets.</p>\n    </div>\n    <div class="af-box">\n      <h3>Real Comparisons, Not Marketing Spin</h3>\n      <p>No school or college should be judged on one number or one promise. ProEduServ.com puts institutions side by side – looking at rankings, fees, facilities, and what you actually get in the long run, so decisions feel sensible, not rushed.</p>\n    </div>\n    <div class="af-box">\n      <h3>Built for Parents. Useful for Students.</h3>\n      <p>Parents want structure. Students want clarity. ProEduServ speaks to both without talking down to either.</p>\n    </div>\n    <div class="af-box">\n      <h3>Updated, Verified, Relevant</h3>\n      <p>Outdated rankings waste time. ProEduServ.com focuses on current data that reflects how institutions perform today, not five years ago.</p>\n    </div>\n  </div>\n\n  <h2>Find the Right Boarding School Without Guesswork</h2>\n  <p>Boarding school decisions shape habits, discipline, confidence, and independence. That’s not a casual choice.</p>\n  <p>ProEduServ.com helps parents evaluate boarding schools with depth, not assumptions.</p>\n  <h3 class="af-subhead">What You See on ProEduServ</h3>\n  <ul class="af-chk">\n    <li>Academic approach and curriculum style</li>\n    <li>Campus infrastructure and student life</li>\n    <li>Sports, arts, leadership, and co-curricular focus</li>\n    <li>Fee structure with clear annual cost visibility</li>\n    <li>Rankings that reflect outcomes, not popularity</li>\n  </ul>\n  <p>With ProEduServ, you don’t rely on word-of-mouth. You rely on facts.</p>\n\n  <h2>Engineering College Search That Goes Beyond Rankings</h2>\n  <p>Engineering education decides career direction early. A good college opens doors. A rushed decision closes them.</p>\n  <p>ProEduServ.com breaks down engineering colleges in a way students actually need.</p>\n  <h3 class="af-subhead">What Makes ProEduServ Different Here</h3>\n  <ul class="af-chk">\n    <li>Program-wise clarity, not generic listings</li>\n    <li>Faculty strength and academic depth</li>\n    <li>Campus environment and learning resources</li>\n    <li>Fee comparisons across similar institutions</li>\n    <li>Value alignment between cost and outcomes</li>\n  </ul>\n  <p>ProEduServ helps students think beyond brand names and focus on fit.</p>\n\n  <h2>Choose Management Colleges with ROI in Mind</h2>\n  <p>Management education costs real money. It also promises real opportunity, when chosen wisely.</p>\n  <p>ProEduServ.com supports future managers, entrepreneurs, and leaders by keeping the evaluation grounded.</p>\n  <h3 class="af-subhead">Management College Insights on ProEduServ</h3>\n  <ul class="af-chk">\n    <li>Program specializations and academic structure</li>\n    <li>Faculty background and teaching philosophy</li>\n    <li>Industry exposure and institutional credibility</li>\n    <li>Transparent cost breakdowns</li>\n    <li>Practical value assessment, not hype</li>\n  </ul>\n  <p>With ProEduServ, you judge colleges by substance, not slogans.</p>\n\n  <h2>How ProEduServ.com Actually Works</h2>\n  <p>No learning curve. No clutter.</p>\n  <div class="af-steps">\n    <div class="af-box">\n      <h3>Step 1: Begin with focus</h3>\n      <p>Choose the category that matters right now – school, engineering, or management. Clear inputs lead to clear outcomes.</p>\n    </div>\n    <div class="af-box">\n      <h3>Step 2: Compare without the chaos</h3>\n      <p>No jumping tabs. No mental clutter. ProEduServ.com keeps comparisons simple and readable.</p>\n    </div>\n    <div class="af-box">\n      <h3>Step 3: Dig past the headlines</h3>\n      <p>Rankings tell one story. Details tell the rest. Explore deeper before forming opinions.</p>\n    </div>\n    <div class="af-box">\n      <h3>Step 4: Make a grounded choice</h3>\n      <p>Confidence comes from clarity. Decide knowing the data supports you.</p>\n    </div>\n  </div>\n  <p>That’s how ProEduServ keeps the process honest.</p>\n\n  <h2>What You Gain by Using ProEduServ</h2>\n  <p>Time matters. Money matters. Peace of mind matters more.</p>\n  <ul class="af-chk">\n    <li>You stop chasing scattered information</li>\n    <li>You avoid costly enrollment mistakes</li>\n    <li>You align education with long-term goals</li>\n    <li>You stay in control of decisions</li>\n  </ul>\n  <p>ProEduServ.com doesn’t tell you what to choose. It helps you understand why one option fits better than another.</p>\n\n  <div class="af-closing">\n    <h2>Education Decisions Should Feel Empowering</h2>\n    <p>Parents want reassurance. Students want direction. Both deserve transparency.</p>\n    <p>That’s why ProEduServ exists to bring structure, clarity, and fairness into education search across India.</p>\n    <p><strong>If you’re serious about choosing right, ProEduServ.com belongs in your decision process.</strong></p>\n  </div>\n</div>';
 
 const currentYear = new Date().getFullYear();
 const nextYearShort = String((currentYear + 1) % 100).padStart(2, "0");
@@ -518,7 +544,14 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       "India's most rigorous, parent-trusted academic discovery network. Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state.",
     searchPlaceholder: "Search school, college or city (e.g. Pune, RVCE, Doon)...",
     locationLabel: "Location",
-    locations: ["All India", "Maharashtra", "Karnataka", "Uttarakhand", "Delhi NCR", "Tamil Nadu", "Rajasthan", "Uttar Pradesh"],
+    aboveFooter: {
+    visible: true,
+    placement: "homepage",
+    title: "Welcome to ProEduServ.com – Where Education Choices Get Clear",
+    htmlContent: DEFAULT_ABOVE_FOOTER_HTML,
+    style: { ...DEFAULT_STYLE },
+  },
+  locations: ["All India", "Maharashtra", "Karnataka", "Uttarakhand", "Delhi NCR", "Tamil Nadu", "Rajasthan", "Uttar Pradesh"],
     image: "/hero-campus.jpg",
     tourCard: {
       title: "Campus Discovery Tour",
@@ -847,6 +880,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       { icon: "verified_user", text: "AICTE & UGC Audited" },
     ],
     columns: [
+      BOARDING_EXPLORER_FOOTER_COLUMN,
       {
         title: "Boarding Schools",
         links: [
@@ -902,12 +936,12 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       {
         title: "Company & Ethics",
         links: [
-          { label: "About ProEduServ", url: "/about" },
+          { label: "About ProEduServ", url: "/about-us" },
           { label: "Careers & Mentors", url: "/careers" },
           { label: "Press & Media Coverage", url: "/press" },
           { label: "List Your Institute", url: "/register?role=school" },
           { label: "Privacy Policy", url: "/privacy-policy" },
-          { label: "Terms of Service", url: "/terms" },
+          { label: "Terms of Service", url: "/terms-and-conditions" },
           { label: "Student Grievance Cell", url: "/grievance-cell" },
           { label: "Editorial Board Connect", url: "/editorial-board" },
         ],
@@ -1077,7 +1111,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         { label: "Impact", value: "Thousands of Families Guided" },
       ],
       ctaText: "Contact Our Team",
-      ctaLink: "/contact",
+      ctaLink: "/contact-us",
     },
     press: {
       slug: "press",
@@ -1091,7 +1125,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         { label: "Brand Assets", value: "Verified Logos & Data" },
       ],
       ctaText: "Reach Press Desk",
-      ctaLink: "/contact",
+      ctaLink: "/contact-us",
     },
     "privacy-policy": {
       slug: "privacy-policy",
@@ -1105,7 +1139,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         { label: "Data Sharing", value: "Consent-Based Only" },
       ],
       ctaText: "Contact Privacy Officer",
-      ctaLink: "/contact",
+      ctaLink: "/contact-us",
     },
     terms: {
       slug: "terms",
@@ -1133,7 +1167,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         { label: "Escalation", value: "Direct Super-Admin Audit" },
       ],
       ctaText: "Submit Grievance",
-      ctaLink: "/contact",
+      ctaLink: "/contact-us",
     },
     "parent-handbook": {
       slug: "parent-handbook",
@@ -1175,7 +1209,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         { label: "Contact", value: "counselor@proeduserv.com" },
       ],
       ctaText: "Contact Editorial Board",
-      ctaLink: "/contact",
+      ctaLink: "/contact-us",
     },
   },
   counsellingModal: {
@@ -1518,6 +1552,14 @@ export function deepMergeCms<T>(base: T, override: any): T {
         out[k] = deepMergeCms(out[k], ov);
       } else {
         out[k] = ov;
+      }
+    }
+    if (out.footer && Array.isArray(out.footer.columns) && out.footer.columns.length > 0) {
+      const hasExploreBoarding = out.footer.columns.some(
+        (c: any) => typeof c?.title === "string" && c.title.toLowerCase().includes("explore boarding")
+      );
+      if (!hasExploreBoarding && out.footer.columns[0]?.title === "Boarding Schools") {
+        out.footer.columns = [BOARDING_EXPLORER_FOOTER_COLUMN, ...out.footer.columns];
       }
     }
     return out;

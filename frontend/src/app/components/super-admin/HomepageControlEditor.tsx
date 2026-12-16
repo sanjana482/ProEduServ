@@ -21,6 +21,8 @@ import { aqApi as api } from "../../lib/aqApi";
 import { API_URL } from "../../lib/api";
 import {
   DEFAULT_HOMEPAGE_CMS,
+  BOARDING_EXPLORER_FOOTER_COLUMN,
+  DEFAULT_ABOVE_FOOTER_HTML,
   DEFAULT_STYLE,
   deepMergeCms,
   type HomepageCmsData,
@@ -394,7 +396,9 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
   const [data, setData] = useState<HomepageCmsData>(DEFAULT_HOMEPAGE_CMS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // PES_ABOVE_FOOTER_EDITOR_V13
   const [openKey, setOpenKey] = useState<string>("hero");
+  const [aboveFooterPreview, setAboveFooterPreview] = useState(false);
   const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>("about");
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
@@ -1067,6 +1071,106 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         </div>
       )}
 
+      {/* 15B. ABOVE-FOOTER EDITORIAL CONTENT */}
+      {renderCard(
+        "aboveFooter",
+        "15B. Above-Footer Editorial Content (SEO Guide)",
+        "Long-form ProEduServ editorial guide rendered right above the Footer — edit HTML or preview live",
+        <div className="space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={data.aboveFooter?.visible !== false}
+                  onChange={(e) =>
+                    setData({
+                      ...data,
+                      aboveFooter: {
+                        ...(data.aboveFooter || DEFAULT_HOMEPAGE_CMS.aboveFooter),
+                        visible: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                Show Section Above Footer
+              </label>
+              <select
+                value={data.aboveFooter?.placement || "homepage"}
+                onChange={(e) =>
+                  setData({
+                    ...data,
+                    aboveFooter: {
+                      ...(data.aboveFooter || DEFAULT_HOMEPAGE_CMS.aboveFooter),
+                      placement: e.target.value as "homepage" | "all",
+                    },
+                  })
+                }
+                className="rounded-lg border bg-white px-2.5 py-1.5 font-semibold text-slate-700"
+              >
+                <option value="homepage">Homepage Only (Above Footer)</option>
+                <option value="all">All Public Pages (Above Footer)</option>
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setAboveFooterPreview((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 font-bold text-primary cursor-pointer"
+              >
+                {aboveFooterPreview ? "Edit HTML" : "Live Preview"}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setData({
+                    ...data,
+                    aboveFooter: {
+                      ...(data.aboveFooter || DEFAULT_HOMEPAGE_CMS.aboveFooter),
+                      htmlContent: DEFAULT_ABOVE_FOOTER_HTML,
+                    },
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset Default
+              </button>
+            </div>
+          </div>
+
+          {aboveFooterPreview ? (
+            <div className="rounded-xl border border-purple-200 bg-[#faf5ff] p-4 max-h-96 overflow-y-auto">
+              <div
+                className="prose prose-sm max-w-none text-slate-700"
+                dangerouslySetInnerHTML={{
+                  __html: data.aboveFooter?.htmlContent || DEFAULT_ABOVE_FOOTER_HTML,
+                }}
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Editorial HTML Content (classes supported: <code>af-wrap</code>, <code>af-grid</code>, <code>af-box</code>, <code>af-chk</code>, <code>af-steps</code>, <code>af-closing</code>)
+              </label>
+              <textarea
+                rows={12}
+                value={data.aboveFooter?.htmlContent ?? DEFAULT_ABOVE_FOOTER_HTML}
+                onChange={(e) =>
+                  setData({
+                    ...data,
+                    aboveFooter: {
+                      ...(data.aboveFooter || DEFAULT_HOMEPAGE_CMS.aboveFooter),
+                      htmlContent: e.target.value,
+                    },
+                  })
+                }
+                className="w-full rounded-xl border bg-slate-950 text-emerald-300 font-mono text-[11px] p-3 leading-relaxed"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 16. FOOTER & DYNAMIC INFO PAGES */}
       {renderCard(
         "footer",
@@ -1089,7 +1193,28 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
           </div>
 
           <div className="space-y-2 pt-2 border-t">
-            <span className="font-bold text-primary block">Footer Columns ({data.footer.columns.length})</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-primary block">Footer Columns ({data.footer.columns.length})</span>
+              <div className="flex items-center gap-2">
+                {!data.footer.columns.some((c) => c.title.toLowerCase().includes("explore boarding")) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setData({
+                        ...data,
+                        footer: {
+                          ...data.footer,
+                          columns: [BOARDING_EXPLORER_FOOTER_COLUMN, ...data.footer.columns],
+                        },
+                      })
+                    }
+                    className="rounded-lg bg-purple-100 px-2.5 py-1 text-[11px] font-bold text-primary cursor-pointer"
+                  >
+                    + Restore Explore Boarding Schools Column
+                  </button>
+                )}
+              </div>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {data.footer.columns.map((col, cIdx) => (
                 <div key={cIdx} className="rounded-xl border p-3 bg-slate-50 space-y-2">

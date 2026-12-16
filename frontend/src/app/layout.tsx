@@ -4,9 +4,10 @@ import LayoutShell from "./components/LayoutShell";
 import DynamicThemeVars from "./components/DynamicThemeVars";
 
 export const metadata: Metadata = {
-  title: "ProEduServ - India's Trusted Academic Search Platform",
+  metadataBase: new URL("https://www.proeduserv.com"),
+  title: "FREE College & Boarding School Finder in India | Compare Rankings & Costs | ProEduServ.com",
   description:
-    "Curating accredited boarding schools, top-tier management institutes, and premier engineering faculties across every state in India.",
+    "Search smarter, not harder. ProEduServ.com lets parents and students compare boarding schools, engineering colleges, and management institutes for FREE. Rankings, costs, clarity—everything in one place.",
   icons: {
     icon: [
       { url: "/icon.svg?v=3", type: "image/svg+xml" },

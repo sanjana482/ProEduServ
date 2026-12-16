@@ -113,10 +113,12 @@ function classifyFacilities(facilities: any[]) {
 export function AqCollegeProfileClient({
   slug,
   initialData,
+  lockSeoMeta = false,
 }: {
   slug: string;
   initialData?: any;
   initialTab?: TabKey;
+  lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<any>(initialData || null);
@@ -181,7 +183,7 @@ export function AqCollegeProfileClient({
         setData(res.data);
         if (typeof res.data?.effective_views === "number") setViewCount(res.data.effective_views);
         else if (typeof res.data?.view_count === "number") setViewCount(res.data.view_count);
-        if (typeof document !== "undefined" && res.data?.name) {
+        if (typeof document !== "undefined" && res.data?.name && !lockSeoMeta && !(typeof window !== "undefined" && window.location.pathname.startsWith("/vendor-details/"))) {
           const loc = [res.data.city, res.data.state].filter(Boolean).join(", ");
           document.title = res.data.seo_title || `${res.data.name}${loc ? `, ${loc}` : ""} – Fees, Courses & Placements | ProEduServ`;
           if (res.data.seo_description) {

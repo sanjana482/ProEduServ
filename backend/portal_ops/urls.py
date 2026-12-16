@@ -98,6 +98,7 @@ urlpatterns = [
     path("blogs/<slug:slug>/", pv.public_blog_detail),
     path("landing-page/", pv.public_landing_page_by_path),
     path("listing-seo/", pv.public_listing_seo),
+    path("legacy-vendor/", pv.public_legacy_vendor),
     path("featured-showcase/", pv.public_featured_showcase),
 
     path("superadmin/enquiries/", views.superadmin_enquiries_list),

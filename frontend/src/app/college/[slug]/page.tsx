@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AqCollegeProfileClient } from "../../components/AqCollegeProfileClient";
 import JsonLd from "../../components/JsonLd";
 import { API_URL } from "../../lib/api";
+import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacySeoData";
 
 async function fetchProfileAndReviews(slug: string) {
   try {
@@ -30,14 +31,19 @@ export async function generateMetadata({
       const c = await res.json();
       if (c?.name) {
         const loc = [c.city, c.state].filter(Boolean).join(", ");
-        const title = `${c.name}${loc ? `, ${loc}` : ""} – Fees, Courses, Cutoffs & Placements | ProEduServ`;
+        const leg = findLegacyVendorBySlugOrName(params.slug, c.name);
+        const title = c.seo_title || leg?.title || `${c.name}${loc ? `, ${loc}` : ""} – Fees, Courses, Cutoffs & Placements | ProEduServ`;
         const description =
+          c.seo_description ||
+          leg?.description ||
           (c.description && String(c.description).slice(0, 155)) ||
           `Explore ${c.name}${loc ? ` in ${loc}` : ""}: courses, eligibility, annual tuition fees, entrance exams, cutoffs, placements, and campus reviews.`;
+        const canonical = leg?.canonical || `${LEGACY_SITE_URL}/college/${params.slug}`;
         return {
           title,
           description,
-          openGraph: { title, description, type: "website" },
+          alternates: { canonical },
+          openGraph: { title, description, url: canonical, type: "website" },
         };
       }
     }

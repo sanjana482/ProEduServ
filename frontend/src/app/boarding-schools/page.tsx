@@ -18,13 +18,13 @@ export const metadata: Metadata = {
     "Boarding School Fees India",
   ],
   alternates: {
-    canonical: "https://proeduserv.com/boarding-schools",
+    canonical: "https://www.proeduserv.com/boarding-schools",
   },
   openGraph: {
     title: "Top Boarding Schools in India (2026–2027) | ProEduServ",
     description:
       "Curated list of premier residential academies in India. Compare fees, verified reviews, pastoral care, and sports infrastructure.",
-    url: "https://proeduserv.com/boarding-schools",
+    url: "https://www.proeduserv.com/boarding-schools",
     siteName: "ProEduServ",
     type: "website",
   },

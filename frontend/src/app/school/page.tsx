@@ -70,6 +70,7 @@ export default function SchoolDashboardPage() {
   const [leads, setLeads] = useState<SchoolLead[]>([]);
   const [invoices, setInvoices] = useState<PortalInvoice[]>([]);
   const [plans, setPlans] = useState<PortalPlan[]>([]);
+  const [planRequests, setPlanRequests] = useState<any[]>([]); // PES_PLAN_APPROVAL_V12_UI
 
   // Multi-school / Branch Management
   const [managedSchools, setManagedSchools] = useState<any[]>([]);
@@ -220,6 +221,7 @@ export default function SchoolDashboardPage() {
       setLeads(res.recentLeads || []);
       setInvoices(res.invoices || []);
       setPlans(res.plans || []);
+      setPlanRequests(res.planRequests || []);
       setManagedSchools(res.managedSchools || []);
       setPendingBranchClaims(res.pendingBranchClaims || []);
 
@@ -595,14 +597,14 @@ export default function SchoolDashboardPage() {
           otpCode: verifiedPlanOtp,
         }),
       });
-      showToast(res.message || "Plan activated successfully!");
+      showToast(res.message || "Plan request submitted! Waiting for Super Admin approval before activation.");
       setCheckoutPlan(null);
       setCouponCode("");
       setCouponDiscount(0);
       await loadDashboard();
       setTab("plans");
     } catch (err: any) {
-      setError(err.message || "Failed to activate plan.");
+      setError(err.message || "Failed to submit plan request.");
     } finally {
       setSubscribing(false);
     }
@@ -1794,6 +1796,58 @@ export default function SchoolDashboardPage() {
               {/* TAB 5: PLANS & TOP-UPS */}
               {tab === "plans" && (
                 <div className="space-y-6">
+                  {planRequests.filter((pr) => pr.status === "pending").length > 0 && (
+                    <div className="rounded-3xl border-2 border-amber-300 bg-amber-50 p-5 shadow-sm space-y-2">
+                      <div className="flex items-center gap-2 text-amber-900">
+                        <Clock className="h-5 w-5 shrink-0 text-amber-600" />
+                        <h3 className="text-sm font-extrabold uppercase tracking-wide">
+                          Plan Request Pending Super Admin Approval
+                        </h3>
+                      </div>
+                      <p className="text-xs text-amber-800">
+                        Your plan &amp; lead credits will activate <strong>ONLY after Super Admin approves</strong> your request.
+                      </p>
+                      <div className="space-y-2 pt-1">
+                        {planRequests
+                          .filter((pr) => pr.status === "pending")
+                          .map((pr) => (
+                            <div
+                              key={pr.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-white px-4 py-2.5 text-xs"
+                            >
+                              <div>
+                                <span className="font-extrabold text-primary">{pr.planName}</span>{" "}
+                                <span className="text-slate-500">
+                                  &bull; Rs. {Number(pr.totalAmount || 0).toLocaleString("en-IN")} &bull; +{pr.leadsIncluded} Leads
+                                </span>
+                                {pr.createdAt && <p className="text-[11px] text-slate-400">Submitted: {pr.createdAt}</p>}
+                              </div>
+                              <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold text-amber-800">
+                                Pending Admin Approval
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {planRequests[0]?.status === "rejected" && (
+                    <div className="rounded-3xl border border-rose-300 bg-rose-50 p-5 shadow-sm space-y-1.5">
+                      <div className="flex items-center gap-2 text-rose-800">
+                        <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+                        <h3 className="text-sm font-extrabold">
+                          Recent Plan Request Rejected: {planRequests[0].planName}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-rose-700">
+                        <strong>Admin Reason:</strong> {planRequests[0].reviewReason || "Not approved by Super Admin."}
+                      </p>
+                      <p className="text-[11px] text-rose-600">
+                        No credits were activated. You can submit a corrected plan request below.
+                      </p>
+                    </div>
+                  )}
+
                   <div className="rounded-3xl border border-outline-variant/50 bg-surface-container-lowest p-6 shadow-sm">
                     <span className="rounded-full bg-primary-fixed px-3 py-1 text-xs font-bold text-primary">
                       1-Year Membership Plans
@@ -1836,15 +1890,25 @@ export default function SchoolDashboardPage() {
                               ))}
                             </ul>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              requestActionOtp("plan_payment", { pendingPlan: plan });
-                            }}
-                            className="mt-6 h-11 w-full rounded-xl bg-gradient-to-r from-primary to-primary-container text-sm font-bold text-white"
-                          >
-                            Choose {plan.name}
-                          </button>
+                          {planRequests.some((pr) => pr.status === "pending" && Number(pr.planId) === Number(plan.id)) ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="mt-6 h-11 w-full rounded-xl border border-amber-300 bg-amber-100 text-sm font-bold text-amber-900 cursor-not-allowed"
+                            >
+                              Pending Admin Approval
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                requestActionOtp("plan_payment", { pendingPlan: plan });
+                              }}
+                              className="mt-6 h-11 w-full rounded-xl bg-gradient-to-r from-primary to-primary-container text-sm font-bold text-white"
+                            >
+                              Request {plan.name}
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1865,15 +1929,25 @@ export default function SchoolDashboardPage() {
                               Rs. {pack.price.toLocaleString("en-IN")}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              requestActionOtp("plan_payment", { pendingPlan: pack });
-                            }}
-                            className="h-10 shrink-0 rounded-xl bg-secondary-container px-4 text-xs font-bold text-white"
-                          >
-                            Add +{pack.leadsIncluded} Leads
-                          </button>
+                          {planRequests.some((pr) => pr.status === "pending" && Number(pr.planId) === Number(pack.id)) ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="h-10 shrink-0 rounded-xl border border-amber-300 bg-amber-100 px-4 text-xs font-bold text-amber-900 cursor-not-allowed"
+                            >
+                              Pending Approval
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                requestActionOtp("plan_payment", { pendingPlan: pack });
+                              }}
+                              className="h-10 shrink-0 rounded-xl bg-secondary-container px-4 text-xs font-bold text-white"
+                            >
+                              Request +{pack.leadsIncluded} Leads
+                            </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1906,7 +1980,20 @@ export default function SchoolDashboardPage() {
                         <tbody className="divide-y divide-outline-variant/30">
                           {invoices.map((inv) => (
                             <tr key={inv.id}>
-                              <td className="py-3.5 pr-4 font-bold text-primary">{inv.invoiceNumber}</td>
+                              <td className="py-3.5 pr-4 font-bold text-primary">
+                                <div>{inv.invoiceNumber}</div>
+                                <span
+                                  className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    inv.status === "paid"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : inv.status === "rejected"
+                                      ? "bg-rose-100 text-rose-800"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {inv.status === "paid" ? "Approved / Paid" : inv.status === "rejected" ? "Rejected" : "Pending Admin Approval"}
+                                </span>
+                              </td>
                               <td className="py-3.5 pr-4 text-xs text-on-surface-variant">{inv.issuedDate}</td>
                               <td className="py-3.5 pr-4 text-xs font-semibold">{inv.planDescription}</td>
                               <td className="py-3.5 pr-4">Rs. {inv.subtotal.toLocaleString("en-IN")}</td>
@@ -2215,7 +2302,7 @@ export default function SchoolDashboardPage() {
                   ? "Verify OTP & Submit New Institution"
                   : actionOtpModal.purpose === "school_claim"
                   ? "Verify OTP & Submit Institution Claim"
-                  : "Verify OTP & Open Payment"}
+                  : "Verify OTP & Continue to Plan Checkout"}
               </button>
             </form>
           </div>

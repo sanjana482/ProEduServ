@@ -1501,6 +1501,87 @@ def ensure_workflow_email_templates():
             ["name", "mobile", "user_email", "child_name", "class_name", "institution", "city"],
         ),
     ])
+    # PES_PLAN_APPROVAL_V12_TEMPLATES
+    workflow_tpls.extend([
+        (
+            "admin_plan_request_admin",
+            "admin_plan_request",
+            "admin",
+            "Admin Alert: Plan Purchase Pending Approval",
+            "[Plan Approval Required] {{plan_name}} (Rs. {{total_amount}}) — {{institution}} | ProEduServ",
+            _pe_email_wrap(
+                "Plan Approval Required",
+                "New Plan Purchase Request Received",
+                "Owner verified Email OTP — awaits Super Admin approval before activation.",
+                '<p style="margin:0 0 12px;">Hello Admin,</p>'
+                '<p style="margin:0 0 12px;">Institution Owner <strong>{{owner_name}}</strong> ({{owner_email}}) submitted a plan purchase request that is waiting for your approval:</p>'
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;background:#faf5ff;border:1px solid #e9d5ff;border-radius:10px;">'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Institution</td><td style="padding:8px 12px;">{{institution}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Plan Requested</td><td style="padding:8px 12px;">{{plan_name}} (+{{leads_included}} Leads)</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Total Payable</td><td style="padding:8px 12px;">Rs. {{total_amount}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Payment Mode</td><td style="padding:8px 12px;">{{payment_mode}}</td></tr>'
+                '<tr><td style="padding:8px 12px;font-weight:700;color:#430d6e;">Ref / UTR Note</td><td style="padding:8px 12px;">{{payment_note}}</td></tr>'
+                '</table>',
+                cta_label="Approve / Reject Plan in Super Admin",
+                cta_url="{{admin_url}}",
+            ),
+            ["owner_name", "owner_email", "institution", "plan_name", "leads_included", "total_amount", "payment_mode", "payment_note"],
+        ),
+        (
+            "plan_request_submitted_school",
+            "plan_request_submitted",
+            "school",
+            "Plan Request Submitted (Pending Super Admin Approval)",
+            "Plan Request Submitted: {{plan_name}} — Pending Admin Approval | ProEduServ",
+            _pe_email_wrap(
+                "Pending Admin Approval",
+                "Your Plan Request Has Been Submitted",
+                "Plan & lead credits will activate once Super Admin approves.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">We received your request for <strong>{{plan_name}}</strong> (Total: <strong>Rs. {{total_amount}}</strong>) for <strong>{{institution}}</strong>.</p>'
+                '<p style="margin:0 0 12px;">Your request has been forwarded to our <strong>Super Admin</strong> team for verification. Lead credits and featured visibility will be activated only after Admin approval.</p>',
+                cta_label="Check Status in Dashboard",
+                cta_url="{{dashboard_url}}",
+            ),
+            ["name", "institution", "plan_name", "total_amount", "leads_included"],
+        ),
+        (
+            "plan_approved_school",
+            "plan_approved",
+            "school",
+            "Plan Approved & Activated (To School Owner)",
+            "Approved & Active: {{plan_name}} (+{{leads_included}} Leads) — {{institution}} | ProEduServ",
+            _pe_email_wrap(
+                "Plan Approved",
+                "Your Plan Is Now Active!",
+                "Super Admin approved your subscription request.",
+                '<p style="margin:0 0 12px;">Congratulations <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Super Admin has <strong>approved</strong> your <strong>{{plan_name}}</strong> request for <strong>{{institution}}</strong>. <strong>+{{leads_included}} Lead Credits</strong> are now live in your account.</p>'
+                '<p style="margin:0 0 12px;"><strong>Admin Note:</strong> {{reason}}</p>',
+                cta_label="Open School Dashboard",
+                cta_url="{{dashboard_url}}",
+            ),
+            ["name", "institution", "plan_name", "leads_included", "reason"],
+        ),
+        (
+            "plan_rejected_school",
+            "plan_rejected",
+            "school",
+            "Plan Request Rejected (To School Owner)",
+            "Plan Request Update: {{plan_name}} Not Approved — {{institution}} | ProEduServ",
+            _pe_email_wrap(
+                "Plan Request Rejected",
+                "Your Plan Request Was Not Approved",
+                "Please review Admin remarks below.",
+                '<p style="margin:0 0 12px;">Hello <strong>{{name}}</strong>,</p>'
+                '<p style="margin:0 0 12px;">Your request for <strong>{{plan_name}}</strong> for <strong>{{institution}}</strong> was <strong>not approved</strong> by Super Admin, so the plan has not been activated.</p>'
+                '<p style="margin:0 0 12px;"><strong>Reason:</strong> {{reason}}</p>',
+                cta_label="Open Plans & Billing",
+                cta_url="{{dashboard_url}}",
+            ),
+            ["name", "institution", "plan_name", "reason"],
+        ),
+    ])
     for slug, ev, rt, name, subj, body, phs in workflow_tpls:
         EmailTemplate.objects.get_or_create(
             slug=slug,

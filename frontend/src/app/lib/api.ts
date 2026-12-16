@@ -406,17 +406,19 @@ export async function fetchListingFacets(
   }
 }
 
+// PES_INITIAL_LISTING_BOARD_V13
 export async function fetchInitialListingData(
   category: "boarding" | "management" | "engineering",
   state?: string,
-  city?: string
+  city?: string,
+  board?: string
 ): Promise<{
   items: Institution[];
   totalCount: number;
   categoryCounts: CategoryCounts;
 }> {
   const [paged, categoryCounts] = await Promise.all([
-    fetchPagedInstitutions({ category, state, city, page: 1, pageSize: 20 }),
+    fetchPagedInstitutions({ category, state, city, board, page: 1, pageSize: 20 }),
     fetchCategoryCounts(state),
   ]);
   const mergedCounts: CategoryCounts = {

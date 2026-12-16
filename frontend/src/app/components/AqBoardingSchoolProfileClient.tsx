@@ -236,10 +236,12 @@ export function AqBoardingSchoolProfileClient({
   slug,
   initialSchool,
   initialApprovedReviews = [],
+  lockSeoMeta = false,
 }: {
   slug: string;
   initialSchool?: any;
   initialApprovedReviews?: any[];
+  lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState<any>(initialSchool || null);
@@ -379,7 +381,9 @@ export function AqBoardingSchoolProfileClient({
         setLogoFailed(false);
         setViewCount(Number(school.effective_views ?? school.view_count ?? 0));
         const loc = [school.city, school.state].filter(Boolean).join(", ");
-        document.title = school.seo_title || `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
+        if (!lockSeoMeta && !(typeof window !== "undefined" && window.location.pathname.startsWith("/vendor-details/"))) {
+          document.title = school.seo_title || `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
+        }
         if (school.id) {
           const w = window as unknown as { __pesViewTracked?: Set<string> };
           w.__pesViewTracked = w.__pesViewTracked || new Set<string>();

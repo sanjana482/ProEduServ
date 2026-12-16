@@ -244,7 +244,7 @@ export function SchoolModals({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-3xl bg-surface-container-lowest p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-outline-variant/40 pb-3">
-              <h3 className="font-serif text-xl font-semibold text-primary">Activate Plan &amp; Generate GST Invoice</h3>
+              <h3 className="font-serif text-xl font-semibold text-primary">Request Plan (Super Admin Approval)</h3>
               <button type="button" onClick={() => setCheckoutPlan(null)} className="text-xs font-bold text-outline">
                 Close
               </button>
@@ -336,12 +336,16 @@ export function SchoolModals({
                 />
               </div>
 
+              {/* PES_PLAN_APPROVAL_V12_MODAL */}
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                After submission, your request goes to <strong>Super Admin</strong>. Lead credits &amp; featured status activate only after Admin approval.
+              </div>
               <button
                 type="submit"
                 disabled={subscribing}
                 className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-gradient-to-r from-primary to-primary-container px-6 text-sm font-bold text-white shadow-md"
               >
-                {subscribing ? "Activating Plan..." : `Confirm & Activate (+${checkoutPlan.leadsIncluded} Leads)`}
+                {subscribing ? "Submitting Request..." : `Submit Plan Request (+${checkoutPlan.leadsIncluded} Leads after Approval)`}
               </button>
             </form>
           </div>

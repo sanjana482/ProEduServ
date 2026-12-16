@@ -652,6 +652,103 @@ def superadmin_approval_decide(request, req_id):
     req_obj.reviewed_at = timezone.now()
     req_obj.save()
 
+    # PES_PLAN_APPROVAL_V12_DECIDE
+    if req_obj.request_type == "plan_purchase":
+        from sections.models import FeaturedInstitution, RecommendedInstitution
+        from .services import ensure_workflow_email_templates
+        nd = req_obj.new_data or {}
+        plan_id = nd.get("planId")
+        sub_id = nd.get("subscriptionId")
+        inv_id = nd.get("invoiceId")
+        plan_obj = Plan.objects.filter(id=plan_id).first() if plan_id else None
+        sub_obj = Subscription.objects.filter(id=sub_id).first() if sub_id else None
+        inv_obj = PaymentInvoice.objects.filter(id=inv_id).first() if inv_id else None
+        plan_name = nd.get("planName") or (plan_obj.name if plan_obj else req_obj.title)
+        leads_inc = int(nd.get("leadsIncluded") or (plan_obj.leads_included if plan_obj else 0) or 0)
+        val_days = int(nd.get("validityDays") or (plan_obj.validity_days if plan_obj else 365) or 365)
+
+        if req_obj.status == "approved":
+            today = timezone.now().date()
+            end_dt = today + timedelta(days=val_days)
+            if sub_obj:
+                sub_obj.status = "active"
+                sub_obj.leads_allocated = leads_inc
+                sub_obj.start_date = today
+                sub_obj.end_date = end_dt
+                sub_obj.save()
+            else:
+                sub_obj = Subscription.objects.create(
+                    owner_name=req_obj.owner.full_name,
+                    owner_email=req_obj.owner.email,
+                    institution_name=req_obj.owner.institution_name,
+                    plan=plan_obj,
+                    plan_name=plan_name,
+                    status="active",
+                    leads_allocated=leads_inc,
+                    end_date=end_dt,
+                )
+            if inv_obj:
+                inv_obj.status = "paid"
+                inv_obj.save(update_fields=["status"])
+            if req_obj.owner.status == "approved" and (req_obj.owner.linked_school_id or req_obj.owner.institution_name):
+                l_obj, l_kind = resolve_linked_institution(req_obj.owner)
+                g_feat = bool((plan_obj and plan_obj.grants_featured) or nd.get("grantsFeatured"))
+                g_rec = bool((plan_obj and plan_obj.grants_recommended) or nd.get("grantsRecommended"))
+                if l_obj and l_kind == "boarding_school":
+                    if g_feat:
+                        FeaturedInstitution.objects.get_or_create(boarding_school=l_obj, defaults={"section": "boarding_school", "badge": "Featured"})
+                    if g_rec:
+                        RecommendedInstitution.objects.get_or_create(boarding_school=l_obj, defaults={"section": "boarding_school", "badge": "Recommended"})
+                elif l_obj and l_kind == "college":
+                    sec = "engineering" if "engineering" in [s.lower() for s in (getattr(l_obj, "sections", None) or [])] else "management"
+                    if g_feat:
+                        FeaturedInstitution.objects.get_or_create(college=l_obj, defaults={"section": sec, "badge": "Featured"})
+                    if g_rec:
+                        RecommendedInstitution.objects.get_or_create(college=l_obj, defaults={"section": sec, "badge": "Recommended"})
+        else:
+            if sub_obj:
+                sub_obj.status = "cancelled"
+                sub_obj.leads_allocated = 0
+                sub_obj.save()
+            if inv_obj:
+                inv_obj.status = "rejected"
+                inv_obj.save(update_fields=["status"])
+
+        snap = create_snapshot(
+            "approvals",
+            req_obj.id,
+            req_obj.title,
+            req_obj.status,
+            before_snap,
+            {"status": req_obj.status, "new_data": req_obj.new_data},
+            request.user.username,
+        )
+        log_audit(request, "approvals", req_obj.status, req_obj.id, req_obj.title, before_snap, {"status": req_obj.status}, reason)
+        try:
+            ensure_workflow_email_templates()
+            send_email(
+                "plan_approved" if req_obj.status == "approved" else "plan_rejected",
+                "school",
+                {
+                    "name": req_obj.owner.full_name or "Institution Partner",
+                    "email": req_obj.owner.email,
+                    "institution": req_obj.owner.institution_name or req_obj.title,
+                    "plan_name": plan_name,
+                    "leads_included": leads_inc,
+                    "reason": reason,
+                },
+            )
+        except Exception as _plan_mail_err:
+            print(f"[ProEduServ plan decision mail err] {_plan_mail_err}")
+        notify_user(
+            req_obj.owner.email,
+            f"Plan {req_obj.status.title()}: {plan_name}",
+            f"+{leads_inc} leads activated. {reason}" if req_obj.status == "approved" else f"Plan request rejected: {reason}",
+            "billing",
+            "/school",
+        )
+        return Response({"ok": True, "status": req_obj.status, "snapshot_id": snap.id})
+
     if req_obj.status == "approved":
         req_obj.owner.status = "approved"
         req_obj.owner.school_link_status = "approved"
@@ -884,6 +981,21 @@ def superadmin_plans(request):
                 "coupons": [
                     {"id": c.id, "code": c.code, "discount_percent": c.discount_percent, "is_active": c.is_active}
                     for c in Coupon.objects.all()
+                ],
+                "plan_requests": [
+                    {
+                        "id": pr.id,
+                        "owner_name": pr.owner.full_name,
+                        "owner_email": pr.owner.email,
+                        "institution_name": pr.owner.institution_name,
+                        "title": pr.title,
+                        "new_data": pr.new_data,
+                        "status": pr.status,
+                        "review_reason": pr.review_reason,
+                        "reviewed_by": pr.reviewed_by,
+                        "created_at": pr.created_at,
+                    }
+                    for pr in PendingChangeRequest.objects.filter(request_type="plan_purchase").select_related("owner").order_by("-created_at")[:100]
                 ],
             }
         )

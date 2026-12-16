@@ -362,6 +362,78 @@ export const SuperAdminEnterpriseTabs: React.FC<{
             </div>
           </div>
 
+          {/* PES_PLAN_APPROVAL_V12_SA */}
+          {approvals.some((a) => a.request_type === 'plan_purchase' && a.status === 'pending') && (
+            <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-amber-900">
+                    Pending Plan Purchase Approvals ({approvals.filter((a) => a.request_type === 'plan_purchase' && a.status === 'pending').length})
+                  </h3>
+                  <p className="text-[11px] text-amber-800">
+                    Owners will NOT receive plan credits or Featured badges until you click Approve below.
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {approvals
+                  .filter((a) => a.request_type === 'plan_purchase' && a.status === 'pending')
+                  .map((req) => {
+                    const nd = req.new_data || {};
+                    return (
+                      <div key={req.id} className="rounded-xl border border-amber-200 bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="space-y-0.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-extrabold text-primary text-sm">{nd.planName || req.title}</span>
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800 uppercase">Pending Approval</span>
+                          </div>
+                          <p className="text-slate-700">
+                            <strong>{req.owner_name}</strong> ({req.owner_email})
+                          </p>
+                          <p className="text-slate-500 text-[11px]">
+                            Amount: <strong>Rs. {Number(nd.totalAmount || 0).toLocaleString('en-IN')}</strong> &bull; Leads: <strong>+{nd.leadsIncluded || 0}</strong> &bull; Mode: {nd.paymentMode || '—'} {nd.paymentNote ? `• Ref: ${nd.paymentNote}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            value={reasonMap[req.id] || ''}
+                            onChange={(e) => setReasonMap({ ...reasonMap, [req.id]: e.target.value })}
+                            placeholder="Approval / rejection reason..."
+                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs w-52"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = (reasonMap[req.id] || '').trim() || 'Plan payment verified & approved by Super Admin';
+                              await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'approve', reason });
+                              onNotify(`Approved & activated ${nd.planName || 'plan'} for ${req.owner_name}!`);
+                              loadTab();
+                            }}
+                            className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Approve &amp; Activate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = (reasonMap[req.id] || '').trim() || window.prompt('Enter mandatory reason to reject this plan:') || '';
+                              if (!reason.trim()) return onNotify('Rejection reason is mandatory.');
+                              await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'reject', reason });
+                              onNotify(`Rejected plan request from ${req.owner_name}.`);
+                              loadTab();
+                            }}
+                            className="rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Reject Plan
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
           {portalOwners.length === 0 ? (
             <p className="text-sm text-slate-500 py-8 text-center">No institution owners registered yet.</p>
           ) : (
@@ -391,6 +463,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                       const pendingReqs = requestsToShow.filter((r: any) => r.status === 'pending');
                       const deleteReq = pendingReqs.find((r: any) => r.request_type === 'school_delete');
                       const editReq = pendingReqs.find((r: any) => r.request_type === 'profile_edit');
+                      const planReq = pendingReqs.find((r: any) => r.request_type === 'plan_purchase');
                       const linkedList = owner.linked_colleges || [];
                       return (
                         <tr key={owner.id} className="hover:bg-slate-50/70 align-top">
@@ -505,7 +578,16 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                                   Approve School Link
                                 </button>
                               )}
-                              {pendingReqs.length > 0 && !deleteReq && !editReq && (
+                              {planReq && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedOwner(owner)}
+                                  className="rounded-md border border-amber-300 bg-amber-500 px-2 py-1 text-[10px] font-extrabold text-white cursor-pointer"
+                                >
+                                  Plan Request Pending — Approve / Reject
+                                </button>
+                              )}
+                              {pendingReqs.length > 0 && !deleteReq && !editReq && !planReq && (
                                 <button
                                   type="button"
                                   onClick={() => setSelectedOwner(owner)}
@@ -658,6 +740,17 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                             req.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : req.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'
                           }`}>{req.status}</span>
                         </div>
+                        {req.request_type === 'plan_purchase' && req.new_data && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs space-y-1">
+                            <p className="font-bold text-amber-900">
+                              Plan: {req.new_data.planName} &bull; Rs. {Number(req.new_data.totalAmount || 0).toLocaleString('en-IN')} (+{req.new_data.leadsIncluded || 0} Leads)
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              Payment Mode: {req.new_data.paymentMode || '—'} &bull; Ref/Note: {req.new_data.paymentNote || '—'}
+                              {req.new_data.couponCode ? ` • Coupon: ${req.new_data.couponCode}` : ''}
+                            </p>
+                          </div>
+                        )}
                         {req.request_type === 'school_delete' && (
                           <p className="text-xs text-rose-800 font-semibold">
                             Owner verified OTP and requested permanent deletion. Reason: {req.new_data?.reason || 'Not specified'}
@@ -1311,6 +1404,68 @@ export const SuperAdminEnterpriseTabs: React.FC<{
       {tab === 'plans' && (
         <div className="bg-white rounded-2xl border border-primary-container/15 p-6 space-y-6">
           <h2 className="text-xl font-bold text-primary">Plans CRUD, Subscriptions &amp; GST Invoices</h2>
+          {(plansData.plan_requests || []).filter((pr: any) => pr.status === 'pending').length > 0 && (
+            <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3">
+              <h3 className="text-sm font-extrabold text-amber-900">
+                Pending Plan Purchase Approvals ({(plansData.plan_requests || []).filter((pr: any) => pr.status === 'pending').length})
+              </h3>
+              <div className="space-y-2.5">
+                {(plansData.plan_requests || [])
+                  .filter((pr: any) => pr.status === 'pending')
+                  .map((req: any) => {
+                    const nd = req.new_data || {};
+                    return (
+                      <div key={req.id} className="rounded-xl border border-amber-200 bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div className="text-xs space-y-0.5">
+                          <p className="font-extrabold text-primary text-sm">
+                            {nd.planName || req.title} &mdash; Rs. {Number(nd.totalAmount || 0).toLocaleString('en-IN')} (+{nd.leadsIncluded || 0} Leads)
+                          </p>
+                          <p className="text-slate-700">
+                            {req.institution_name || 'Institution'} &bull; {req.owner_name} ({req.owner_email})
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Mode: {nd.paymentMode || '—'} {nd.paymentNote ? `• Ref: ${nd.paymentNote}` : ''}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            value={reasonMap[req.id] || ''}
+                            onChange={(e) => setReasonMap({ ...reasonMap, [req.id]: e.target.value })}
+                            placeholder="Approval / rejection reason..."
+                            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs w-48"
+                          />
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = (reasonMap[req.id] || '').trim() || 'Plan verified & approved by Super Admin';
+                              await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'approve', reason });
+                              onNotify(`Approved & activated ${nd.planName || 'plan'}!`);
+                              loadTab();
+                            }}
+                            className="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Approve &amp; Activate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const reason = (reasonMap[req.id] || '').trim() || window.prompt('Enter mandatory reason to reject this plan:') || '';
+                              if (!reason.trim()) return onNotify('Rejection reason is mandatory.');
+                              await api.post(`/superadmin/approvals/${req.id}/decide/`, { decision: 'reject', reason });
+                              onNotify('Plan request rejected.');
+                              loadTab();
+                            }}
+                            className="rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                          >
+                            Reject Plan
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -1392,7 +1547,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                         <td className="py-2.5 pr-3">{s.owner_name} ({s.owner_email})</td>
                         <td className="py-2.5 pr-3 font-semibold text-primary">{s.plan_name}</td>
                         <td className="py-2.5 pr-3">{s.leads_used} / {s.leads_allocated}</td>
-                        <td className="py-2.5 pr-3"><span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-bold uppercase text-[10px]">{s.status}</span></td>
+                        <td className="py-2.5 pr-3"><span className={`rounded-full px-2 py-0.5 font-bold uppercase text-[10px] ${s.status === 'active' ? 'bg-emerald-100 text-emerald-800' : s.status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>{s.status === 'pending' ? 'Pending Approval' : s.status}</span></td>
                       </tr>
                     ))}
                   </tbody>

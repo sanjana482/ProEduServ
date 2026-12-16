@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AqBoardingSchoolProfileClient } from "../../components/AqBoardingSchoolProfileClient";
 import JsonLd from "../../components/JsonLd";
 import { API_URL } from "../../lib/api";
+import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacySeoData";
 
 async function fetchSchoolAndReviews(slug: string) {
   try {
@@ -26,15 +27,19 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       const s = await res.json();
       if (s?.name) {
         const loc = [s.city, s.state].filter(Boolean).join(", ");
-        const title = s.seo_title || `${s.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
+        const leg = findLegacyVendorBySlugOrName(params.slug, s.name);
+        const title = s.seo_title || leg?.title || `${s.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
         const description =
           s.seo_description ||
+          leg?.description ||
           (s.description && String(s.description).slice(0, 155)) ||
           `Explore ${s.name}${loc ? ` in ${loc}` : ""}: curriculum boards, grades, hostel facilities, annual boarding fees, and admissions.`;
+        const canonical = leg?.canonical || `${LEGACY_SITE_URL}/boarding-school/${params.slug}`;
         return {
           title,
           description,
-          openGraph: { title, description, type: "website" },
+          alternates: { canonical },
+          openGraph: { title, description, url: canonical, type: "website" },
         };
       }
     }

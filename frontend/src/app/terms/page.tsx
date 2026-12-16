@@ -1,4 +1,15 @@
 import type { Metadata } from "next";
 import { InfoPageView } from "../components/InfoPageView";
-export const metadata: Metadata = { title: "Terms of Service | ProEduServ" };
-export default function TermsPage() { return <InfoPageView slug="terms" />; }
+import { getLegacySeoByPath } from "../data/legacySeoData";
+
+const seo = getLegacySeoByPath("/terms-and-conditions");
+
+export const metadata: Metadata = {
+  title: seo.title,
+  description: seo.description,
+  alternates: { canonical: "https://www.proeduserv.com/terms-and-conditions" },
+};
+
+export default function TermsPage() {
+  return <InfoPageView slug="terms" />;
+}

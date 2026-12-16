@@ -126,7 +126,8 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         if city_vals:
             q_city = Q()
             for cv in city_vals:
-                q_city |= Q(city__iexact=cv)
+                cv_clean = cv.strip()
+                q_city |= Q(city__iexact=cv_clean) | Q(city__istartswith=f"{cv_clean} (")
             qs = qs.filter(q_city)
 
         ownership_vals = _split_csv_filter(params.get('ownership'))
@@ -448,11 +449,28 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
                 q_city |= Q(city__iexact=cv)
             qs = qs.filter(q_city)
 
+        # PES_BOARDING_BOARD_SYNONYMS_V13
+        BOARD_SYNONYMS = {
+            'cbse': ['CBSE', 'cbse'],
+            'icse': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC', 'icse'],
+            'cisce': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC'],
+            'isc': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC'],
+            'ib': ['IB', 'IB DP', 'IB MYP', 'IB PYP', 'ib'],
+            'igcse': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE', 'igcse'],
+            'cambridge': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE'],
+            'caie': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE'],
+            'state board': ['State Board', 'State', 'STATE BOARD', 'State-Board', 'state board'],
+            'state-board': ['State Board', 'State', 'STATE BOARD', 'State-Board', 'state-board'],
+            'nios': ['NIOS', 'nios'],
+        }
         board_vals = _split_csv_filter(params.get('board'))
         if board_vals:
             q_board = Q()
             for bv in board_vals:
-                q_board |= Q(boards__contains=[bv])
+                bv_clean = bv.strip()
+                variants = BOARD_SYNONYMS.get(bv_clean.lower(), [bv_clean])
+                for variant in variants:
+                    q_board |= Q(boards__contains=[variant])
             qs = qs.filter(q_board)
 
         gender_vals = _split_csv_filter(params.get('gender_type'))

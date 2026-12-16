@@ -1,4 +1,15 @@
 import type { Metadata } from "next";
 import { InfoPageView } from "../components/InfoPageView";
-export const metadata: Metadata = { title: "About ProEduServ | India's Academic Verification Network" };
-export default function AboutPage() { return <InfoPageView slug="about" />; }
+import { getLegacySeoByPath } from "../data/legacySeoData";
+
+const seo = getLegacySeoByPath("/about-us");
+
+export const metadata: Metadata = {
+  title: seo.title,
+  description: seo.description,
+  alternates: { canonical: "https://www.proeduserv.com/about-us" },
+};
+
+export default function AboutPage() {
+  return <InfoPageView slug="about" />;
+}

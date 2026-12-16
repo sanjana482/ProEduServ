@@ -18,13 +18,13 @@ export const metadata: Metadata = {
     "MHT CET Engineering Colleges",
   ],
   alternates: {
-    canonical: "https://proeduserv.com/engineering-colleges",
+    canonical: "https://www.proeduserv.com/engineering-colleges",
   },
   openGraph: {
     title: "Top Engineering Colleges in India (B.Tech / M.Tech) | ProEduServ",
     description:
       "Find premier engineering faculties across India. Audited placement CTC, JEE Main cutoffs, NAAC accreditations, and annual tuition fees.",
-    url: "https://proeduserv.com/engineering-colleges",
+    url: "https://www.proeduserv.com/engineering-colleges",
     siteName: "ProEduServ",
     type: "website",
   },

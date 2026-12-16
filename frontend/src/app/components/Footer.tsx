@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
 import { useHomepageCms } from "../lib/useHomepageCms";
-import { styleToCss } from "../lib/homepageCms";
+import { BOARDING_EXPLORER_FOOTER_COLUMN, styleToCss } from "../lib/homepageCms";
 
 export default function Footer() {
   const { cms, contact } = useHomepageCms();
@@ -158,22 +158,35 @@ export default function Footer() {
           </div>
 
           {/* Right Dynamic Column Navigation Grid */}
-          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 pt-2">
-            {f.columns.map((col, cIdx) => (
+          {(() => {
+            /* PES_FOOTER_BOARDING_EXPLORER_V13 */
+            const rawCols = Array.isArray(f.columns) ? f.columns : [];
+            const hasBoardingExplore = rawCols.some(
+              (c) => (c?.title || "").toLowerCase().includes("explore boarding")
+            );
+            const displayCols = hasBoardingExplore
+              ? rawCols
+              : [BOARDING_EXPLORER_FOOTER_COLUMN, ...rawCols];
+            const lgColsClass = displayCols.length >= 6 ? "lg:grid-cols-6" : "lg:grid-cols-5";
+            return (
+          <div className={`lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 ${lgColsClass} gap-5 pt-2`}>
+            {displayCols.map((col, cIdx) => (
               <div key={cIdx} className="flex flex-col gap-2.5">
                 <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-2 border-b border-purple-900/60 pb-2">
                   {col.title}
                 </h4>
                 <ul className="space-y-2 text-xs text-slate-300">
                   {col.links.map((lk, lIdx) => (
-                    <li key={lIdx} className="hover:text-amber-400 hover:translate-x-1 transition-all">
-                      <Link href={lk.url || "/"}>{lk.label}</Link>
+                    <li key={lIdx} className="leading-snug hover:text-amber-400 hover:translate-x-0.5 transition-all">
+                      <Link href={lk.url || "/"} className="block">{lk.label}</Link>
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
           </div>
+            );
+          })()}
         </div>
 
         {/* Footer Bottom Compliance Bar */}
