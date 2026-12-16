@@ -365,13 +365,16 @@ export async function fetchCategoryCounts(state?: string): Promise<CategoryCount
   return { boarding, management, engineering };
 }
 
+// PES_FACETS_BOARD_PARAM_V13B
 export async function fetchListingFacets(
   category: "boarding" | "management" | "engineering",
-  state?: string
+  state?: string,
+  board?: string
 ): Promise<ListingFacets | null> {
   const params = new URLSearchParams();
   if (category !== "boarding") params.set("section", category);
   if (state && !isAllIndiaStateName(state)) params.set("state", state.trim());
+  if (category === "boarding" && board && board.trim()) params.set("board", board.trim());
   const url =
     category === "boarding"
       ? `${API_URL}/boarding-schools/facets/?${params.toString()}`

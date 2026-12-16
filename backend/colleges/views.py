@@ -65,6 +65,38 @@ def _split_csv_filter(val) -> list:
         return []
     return [x.strip() for x in str(val).split(',') if x.strip()]
 
+# PES_FACETS_REAL_COUNTS_V13B
+from collections import Counter as _FacetsCounter
+
+_BOARDING_BOARD_SYNONYMS = {
+    'cbse': ['CBSE', 'cbse'],
+    'icse': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC', 'icse'],
+    'cisce': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC'],
+    'isc': ['ICSE', 'CISCE', 'ISC', 'ICSE/ISC'],
+    'ib': ['IB', 'IB DP', 'IB MYP', 'IB PYP', 'ib'],
+    'igcse': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE', 'igcse'],
+    'cambridge': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE'],
+    'caie': ['IGCSE', 'Cambridge', 'Cambridge (IGCSE)', 'CAIE'],
+    'state board': ['State Board', 'State', 'STATE BOARD', 'State-Board', 'state board'],
+    'state-board': ['State Board', 'State', 'STATE BOARD', 'State-Board', 'state-board'],
+    'nios': ['NIOS', 'nios'],
+}
+
+def _build_state_q(state_val: str) -> Q:
+    s = (state_val or '').strip()
+    sl = s.lower()
+    if sl in ('delhi', 'new delhi', 'delhi ncr', 'delhi-ncr'):
+        return Q(state__iexact='Delhi') | Q(state__iexact='New Delhi') | Q(state__iexact='Delhi NCR')
+    return Q(state__iexact=s)
+
+def _build_boarding_board_q(board_csv: str) -> Q:
+    q_board = Q()
+    for bv in _split_csv_filter(board_csv):
+        variants = _BOARDING_BOARD_SYNONYMS.get(bv.strip().lower(), [bv.strip()])
+        for variant in variants:
+            q_board |= Q(boards__contains=[variant])
+    return q_board
+
 
 class CollegeViewSet(BaseAdminOrReadViewSet):
     queryset = College.objects.all()
@@ -232,44 +264,68 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             qs = qs.filter(sections__contains=[sec_norm])
 
         state = request.query_params.get('state')
-        city_qs = qs.filter(state__iexact=state.strip()) if (state and not _is_all_india_state(state)) else qs
+        city_qs = qs.filter(_build_state_q(state)) if (state and not _is_all_india_state(state)) else qs
 
-        states = sorted({s.strip() for s in qs.values_list('state', flat=True) if s and s.strip()})
-        cities = sorted({c.strip() for c in city_qs.values_list('city', flat=True) if c and c.strip()})
-        ownerships = sorted({o.strip() for o in qs.values_list('ownership', flat=True) if o and o.strip()})
-
+        state_ctr = _FacetsCounter()
+        city_ctr = _FacetsCounter()
+        own_ctr = _FacetsCounter()
+        itype_ctr = _FacetsCounter()
         sections_set = set()
-        for arr in qs.values_list('sections', flat=True):
+        acc_set = set()
+
+        for st_val, arr in qs.values_list('state', 'sections'):
+            if st_val and st_val.strip():
+                state_ctr[st_val.strip()] += 1
             if arr:
                 sections_set.update(str(x).strip() for x in arr if str(x).strip())
 
-        acc_set = set()
-        for arr in qs.values_list('accreditation', flat=True):
-            if arr:
-                acc_set.update(str(x).strip() for x in arr if str(x).strip())
+        for ct_val, own_val, itype_val, acc_arr in city_qs.values_list('city', 'ownership', 'institution_type', 'accreditation'):
+            if ct_val and ct_val.strip():
+                city_ctr[ct_val.strip()] += 1
+            if own_val and own_val.strip():
+                own_ctr[own_val.strip()] += 1
+            if itype_val and itype_val.strip():
+                itype_ctr[itype_val.strip()] += 1
+            if acc_arr:
+                acc_set.update(str(x).strip() for x in acc_arr if str(x).strip())
+
+        states = sorted(state_ctr.keys())
+        cities = sorted(city_ctr.keys())
+        ownerships = sorted(own_ctr.keys())
 
         degrees = list(
-            CollegeCourse.objects.filter(college__in=qs)
+            CollegeCourse.objects.filter(college__in=city_qs)
             .exclude(degree__isnull=True)
             .exclude(degree='')
             .values_list('degree', flat=True)
             .distinct()[:40]
         )
-        exams = list(
-            CollegeEntranceExam.objects.filter(college__in=qs)
+        exam_ctr = _FacetsCounter(
+            e.strip()
+            for e in CollegeEntranceExam.objects.filter(college__in=city_qs)
             .exclude(exam__isnull=True)
             .exclude(exam='')
             .values_list('exam', flat=True)
-            .distinct()[:30]
+            if e and e.strip()
         )
+        sorted_cities = sorted(city_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_own = sorted(own_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_itype = sorted(itype_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_exams = sorted(exam_ctr.items(), key=lambda x: (-x[1], x[0]))[:30]
         return Response({
             'sections': sorted(sections_set),
             'states': states,
+            'state_counts': [{'name': k, 'count': v} for k, v in sorted(state_ctr.items(), key=lambda x: x[0])],
             'cities': cities,
+            'city_counts': [{'name': k, 'count': v} for k, v in sorted_cities],
             'ownerships': ownerships,
+            'ownership_counts': [{'label': k, 'count': v} for k, v in sorted_own],
+            'institution_types': sorted(itype_ctr.keys()),
+            'institution_type_counts': [{'label': k, 'count': v} for k, v in sorted_itype],
             'accreditations': sorted(acc_set),
             'degrees': sorted({d.strip() for d in degrees if d and d.strip()}),
-            'exams': sorted({e.strip() for e in exams if e and e.strip()}),
+            'exams': sorted(e for e, _ in sorted_exams),
+            'exam_counts': [{'label': k, 'count': v} for k, v in sorted_exams],
         })
 
     @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])
@@ -440,13 +496,14 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
         params = self.request.query_params
         state = params.get('state')
         if state and not _is_all_india_state(state):
-            qs = qs.filter(state__iexact=state.strip())
+            qs = qs.filter(_build_state_q(state))
 
         city_vals = _split_csv_filter(params.get('city'))
         if city_vals:
             q_city = Q()
             for cv in city_vals:
-                q_city |= Q(city__iexact=cv)
+                cv_clean = cv.strip()
+                q_city |= Q(city__iexact=cv_clean) | Q(city__istartswith=f"{cv_clean} (")
             qs = qs.filter(q_city)
 
         # PES_BOARDING_BOARD_SYNONYMS_V13
@@ -542,28 +599,77 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
     def facets(self, request):
         qs = BoardingSchool.objects.all()
         state = request.query_params.get('state')
-        city_qs = qs.filter(state__iexact=state.strip()) if (state and not _is_all_india_state(state)) else qs
+        board_param = request.query_params.get('board')
 
-        states = sorted({s.strip() for s in qs.values_list('state', flat=True) if s and s.strip()})
-        cities = sorted({c.strip() for c in city_qs.values_list('city', flat=True) if c and c.strip()})
-        ownerships = sorted({o.strip() for o in qs.values_list('ownership', flat=True) if o and o.strip()})
-        gender_types = sorted({g.strip() for g in qs.values_list('gender_type', flat=True) if g and g.strip()})
-        boarding_types = sorted({b.strip() for b in qs.values_list('boarding_type', flat=True) if b and b.strip()})
-        classes = sorted({g.strip() for g in qs.values_list('grades_offered', flat=True) if g and g.strip()})
+        scope_qs = qs.filter(_build_state_q(state)) if (state and not _is_all_india_state(state)) else qs
+        filtered_qs = scope_qs.filter(_build_boarding_board_q(board_param)) if (board_param and board_param.strip()) else scope_qs
 
-        boards_set = set()
-        for arr in qs.values_list('boards', flat=True):
+        board_ctr = _FacetsCounter()
+        for arr in scope_qs.values_list('boards', flat=True):
             if arr:
-                boards_set.update(str(x).strip() for x in arr if str(x).strip())
+                for b_item in {str(x).strip() for x in arr if str(x).strip()}:
+                    board_ctr[b_item] += 1
+
+        state_ctr = _FacetsCounter()
+        city_ctr = _FacetsCounter()
+        own_ctr = _FacetsCounter()
+        gender_ctr = _FacetsCounter()
+        btype_ctr = _FacetsCounter()
+        classes_set = set()
+        state_city_ctrs = {}
+        city_state_map = {}
+
+        for st_v, ct_v, own_v, gen_v, bt_v, gr_v in filtered_qs.values_list(
+            'state', 'city', 'ownership', 'gender_type', 'boarding_type', 'grades_offered'
+        ):
+            st_c = (st_v or '').strip()
+            ct_c = (ct_v or '').strip()
+            if st_c:
+                norm_st = 'Delhi NCR' if st_c.lower() in ('delhi', 'new delhi', 'delhi ncr') else st_c
+                state_ctr[norm_st] += 1
+                if ct_c:
+                    state_city_ctrs.setdefault(norm_st, _FacetsCounter())[ct_c] += 1
+                    city_state_map.setdefault(ct_c, norm_st)
+            if ct_c:
+                city_ctr[ct_c] += 1
+            if own_v and own_v.strip():
+                own_ctr[own_v.strip()] += 1
+            if gen_v and gen_v.strip():
+                gender_ctr[gen_v.strip()] += 1
+            if bt_v and bt_v.strip():
+                btype_ctr[bt_v.strip()] += 1
+            if gr_v and gr_v.strip():
+                classes_set.add(gr_v.strip())
+
+        all_states = sorted({s.strip() for s in qs.values_list('state', flat=True) if s and s.strip()})
+        sorted_states = sorted(state_ctr.items(), key=lambda x: x[0])
+        sorted_cities = sorted(city_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_boards = sorted(board_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_own = sorted(own_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_gender = sorted(gender_ctr.items(), key=lambda x: (-x[1], x[0]))
+        sorted_btype = sorted(btype_ctr.items(), key=lambda x: (-x[1], x[0]))
+
+        state_city_map = {
+            st: [c for c, _ in sorted(ctr.items(), key=lambda x: (-x[1], x[0]))[:4]]
+            for st, ctr in state_city_ctrs.items()
+        }
 
         return Response({
-            'states': states,
-            'cities': cities,
-            'ownerships': ownerships,
-            'gender_types': gender_types,
-            'boarding_types': boarding_types,
-            'classes': classes,
-            'boards': sorted(boards_set),
+            'states': all_states,
+            'state_counts': [{'name': k, 'count': v} for k, v in sorted_states],
+            'state_city_map': state_city_map,
+            'cities': sorted(city_ctr.keys()),
+            'city_counts': [{'name': k, 'count': v} for k, v in sorted_cities],
+            'city_state_map': city_state_map,
+            'ownerships': sorted(own_ctr.keys()),
+            'ownership_counts': [{'label': k, 'count': v} for k, v in sorted_own],
+            'gender_types': sorted(gender_ctr.keys()),
+            'gender_counts': [{'label': k, 'count': v} for k, v in sorted_gender],
+            'boarding_types': sorted(btype_ctr.keys()),
+            'boarding_type_counts': [{'label': k, 'count': v} for k, v in sorted_btype],
+            'classes': sorted(classes_set),
+            'boards': sorted(board_ctr.keys()),
+            'board_counts': [{'label': k, 'count': v} for k, v in sorted_boards],
         })
 
     @action(detail=True, methods=['post'], url_path='view', authentication_classes=[], permission_classes=[AllowAny])

@@ -276,15 +276,21 @@ export function StateCategoryListingClient({
   }, [stateTitle, isAllIndia, initialCategoryCounts, retryNonce]);
 
   // 2) Fast sidebar & city cluster facets for active category — ~0.4s
+  // PES_FACET_FALLBACK_COUNTS_V13B
+  const selectedBoardsCsv = activeCategory === "boarding" ? selectedBoards.join(",") : "";
   useEffect(() => {
     let alive = true;
-    fetchListingFacets(activeCategory, isAllIndia ? undefined : stateTitle).then((f) => {
+    fetchListingFacets(
+      activeCategory,
+      isAllIndia ? undefined : stateTitle,
+      selectedBoardsCsv || undefined
+    ).then((f) => {
       if (alive && f) setFacets(f);
     });
     return () => {
       alive = false;
     };
-  }, [activeCategory, stateTitle, isAllIndia]);
+  }, [activeCategory, stateTitle, isAllIndia, selectedBoardsCsv]);
 
   const hasAnyServerFilter =
     Boolean(searchQuery.trim()) ||
@@ -482,9 +488,6 @@ export function StateCategoryListingClient({
 
   // Real dynamic counts computed from full-DB /facets/ API with loaded-page fallback
   const actualCities = useMemo(() => {
-    if (facets && facets.cities.length > 0) {
-      return facets.cities.slice(0, 60);
-    }
     const map = new Map<string, { name: string; count: number }>();
     for (const inst of categoryInstitutions) {
       const name = (inst.city || "").trim();
@@ -494,8 +497,25 @@ export function StateCategoryListingClient({
       if (prev) prev.count += 1;
       else map.set(key, { name, count: 1 });
     }
+    if (facets && facets.cities.length > 0) {
+      const hasServerCounts = facets.cities.some((c) => c.count > 0);
+      if (hasServerCounts) {
+        return facets.cities
+          .filter((c) => c.count > 0 || selectedCities.some((sc) => sc.toLowerCase() === c.name.toLowerCase()))
+          .slice(0, 60);
+      }
+      // Server returned names without counts -> merge loaded counts so checkboxes don't all show 0
+      const merged = facets.cities.map((c) => ({
+        name: c.name,
+        count: map.get(c.name.toLowerCase())?.count || 0,
+      }));
+      return merged
+        .filter((c) => c.count > 0 || map.size === 0 || selectedCities.some((sc) => sc.toLowerCase() === c.name.toLowerCase()))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+        .slice(0, 60);
+    }
     return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [facets, categoryInstitutions]);
+  }, [facets, categoryInstitutions, selectedCities]);
 
   const countValues = (extractor: (inst: Institution) => string[]) => {
     const map = new Map<string, { label: string; count: number }>();
@@ -515,16 +535,41 @@ export function StateCategoryListingClient({
     return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   };
 
+  const mergeLabelFacets = (
+    serverList: { label: string; count: number }[] | undefined,
+    fallbackList: { label: string; count: number }[],
+    splitSlash = false
+  ) => {
+    if (serverList && serverList.length > 0) {
+      if (serverList.some((x) => x.count > 0)) return serverList;
+      // Backend sent names with 0 count -> fill counts from loaded results
+      const fbMap = new Map<string, number>();
+      for (const item of fallbackList) {
+        const parts = splitSlash ? item.label.split(/[/,|]+/) : [item.label];
+        for (const p of parts) {
+          const k = p.trim().toLowerCase();
+          if (k) fbMap.set(k, (fbMap.get(k) || 0) + item.count);
+        }
+      }
+      return serverList
+        .map((x) => ({
+          label: x.label,
+          count: fbMap.get(x.label.trim().toLowerCase()) || 0,
+        }))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    }
+    return fallbackList;
+  };
   const actualOwnerships = useMemo(
-    () => (facets && facets.ownerships.length > 0 ? facets.ownerships : countValues((i) => [i.ownership])),
+    () => mergeLabelFacets(facets?.ownerships, countValues((i) => [i.ownership])),
     [facets, categoryInstitutions]
   );
   const actualInstituteTypes = useMemo(
-    () => (facets && facets.instituteTypes.length > 0 ? facets.instituteTypes : countValues((i) => [i.instituteType])),
+    () => mergeLabelFacets(facets?.instituteTypes, countValues((i) => [i.instituteType])),
     [facets, categoryInstitutions]
   );
   const actualExams = useMemo(
-    () => (facets && facets.exams.length > 0 ? facets.exams : countValues((i) => i.courses.flatMap((c) => c.examsAccepted || []))),
+    () => mergeLabelFacets(facets?.exams, countValues((i) => i.courses.flatMap((c) => c.examsAccepted || []))),
     [facets, categoryInstitutions]
   );
   const actualCoursesOrBranches = useMemo(
@@ -535,15 +580,15 @@ export function StateCategoryListingClient({
     [categoryInstitutions]
   );
   const actualBoards = useMemo(
-    () => (facets && facets.boards.length > 0 ? facets.boards : countValues((i) => (i.boardingDetails?.board ? [i.boardingDetails.board] : []))),
+    () => mergeLabelFacets(facets?.boards, countValues((i) => (i.boardingDetails?.board ? i.boardingDetails.board.split(/[/,|]+/).map((s) => s.trim()) : [])), true),
     [facets, categoryInstitutions]
   );
   const actualBoardingTypes = useMemo(
-    () => (facets && facets.boardingTypes.length > 0 ? facets.boardingTypes : countValues((i) => (i.boardingDetails?.boardingType ? [i.boardingDetails.boardingType] : []))),
+    () => mergeLabelFacets(facets?.boardingTypes, countValues((i) => (i.boardingDetails?.boardingType ? [i.boardingDetails.boardingType] : []))),
     [facets, categoryInstitutions]
   );
   const actualGenders = useMemo(
-    () => (facets && facets.genders.length > 0 ? facets.genders : countValues((i) => (i.boardingDetails?.gender ? [i.boardingDetails.gender] : []))),
+    () => mergeLabelFacets(facets?.genders, countValues((i) => (i.boardingDetails?.gender ? [i.boardingDetails.gender] : []))),
     [facets, categoryInstitutions]
   );
   const actualFacilities = useMemo(
