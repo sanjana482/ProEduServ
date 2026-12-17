@@ -164,6 +164,46 @@ export default function AboveFooterContent() {
         .pes-af-scope .closing strong {
           color: #fbbf24;
         }
+        /* PES_AF_WORD_STYLES_V14 */
+        .pes-af-scope ul:not(.af-chk):not(.chk) {
+          list-style: disc;
+          padding-left: 24px;
+          margin: 12px 0;
+          color: #362e52;
+        }
+        .pes-af-scope ol {
+          list-style: decimal;
+          padding-left: 24px;
+          margin: 12px 0;
+          color: #362e52;
+        }
+        .pes-af-scope blockquote {
+          border-left: 4px solid #7c3aed;
+          padding-left: 14px;
+          font-style: italic;
+          color: #4b4466;
+          margin: 14px 0;
+        }
+        .pes-af-scope table {
+          width: 100%;
+          border-collapse: collapse;
+          margin: 14px 0;
+        }
+        .pes-af-scope th {
+          background: #2a0f6b;
+          color: #ffffff;
+          padding: 8px 12px;
+          text-align: left;
+        }
+        .pes-af-scope td {
+          border: 1px solid #e9ddff;
+          padding: 8px 12px;
+        }
+        .pes-af-scope img {
+          max-width: 100%;
+          border-radius: 14px;
+          margin: 12px 0;
+        }
       `}</style>
       <div
         className="pes-af-scope"

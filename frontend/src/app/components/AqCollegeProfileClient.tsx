@@ -22,6 +22,7 @@ import {
   HeartHandshake,
   MapPin,
   MessageSquarePlus,
+  Phone,
   ShieldCheck,
   Sparkles,
   Star,
@@ -30,7 +31,11 @@ import {
   X,
 } from "lucide-react";
 import { aqApi } from "../lib/aqApi";
+// PES_PROFILE_CALL_BUTTON_V14
 import { ProEduServLoader } from "./ProEduServLoader";
+import { useHomepageCms } from "../lib/useHomepageCms";
+import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
+import { toTelHref } from "../lib/editorialPlaceholders";
 
 type TabKey =
   | "overview"
@@ -121,6 +126,7 @@ export function AqCollegeProfileClient({
   lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
+  const { cms } = useHomepageCms();
   const [data, setData] = useState<any>(initialData || null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState("");
@@ -843,7 +849,25 @@ export function AqCollegeProfileClient({
               </div>
             )}
 
-            {/* ACTION BUTTONS INSIDE HERO (Enquire, Shortlist, Compare — Download removed) */}
+            {(() => {
+              const secs = Array.isArray(data?.sections)
+                ? data.sections.map((s: any) => String(s).toLowerCase())
+                : [];
+              const itype = String(data?.institution_type || "").toLowerCase();
+              const helplineCat: "boarding" | "management" | "engineering" =
+                itype.includes("school") ||
+                (secs.includes("boarding") && !secs.includes("engineering") && !secs.includes("management"))
+                  ? "boarding"
+                  : (secs.includes("management") && !secs.includes("engineering")) ||
+                      (!secs.includes("engineering") &&
+                        (itype.includes("management") || itype.includes("mba") || itype.includes("pgdm") || itype.includes("business")))
+                    ? "management"
+                    : "engineering";
+              const collegeHelpline = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
+              const collegeTelHref = toTelHref(collegeHelpline.phone);
+              return (
+                <>
+            {/* ACTION BUTTONS INSIDE HERO (Enquire, Call, Shortlist, Compare) */}
             <div className="flex flex-wrap items-center gap-3.5 pt-3">
               <button
                 type="button"
@@ -895,6 +919,13 @@ export function AqCollegeProfileClient({
               >
                 {shortlisted ? "♥ Shortlisted" : "♡ Shortlist"}
               </button>
+              <a
+                href={collegeTelHref}
+                className="px-6 py-3.5 rounded-full text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg transition inline-flex items-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>{collegeHelpline.callButtonText || "Call Admission Desk"} • {collegeHelpline.phone}</span>
+              </a>
               <Link
                 href="/compare"
                 className="px-6 py-3.5 rounded-full text-sm font-bold bg-white/15 text-white border border-white/30 hover:bg-white/25 transition"
@@ -902,6 +933,9 @@ export function AqCollegeProfileClient({
                 Compare
               </Link>
             </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       </section>
@@ -2229,6 +2263,31 @@ export function AqCollegeProfileClient({
                 >
                   {leadLoading ? "Submitting..." : "Enquire Now"}
                 </button>
+                {(() => {
+                  const secs = Array.isArray(data?.sections)
+                    ? data.sections.map((s: any) => String(s).toLowerCase())
+                    : [];
+                  const itype = String(data?.institution_type || "").toLowerCase();
+                  const helplineCat: "boarding" | "management" | "engineering" =
+                    itype.includes("school") ||
+                    (secs.includes("boarding") && !secs.includes("engineering") && !secs.includes("management"))
+                      ? "boarding"
+                      : (secs.includes("management") && !secs.includes("engineering")) ||
+                          (!secs.includes("engineering") &&
+                            (itype.includes("management") || itype.includes("mba") || itype.includes("pgdm") || itype.includes("business")))
+                        ? "management"
+                        : "engineering";
+                  const hl = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
+                  return (
+                    <a
+                      href={toTelHref(hl.phone)}
+                      className="w-full h-11 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-sm font-bold flex items-center justify-center gap-2 transition"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>Call {hl.phone}</span>
+                    </a>
+                  );
+                })()}
                 {leadStatus && <p className="text-xs text-[#35115c] font-semibold">{leadStatus}</p>}
               </div>
             </form>

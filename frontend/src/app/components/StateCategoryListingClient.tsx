@@ -6,7 +6,11 @@ import { aqApi } from "../lib/aqApi";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { getStateMetadata, STATE_DATA_MAP } from "../data/stateCities";
 import { isLegacySeoPath } from "../data/legacySeoData";
+// PES_EDITORIAL_AND_HELPLINES_V14
 import { InstantSearchBar } from "./InstantSearchBar";
+import ListingEditorialBlock from "./ListingEditorialBlock";
+import { DEFAULT_CATEGORY_HELPLINES, DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML, DEFAULT_LISTING_INTRO_HTML } from "../lib/homepageCms";
+import { toTelHref } from "../lib/editorialPlaceholders";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
 import {
   API_URL,
@@ -129,6 +133,13 @@ export function StateCategoryListingClient({
   const [activeCategory, setActiveCategory] = useState<"boarding" | "management" | "engineering">(
     forcedCategory || "boarding"
   );
+  const activeCityName = cityMeta ? (forcedLocationTitle && isAllIndia ? forcedLocationTitle : cityMeta.name) : "";
+  const activeHelpline = cms.categoryHelplines?.[activeCategory] || DEFAULT_CATEGORY_HELPLINES[activeCategory];
+  const listingEditorialCfg = cms.listingEditorial;
+  const activeIntroHtml =
+    listingEditorialCfg?.introByCategory?.[activeCategory] || DEFAULT_LISTING_INTRO_HTML[activeCategory];
+  const activeBelowHighlightsHtml =
+    listingEditorialCfg?.highlightsBelowByCategory?.[activeCategory] || DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML[activeCategory];
   const [showFullHeroDesc, setShowFullHeroDesc] = useState(false);
   const [showFullAboutDesc, setShowFullAboutDesc] = useState(false);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -1027,6 +1038,21 @@ export function StateCategoryListingClient({
         </div>
       </section>
 
+      {/* Listing Category Guide (Below Hero Section, Above Search Bar) */}
+      {listingEditorialCfg?.introEnabled !== false && (
+        <ListingEditorialBlock
+          rawHtml={activeIntroHtml}
+          variant="top"
+          categoryTitle={CAT_TITLE_MAP[activeCategory]}
+          locationTitle={locationTitle}
+          stateTitle={stateTitle}
+          cityName={activeCityName}
+          isAllIndia={isAllIndia}
+          helpline={activeHelpline}
+          defaultExpanded={Boolean(listingEditorialCfg?.introDefaultExpanded)}
+        />
+      )}
+
       {/* Centered Search Bar with Live School & College Autocomplete */}
       <section className="max-w-[1720px] mx-auto w-full px-4 sm:px-6 lg:px-8 mb-8 relative z-30">
         <div className="w-full max-w-3xl mx-auto">
@@ -1073,6 +1099,31 @@ export function StateCategoryListingClient({
               </button>
             );
           })}
+        </div>
+
+        {/* Category-Wise Admission Helpline Strip (Updates Dynamically by Category) */}
+        <div className="mt-4 max-w-4xl mx-auto rounded-2xl border border-orange-200/80 bg-gradient-to-r from-[#faf5ff] via-white to-orange-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <span className="w-8 h-8 rounded-full bg-orange-100 text-[#fc6a1f] flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-base">call</span>
+            </span>
+            <div>
+              <span className="font-bold text-primary block sm:inline">
+                {activeHelpline.label}
+              </span>
+              <span className="text-on-surface-variant hidden sm:inline"> — </span>
+              <span className="text-xs text-on-surface-variant">
+                Free Counseling &amp; Admission Support for {CAT_TITLE_MAP[activeCategory]} in {locationTitle}
+              </span>
+            </div>
+          </div>
+          <a
+            href={toTelHref(activeHelpline.phone)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#fc6a1f] hover:bg-[#e55a12] text-white px-4 py-2 text-xs font-bold shadow-sm transition shrink-0"
+          >
+            <span className="material-symbols-outlined text-sm">phone_in_talk</span>
+            <span>Call {activeHelpline.phone}</span>
+          </a>
         </div>
       </section>
 
@@ -1969,6 +2020,20 @@ export function StateCategoryListingClient({
             ))}
           </div>
         </section>
+
+        {/* 2B. DETAILED CATEGORY GUIDE BELOW KEY HIGHLIGHTS */}
+        {listingEditorialCfg?.highlightsBelowEnabled !== false && (
+          <ListingEditorialBlock
+            rawHtml={activeBelowHighlightsHtml}
+            variant="highlights"
+            categoryTitle={CAT_TITLE_MAP[activeCategory]}
+            locationTitle={locationTitle}
+            stateTitle={stateTitle}
+            cityName={activeCityName}
+            isAllIndia={isAllIndia}
+            helpline={activeHelpline}
+          />
+        )}
 
         {/* 3. TOP SELECTED CATEGORY IN LOCATION */}
         {filteredInstitutions.length > 0 && (

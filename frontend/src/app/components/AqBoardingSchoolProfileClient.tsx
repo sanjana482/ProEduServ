@@ -33,7 +33,11 @@ import {
 } from "lucide-react";
 import { aqApi } from "../lib/aqApi";
 import { API_URL } from "../lib/api";
+// PES_PROFILE_CALL_BUTTON_V14
 import { ProEduServLoader } from "./ProEduServLoader";
+import { useHomepageCms } from "../lib/useHomepageCms";
+import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
+import { toTelHref } from "../lib/editorialPlaceholders";
 
 const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
@@ -244,6 +248,9 @@ export function AqBoardingSchoolProfileClient({
   lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
+  const { cms } = useHomepageCms();
+  const boardingHelpline = cms.categoryHelplines?.boarding || DEFAULT_CATEGORY_HELPLINES.boarding;
+  const boardingTelHref = toTelHref(boardingHelpline.phone);
   const [data, setData] = useState<any>(initialSchool || null);
   const [similarSchools, setSimilarSchools] = useState<any[]>([]);
   const [loading, setLoading] = useState(!initialSchool);
@@ -841,6 +848,13 @@ export function AqBoardingSchoolProfileClient({
               >
                 Enquire Now
               </button>
+              <a
+                href={boardingTelHref}
+                className="px-6 py-3.5 rounded-full text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg transition inline-flex items-center gap-2"
+              >
+                <Phone className="w-4 h-4" />
+                <span>{boardingHelpline.callButtonText || "Call Admission Desk"} • {boardingHelpline.phone}</span>
+              </a>
               <a
                 href="#sec-fees"
                 className="px-5 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm backdrop-blur-xs transition"
@@ -1666,6 +1680,13 @@ export function AqBoardingSchoolProfileClient({
                   >
                     Request Callback &amp; Fee Brochure →
                   </button>
+                  <a
+                    href={boardingTelHref}
+                    className="w-full py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Call {boardingHelpline.phone}</span>
+                  </a>
                 </form>
               )}
             </div>

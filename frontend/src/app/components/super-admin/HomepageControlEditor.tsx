@@ -23,6 +23,9 @@ import {
   DEFAULT_HOMEPAGE_CMS,
   BOARDING_EXPLORER_FOOTER_COLUMN,
   DEFAULT_ABOVE_FOOTER_HTML,
+  DEFAULT_CATEGORY_HELPLINES,
+  DEFAULT_LISTING_INTRO_HTML,
+  DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML,
   DEFAULT_STYLE,
   deepMergeCms,
   type HomepageCmsData,
@@ -30,7 +33,9 @@ import {
   type SectionStyle,
 } from "../../lib/homepageCms";
 import { invalidateHomepageCmsCache } from "../../lib/useHomepageCms";
+// PES_WORD_EDITOR_AND_HELPLINES_V14
 import { DefaultField } from "./DefaultField";
+import { RichTextEditor } from "./RichTextEditor";
 
 const MATERIAL_ICONS = [
   "school",
@@ -399,6 +404,8 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
   // PES_ABOVE_FOOTER_EDITOR_V13
   const [openKey, setOpenKey] = useState<string>("hero");
   const [aboveFooterPreview, setAboveFooterPreview] = useState(false);
+  const [introEditCat, setIntroEditCat] = useState<"boarding" | "engineering" | "management">("boarding");
+  const [belowEditCat, setBelowEditCat] = useState<"boarding" | "engineering" | "management">("boarding");
   const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>("about");
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
@@ -1149,25 +1156,286 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
             </div>
           ) : (
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Editorial HTML Content (classes supported: <code>af-wrap</code>, <code>af-grid</code>, <code>af-box</code>, <code>af-chk</code>, <code>af-steps</code>, <code>af-closing</code>)
+              <label className="block font-bold text-slate-700 mb-1.5">
+                MS-Word Style Visual Designer (No coding required — format text, colors, lists, tables, or insert Card/Banner design blocks)
               </label>
-              <textarea
-                rows={12}
+              <RichTextEditor
                 value={data.aboveFooter?.htmlContent ?? DEFAULT_ABOVE_FOOTER_HTML}
-                onChange={(e) =>
+                onChange={(html) =>
                   setData({
                     ...data,
                     aboveFooter: {
                       ...(data.aboveFooter || DEFAULT_HOMEPAGE_CMS.aboveFooter),
-                      htmlContent: e.target.value,
+                      htmlContent: html,
                     },
                   })
                 }
-                className="w-full rounded-xl border bg-slate-950 text-emerald-300 font-mono text-[11px] p-3 leading-relaxed"
+                showDesignBlocks={true}
               />
             </div>
           )}
+        </div>
+      )}
+
+      {/* 15C. CATEGORY ADMISSION HELPLINES & LISTING EDITORIAL GUIDES */}
+      {renderCard(
+        "listingEditorial",
+        "15C. Category Helplines & Listing Page Guides ({state} / {city})",
+        "Manage Boarding/Engineering/Management call numbers (Listing + Profile Call button) & edit both Listing Guides visually like MS Word",
+        <div className="space-y-6 text-xs">
+          {/* PART A: 3 Category Helpline Numbers */}
+          <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-3">
+            <div>
+              <h4 className="font-bold text-sm text-primary">
+                1. Category-Wise Admission Helpline Numbers (Listing Page + School/College Profile Call Button)
+              </h4>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Yahan jo number dalenge, wahi Boarding, Engineering aur Management listing pages + unke school/college profile pages ke Call button par dikhega.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {(
+                [
+                  { id: "boarding", title: "Boarding Schools Helpline" },
+                  { id: "engineering", title: "Engineering Colleges Helpline" },
+                  { id: "management", title: "Management / MBA Helpline" },
+                ] as const
+              ).map((catItem) => {
+                const cur = data.categoryHelplines?.[catItem.id] || DEFAULT_CATEGORY_HELPLINES[catItem.id];
+                const updateHelpline = (patch: Partial<typeof cur>) =>
+                  setData({
+                    ...data,
+                    categoryHelplines: {
+                      ...(data.categoryHelplines || DEFAULT_HOMEPAGE_CMS.categoryHelplines),
+                      [catItem.id]: { ...cur, ...patch },
+                    },
+                  });
+                return (
+                  <div key={catItem.id} className="rounded-xl border border-purple-200 bg-white p-3 space-y-2">
+                    <div className="font-bold text-primary">{catItem.title}</div>
+                    <input
+                      value={cur.label}
+                      onChange={(e) => updateHelpline({ label: e.target.value })}
+                      placeholder="Helpline Title"
+                      className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      value={cur.phone}
+                      onChange={(e) => updateHelpline({ phone: e.target.value })}
+                      placeholder="+91 88289 12891"
+                      className="w-full rounded-lg border border-orange-300 px-2.5 py-1.5 text-xs font-bold text-primary"
+                    />
+                    <input
+                      value={cur.callButtonText}
+                      onChange={(e) => updateHelpline({ callButtonText: e.target.value })}
+                      placeholder="Profile Call Button Label"
+                      className="w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* PART B: Listing Page Top Guide (Below Hero, Above Search Bar) */}
+          <div className="rounded-xl border border-purple-200 bg-purple-50/25 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-sm text-primary">
+                  2. Listing Top Guide (Hero Section ke niche, Search Bar ke upar)
+                </h4>
+                <p className="text-[11px] text-slate-600">
+                  Use <code>{`{state}`}</code> or <code>{`{city}`}</code> for automatic location name, and <code>{`{phone}`}</code> for the category helpline number.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={data.listingEditorial?.introEnabled !== false}
+                    onChange={(e) =>
+                      setData({
+                        ...data,
+                        listingEditorial: {
+                          ...(data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial),
+                          introEnabled: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  Show Above Search
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(data.listingEditorial?.introDefaultExpanded)}
+                    onChange={(e) =>
+                      setData({
+                        ...data,
+                        listingEditorial: {
+                          ...(data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial),
+                          introDefaultExpanded: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  Open Expanded by Default
+                </label>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(["boarding", "engineering", "management"] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setIntroEditCat(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
+                      introEditCat === cat
+                        ? "bg-primary text-white shadow-xs"
+                        : "bg-white border border-purple-200 text-primary hover:bg-purple-50"
+                    }`}
+                  >
+                    {cat === "boarding" ? "Boarding Schools" : cat === "engineering" ? "Engineering Colleges" : "Management Colleges"}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const base = data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial;
+                  setData({
+                    ...data,
+                    listingEditorial: {
+                      ...base,
+                      introByCategory: {
+                        ...(base.introByCategory || DEFAULT_LISTING_INTRO_HTML),
+                        [introEditCat]: DEFAULT_LISTING_INTRO_HTML[introEditCat],
+                      },
+                    },
+                  });
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1.5 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset {introEditCat} Default
+              </button>
+            </div>
+
+            <RichTextEditor
+              key={`intro-${introEditCat}`}
+              value={
+                data.listingEditorial?.introByCategory?.[introEditCat] ??
+                DEFAULT_LISTING_INTRO_HTML[introEditCat]
+              }
+              onChange={(html) => {
+                const base = data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial;
+                setData({
+                  ...data,
+                  listingEditorial: {
+                    ...base,
+                    introByCategory: {
+                      ...(base.introByCategory || DEFAULT_LISTING_INTRO_HTML),
+                      [introEditCat]: html,
+                    },
+                  },
+                });
+              }}
+              showDesignBlocks={true}
+              showPlaceholderPills={true}
+            />
+          </div>
+
+          {/* PART C: Detailed Guide Below Key Highlights */}
+          <div className="rounded-xl border border-purple-200 bg-purple-50/25 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-sm text-primary">
+                  3. Listing Detailed Guide (Key Highlights section ke niche)
+                </h4>
+                <p className="text-[11px] text-slate-600">
+                  Key Highlights ke niche poora guide show hota hai. Word toolbar se heading, points, boxes aur colors edit karein.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={data.listingEditorial?.highlightsBelowEnabled !== false}
+                  onChange={(e) =>
+                    setData({
+                      ...data,
+                      listingEditorial: {
+                        ...(data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial),
+                        highlightsBelowEnabled: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                Show Below Key Highlights
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {(["boarding", "engineering", "management"] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setBelowEditCat(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
+                      belowEditCat === cat
+                        ? "bg-primary text-white shadow-xs"
+                        : "bg-white border border-purple-200 text-primary hover:bg-purple-50"
+                    }`}
+                  >
+                    {cat === "boarding" ? "Boarding Schools" : cat === "engineering" ? "Engineering Colleges" : "Management Colleges"}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const base = data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial;
+                  setData({
+                    ...data,
+                    listingEditorial: {
+                      ...base,
+                      highlightsBelowByCategory: {
+                        ...(base.highlightsBelowByCategory || DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML),
+                        [belowEditCat]: DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML[belowEditCat],
+                      },
+                    },
+                  });
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border bg-white px-2.5 py-1.5 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Reset {belowEditCat} Default
+              </button>
+            </div>
+
+            <RichTextEditor
+              key={`below-${belowEditCat}`}
+              value={
+                data.listingEditorial?.highlightsBelowByCategory?.[belowEditCat] ??
+                DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML[belowEditCat]
+              }
+              onChange={(html) => {
+                const base = data.listingEditorial || DEFAULT_HOMEPAGE_CMS.listingEditorial;
+                setData({
+                  ...data,
+                  listingEditorial: {
+                    ...base,
+                    highlightsBelowByCategory: {
+                      ...(base.highlightsBelowByCategory || DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML),
+                      [belowEditCat]: html,
+                    },
+                  },
+                });
+              }}
+              showDesignBlocks={true}
+              showPlaceholderPills={true}
+            />
+          </div>
         </div>
       )}
 
