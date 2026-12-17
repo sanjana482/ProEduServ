@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
 import { useHomepageCms } from "../lib/useHomepageCms";
-import { BOARDING_EXPLORER_FOOTER_COLUMN, styleToCss } from "../lib/homepageCms";
+import { BOARDING_EXPLORER_FOOTER_COLUMN, DEFAULT_CATEGORY_HELPLINES, styleToCss } from "../lib/homepageCms";
+import { toTelHref } from "../lib/editorialPlaceholders";
 
 export default function Footer() {
   const { cms, contact } = useHomepageCms();
@@ -13,7 +14,13 @@ export default function Footer() {
 
   if (f?.style?.visible === false) return null;
 
-  const supportPhone = contact?.support_phone || f.helpline || "1800-202-EDU";
+  /* PES_FOOTER_3_CATEGORY_HELPLINES_V15 */
+  const boardingPhone =
+    cms.categoryHelplines?.boarding?.phone || contact?.boarding_phone || f.helpline || DEFAULT_CATEGORY_HELPLINES.boarding.phone;
+  const engineeringPhone =
+    cms.categoryHelplines?.engineering?.phone || contact?.engineering_phone || f.helpline || DEFAULT_CATEGORY_HELPLINES.engineering.phone;
+  const managementPhone =
+    cms.categoryHelplines?.management?.phone || contact?.management_phone || f.helpline || DEFAULT_CATEGORY_HELPLINES.management.phone;
   const supportEmail = contact?.support_email || f.email || "counselor@proeduserv.com";
   const currentYear = new Date().getFullYear();
   const copyrightText = (f.bottomBar?.copyright || f.copyright || `© ${currentYear} ProEduServ.com. All rights reserved.`).replace(
@@ -133,19 +140,42 @@ export default function Footer() {
               <p className="text-sm text-slate-300 mb-5 leading-relaxed" style={f.style?.subtextColor ? { color: f.style.subtextColor } : undefined}>
                 {f.description}
               </p>
-              <div className="flex flex-col gap-2.5 w-full">
-                <div className="flex items-center gap-3 text-slate-200 text-xs font-semibold bg-purple-950/40 px-3.5 py-2.5 rounded-xl border border-purple-800/40">
-                  <span className="material-symbols-outlined text-amber-400 text-lg leading-none">call</span>
-                  <span>
-                    Helpline: <strong className="text-white font-bold tracking-wide">{supportPhone}</strong>
-                  </span>
+              <div className="flex flex-col gap-2 w-full">
+                <div className="bg-purple-950/40 px-3.5 py-3 rounded-xl border border-purple-800/40 space-y-2">
+                  <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                    <span className="material-symbols-outlined text-base leading-none">call</span>
+                    <span>Category-Wise Admission Helplines</span>
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 text-slate-300">
+                      <span>Boarding Schools:</span>
+                      <a href={toTelHref(boardingPhone)} className="text-white hover:text-amber-300 font-bold tracking-wide transition">
+                        {boardingPhone}
+                      </a>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-300">
+                      <span>Engineering Colleges:</span>
+                      <a href={toTelHref(engineeringPhone)} className="text-white hover:text-amber-300 font-bold tracking-wide transition">
+                        {engineeringPhone}
+                      </a>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-slate-300">
+                      <span>Management / MBA:</span>
+                      <a href={toTelHref(managementPhone)} className="text-white hover:text-amber-300 font-bold tracking-wide transition">
+                        {managementPhone}
+                      </a>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center gap-3 text-slate-200 text-xs font-semibold bg-purple-950/40 px-3.5 py-2.5 rounded-xl border border-purple-800/40">
+                <a
+                  href={`mailto:${supportEmail}`}
+                  className="flex items-center gap-3 text-slate-200 hover:text-amber-300 text-xs font-semibold bg-purple-950/40 px-3.5 py-2.5 rounded-xl border border-purple-800/40 transition"
+                >
                   <span className="material-symbols-outlined text-amber-400 text-lg leading-none">mail</span>
-                  <span>
+                  <span className="truncate">
                     Admissions: <strong className="text-white font-bold tracking-wide">{supportEmail}</strong>
                   </span>
-                </div>
+                </a>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 font-medium px-2">

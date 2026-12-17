@@ -1357,7 +1357,8 @@ def superadmin_redirects(request, rule_id=None):
 @permission_classes([AllowAny])
 def public_site_config(request):
     ensure_defaults()
-    keys = ["contact_settings", "home_seo", "popup_config", "homepage_cms"]
+    # PES_UNIFIED_CATEGORY_CONTACTS_V15
+    keys = ["contact_settings", "home_seo", "popup_config", "homepage_cms", "category_contacts"]
     out = {}
     for cfg in SiteConfig.objects.filter(key__in=keys):
         out[cfg.key] = cfg.value
@@ -1474,6 +1475,90 @@ def superadmin_site_config(request):
     old_obj = SiteConfig.objects.filter(key=key).first()
     old_val = old_obj.value if old_obj else {}
     SiteConfig.objects.update_or_create(key=key, defaults={"value": val})
+
+    # Keep category_contacts, contact_settings, and homepage_cms (15C + Footer) 100% in sync
+    try:
+        if key == "category_contacts" and isinstance(val, dict):
+            b_ph = str(val.get("boardingPhone") or "").strip()
+            e_ph = str(val.get("engineeringPhone") or "").strip()
+            m_ph = str(val.get("managementPhone") or "").strip()
+            f_em = str(val.get("footerEmail") or val.get("toEmail") or "").strip()
+
+            cs_obj = SiteConfig.objects.filter(key="contact_settings").first()
+            cs_val = dict(cs_obj.value) if (cs_obj and isinstance(cs_obj.value, dict)) else {}
+            if b_ph:
+                cs_val["boarding_phone"] = b_ph
+                cs_val["support_phone"] = b_ph
+            if e_ph:
+                cs_val["engineering_phone"] = e_ph
+            if m_ph:
+                cs_val["management_phone"] = m_ph
+            if f_em:
+                cs_val["support_email"] = f_em
+            SiteConfig.objects.update_or_create(key="contact_settings", defaults={"value": cs_val})
+
+            cms_obj = SiteConfig.objects.filter(key="homepage_cms").first()
+            cms_val = dict(cms_obj.value) if (cms_obj and isinstance(cms_obj.value, dict)) else {}
+            ch = dict(cms_val.get("categoryHelplines") or {})
+            for cid, ph, lbl, btn in (
+                ("boarding", b_ph, "Boarding School Admission Helpline", "Call Admission Desk"),
+                ("engineering", e_ph, "Engineering Admission Helpline", "Call Engineering Desk"),
+                ("management", m_ph, "MBA / PGDM Admission Helpline", "Call MBA Desk"),
+            ):
+                if ph:
+                    cur = dict(ch.get(cid) or {})
+                    cur.setdefault("label", lbl)
+                    cur.setdefault("callButtonText", btn)
+                    cur["phone"] = ph
+                    ch[cid] = cur
+            if ch:
+                cms_val["categoryHelplines"] = ch
+            ftr = dict(cms_val.get("footer") or {})
+            if b_ph:
+                ftr["helpline"] = b_ph
+            if f_em:
+                ftr["email"] = f_em
+            if ftr:
+                cms_val["footer"] = ftr
+            if cms_val:
+                SiteConfig.objects.update_or_create(key="homepage_cms", defaults={"value": cms_val})
+
+        elif key == "homepage_cms" and isinstance(val, dict):
+            ch = val.get("categoryHelplines") or {}
+            ftr = val.get("footer") or {}
+            b_ph = str((ch.get("boarding") or {}).get("phone") or ftr.get("helpline") or "").strip()
+            e_ph = str((ch.get("engineering") or {}).get("phone") or "").strip()
+            m_ph = str((ch.get("management") or {}).get("phone") or "").strip()
+            f_em = str(ftr.get("email") or "").strip()
+
+            cc_obj = SiteConfig.objects.filter(key="category_contacts").first()
+            cc_val = dict(cc_obj.value) if (cc_obj and isinstance(cc_obj.value, dict)) else {}
+            if b_ph:
+                cc_val["boardingPhone"] = b_ph
+            if e_ph:
+                cc_val["engineeringPhone"] = e_ph
+            if m_ph:
+                cc_val["managementPhone"] = m_ph
+            if f_em:
+                cc_val["footerEmail"] = f_em
+            if cc_val:
+                SiteConfig.objects.update_or_create(key="category_contacts", defaults={"value": cc_val})
+
+            cs_obj = SiteConfig.objects.filter(key="contact_settings").first()
+            cs_val = dict(cs_obj.value) if (cs_obj and isinstance(cs_obj.value, dict)) else {}
+            if b_ph:
+                cs_val["boarding_phone"] = b_ph
+                cs_val["support_phone"] = b_ph
+            if e_ph:
+                cs_val["engineering_phone"] = e_ph
+            if m_ph:
+                cs_val["management_phone"] = m_ph
+            if f_em:
+                cs_val["support_email"] = f_em
+            SiteConfig.objects.update_or_create(key="contact_settings", defaults={"value": cs_val})
+    except Exception:
+        pass
+
     create_snapshot("site_config", key, key, "edit", {"value": old_val}, {"value": val}, request.user.username)
     log_audit(request, "settings", "edit", key, key, old_val, val)
     return Response({"ok": True})

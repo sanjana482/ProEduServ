@@ -440,9 +440,16 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
           key: "home_seo",
           value: { seo_title: nextData.seo.title, seo_description: nextData.seo.description },
         }),
+        // PES_UNIFIED_FOOTER_HELPLINE_SYNC_V15
         api.post("/superadmin/site-config/", {
           key: "contact_settings",
-          value: { support_phone: nextData.footer.helpline, support_email: nextData.footer.email },
+          value: {
+            support_phone: nextData.categoryHelplines?.boarding?.phone || nextData.footer.helpline,
+            boarding_phone: nextData.categoryHelplines?.boarding?.phone || nextData.footer.helpline,
+            engineering_phone: nextData.categoryHelplines?.engineering?.phone || nextData.footer.helpline,
+            management_phone: nextData.categoryHelplines?.management?.phone || nextData.footer.helpline,
+            support_email: nextData.footer.email,
+          },
         }),
       ]);
       invalidateHomepageCmsCache();
@@ -1447,8 +1454,59 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
         <div className="space-y-4 text-xs">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
             <DefaultField label="Logo" value={data.footer.logo} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.logo} onChange={(v) => setData({ ...data, footer: { ...data.footer, logo: v } })} />
-            <DefaultField label="Helpline" value={data.footer.helpline} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.helpline} onChange={(v) => setData({ ...data, footer: { ...data.footer, helpline: v } })} />
-            <DefaultField label="Support Email" value={data.footer.email} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.email} onChange={(v) => setData({ ...data, footer: { ...data.footer, email: v } })} />
+            <DefaultField
+              label="Boarding Schools Helpline (Footer / Listing / Profile)"
+              value={data.categoryHelplines?.boarding?.phone ?? data.footer.helpline}
+              defaultValue={DEFAULT_CATEGORY_HELPLINES.boarding.phone}
+              onChange={(v) =>
+                setData({
+                  ...data,
+                  footer: { ...data.footer, helpline: v },
+                  categoryHelplines: {
+                    ...(data.categoryHelplines || DEFAULT_HOMEPAGE_CMS.categoryHelplines),
+                    boarding: {
+                      ...(data.categoryHelplines?.boarding || DEFAULT_CATEGORY_HELPLINES.boarding),
+                      phone: v,
+                    },
+                  },
+                })
+              }
+            />
+            <DefaultField label="Footer Support Email" value={data.footer.email} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.email} onChange={(v) => setData({ ...data, footer: { ...data.footer, email: v } })} />
+            <DefaultField
+              label="Engineering Colleges Helpline (Footer / Listing / Profile)"
+              value={data.categoryHelplines?.engineering?.phone ?? DEFAULT_CATEGORY_HELPLINES.engineering.phone}
+              defaultValue={DEFAULT_CATEGORY_HELPLINES.engineering.phone}
+              onChange={(v) =>
+                setData({
+                  ...data,
+                  categoryHelplines: {
+                    ...(data.categoryHelplines || DEFAULT_HOMEPAGE_CMS.categoryHelplines),
+                    engineering: {
+                      ...(data.categoryHelplines?.engineering || DEFAULT_CATEGORY_HELPLINES.engineering),
+                      phone: v,
+                    },
+                  },
+                })
+              }
+            />
+            <DefaultField
+              label="Management / MBA Helpline (Footer / Listing / Profile)"
+              value={data.categoryHelplines?.management?.phone ?? DEFAULT_CATEGORY_HELPLINES.management.phone}
+              defaultValue={DEFAULT_CATEGORY_HELPLINES.management.phone}
+              onChange={(v) =>
+                setData({
+                  ...data,
+                  categoryHelplines: {
+                    ...(data.categoryHelplines || DEFAULT_HOMEPAGE_CMS.categoryHelplines),
+                    management: {
+                      ...(data.categoryHelplines?.management || DEFAULT_CATEGORY_HELPLINES.management),
+                      phone: v,
+                    },
+                  },
+                })
+              }
+            />
             <div className="md:col-span-3">
               <DefaultField multiline rows={2} label="Footer Description" value={data.footer.description} defaultValue={DEFAULT_HOMEPAGE_CMS.footer.description} onChange={(v) => setData({ ...data, footer: { ...data.footer, description: v } })} />
             </div>

@@ -4,7 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { aqApi as api } from '../../lib/aqApi';
 import { API_URL } from '../../lib/api';
 import { DefaultField } from './DefaultField';
+// PES_3_CATEGORY_CONTACTS_V15
 import { RichTextEditor } from './RichTextEditor';
+import { invalidateHomepageCmsCache } from '../../lib/useHomepageCms';
 
 const DEFAULT_SEO_TPL = {
   h1Template: 'Top {category} in {location} ({year})',
@@ -37,20 +39,16 @@ const DEFAULT_SEO_TPL = {
 };
 
 const DEFAULT_CAT_CONTACTS = {
-  engineeringPhone: '+91 91723 93083',
-  managementPhone: '+91 91723 93083',
-  medicalPhone: '+91 91723 93083',
-  boardingPhone: '+91 91723 93083',
-  dayPhone: '+91 91723 93083',
-  playPhone: '+91 91723 93083',
-  listingCallNumber: '+91 91723 93083',
-  listingWhatsappNumber: '9172393083',
+  boardingPhone: '+91 88289 12891',
+  engineeringPhone: '+91 88289 12891',
+  managementPhone: '+91 88289 12891',
+  footerEmail: 'counselor@proeduserv.com',
   domainName: 'ProEduServ',
   gstPercent: 18,
   toEmail: 'hello@proeduserv.in',
   fromEmail: 'noreply@proeduserv.in',
   leadEmail: 'leads@proeduserv.in',
-  siteUrl: 'https://pro-edu-serv-one.vercel.app',
+  siteUrl: 'https://www.proeduserv.com',
 };
 
 const DEFAULT_PALETTE = {
@@ -121,17 +119,31 @@ export const OneShotAndCommStudio: React.FC<{
 
   useEffect(() => {
     api.get('/superadmin/site-config/').then((res: any) => {
-      if (res?.one_shot_seo) setSeoTpl((p: any) => ({ ...p, ...res.one_shot_seo, visibility: { ...DEFAULT_SEO_TPL.visibility, ...(res.one_shot_seo.visibility || {}) } }));
-      if (res?.category_contacts) setCatContacts((p: any) => ({ ...p, ...res.category_contacts }));
-      if (res?.color_palette) setPalette((p: any) => ({ ...p, ...res.color_palette }));
+      const _d = res?.data || res;
+      if (_d?.one_shot_seo) setSeoTpl((p: any) => ({ ...p, ..._d.one_shot_seo, visibility: { ...DEFAULT_SEO_TPL.visibility, ...(_d.one_shot_seo.visibility || {}) } }));
+      const _ch = _d?.homepage_cms?.categoryHelplines || {};
+      const _ftr = _d?.homepage_cms?.footer || {};
+      const _cs = _d?.contact_settings || {};
+      const _cc = _d?.category_contacts || {};
+      setCatContacts((p: any) => ({
+        ...p,
+        ..._cc,
+        boardingPhone: _cc.boardingPhone || _ch?.boarding?.phone || _cs.boarding_phone || p.boardingPhone,
+        engineeringPhone: _cc.engineeringPhone || _ch?.engineering?.phone || _cs.engineering_phone || p.engineeringPhone,
+        managementPhone: _cc.managementPhone || _ch?.management?.phone || _cs.management_phone || p.managementPhone,
+        footerEmail: _cc.footerEmail || _ftr?.email || _cs.support_email || p.footerEmail,
+      }));
+      if (_d?.color_palette) setPalette((p: any) => ({ ...p, ..._d.color_palette }));
     }).catch(() => {});
     api.get('/superadmin/listing-override/').then((res: any) => {
-      if (Array.isArray(res?.allPaths)) setSavedPaths(res.allPaths);
+      const _d = res?.data || res;
+      if (Array.isArray(_d?.allPaths)) setSavedPaths(_d.allPaths);
     }).catch(() => {});
     api.get('/superadmin/view-count-settings/').then((res: any) => {
-      if (res?.ip_daily_limit !== undefined) {
-        setViewLimit(Number(res.ip_daily_limit));
-        setViewMeta({ updated_at: res.updated_at, updated_by: res.updated_by });
+      const _d = res?.data || res;
+      if (_d?.ip_daily_limit !== undefined) {
+        setViewLimit(Number(_d.ip_daily_limit));
+        setViewMeta({ updated_at: _d.updated_at, updated_by: _d.updated_by });
       }
     }).catch(() => {});
     api.get('/superadmin/email-templates/').then((res: any) => {
@@ -255,7 +267,8 @@ export const OneShotAndCommStudio: React.FC<{
       await api.post('/superadmin/site-config/', { key: 'one_shot_seo', value: seoTpl });
       await api.post('/superadmin/site-config/', { key: 'category_contacts', value: catContacts });
       await api.post('/superadmin/site-config/', { key: 'color_palette', value: palette });
-      onNotify('One-Shot SEO Templates, Category Helplines & Colour Palette applied across all listing pages!');
+      invalidateHomepageCmsCache();
+      onNotify('One-Shot SEO Templates, Category Helplines, Footer Email & Colour Palette saved and synced everywhere!');
     } catch (e: any) {
       onNotify(e?.message || 'Save failed');
     } finally {
@@ -609,14 +622,10 @@ export const OneShotAndCommStudio: React.FC<{
           <h2 className="text-lg font-extrabold text-slate-900">Category-wise Contact Numbers, Tax &amp; Email Settings</h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              ['Engineering Helpline', 'engineeringPhone'],
-              ['Management Helpline', 'managementPhone'],
-              ['Medical Helpline', 'medicalPhone'],
-              ['Boarding School Helpline', 'boardingPhone'],
-              ['Day School Helpline', 'dayPhone'],
-              ['Play School Helpline', 'playPhone'],
-              ['Listing Page Call Number', 'listingCallNumber'],
-              ['Listing Page WhatsApp', 'listingWhatsappNumber'],
+              ['1. Boarding Schools Helpline (Listing, Profile & Footer)', 'boardingPhone'],
+              ['2. Engineering Colleges Helpline (Listing, Profile & Footer)', 'engineeringPhone'],
+              ['3. Management / MBA Helpline (Listing, Profile & Footer)', 'managementPhone'],
+              ['Footer Admissions / Support Email', 'footerEmail'],
               ['Footer Domain Name', 'domainName'],
               ['From Email (Outgoing Sender)', 'fromEmail'],
               ['To Email (Admin Alerts: Registration & Edits)', 'toEmail'],
