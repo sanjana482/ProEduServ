@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { aqApi as api } from '../../lib/aqApi';
 import { API_URL } from '../../lib/api';
 import { RichTextEditor } from './RichTextEditor';
+import legacyExactSeoMapJson from '../../data/legacyExactSeoMap.json';
 import {
   CheckCircle2,
   Download,
@@ -125,6 +126,63 @@ export const SuperAdminEnterpriseTabs: React.FC<{
   const [redirects, setRedirects] = useState<any[]>([]);
   const [newLp, setNewLp] = useState({ urlPath: '/engineering-colleges', h1: '', introText: '', overviewText: '', whyPopularText: '', faqsText: '', city: '', state: '', metaTitle: '', metaDescription: '', rankingMode: 'weighted' });
   const [newRedirect, setNewRedirect] = useState({ source_path: '', target_url: '', status_code: 301 });
+  const [lpCategoryFilter, setLpCategoryFilter] = useState<'all' | 'boarding' | 'engineering' | 'management' | 'affiliated' | 'other'>('all');
+  const [lpSearchQuery, setLpSearchQuery] = useState('');
+  const [lpShowCount, setLpShowCount] = useState(25);
+
+  const legacySeoMap = legacyExactSeoMapJson as Record<string, { t: string; d: string; k?: string }>;
+  const classifyLpCategory = (urlPath: string): 'boarding' | 'engineering' | 'management' | 'affiliated' | 'other' => {
+    const p = (urlPath || '').toLowerCase();
+    if (p.startsWith('/affilated/')) return 'affiliated';
+    if (p.includes('boarding-school')) return 'boarding';
+    if (p.includes('engineering-college')) return 'engineering';
+    if (p.includes('management-college')) return 'management';
+    return 'other';
+  };
+
+  const mergedLandingRows = useMemo(() => {
+    const dbByPath = new Map<string, any>();
+    for (const lp of landingPages) {
+      const p = String(lp.urlPath || '').trim();
+      if (p) dbByPath.set(p, lp);
+    }
+    const allPaths = Array.from(new Set([...Object.keys(legacySeoMap), ...Array.from(dbByPath.keys())]));
+    return allPaths.map((urlPath) => {
+      const dbRow = dbByPath.get(urlPath);
+      const liveRow = legacySeoMap[urlPath];
+      return {
+        urlPath,
+        category: classifyLpCategory(urlPath),
+        isEditedInAdmin: Boolean(dbRow),
+        dbRow,
+        metaTitle: (dbRow?.metaTitle || liveRow?.t || ''),
+        metaDescription: (dbRow?.metaDescription || liveRow?.d || ''),
+        metaKeywords: liveRow?.k || '',
+        h1: dbRow?.h1 || '',
+        rankingMode: dbRow?.rankingMode || 'weighted',
+        institutionCount: dbRow?.institutionCount ?? null,
+      };
+    });
+  }, [landingPages, legacySeoMap]);
+
+  const selectUrlForEdit = (urlPath: string) => {
+    const cleanPath = urlPath.trim();
+    const dbRow = landingPages.find((lp) => lp.urlPath === cleanPath);
+    const liveRow = legacySeoMap[cleanPath];
+    setNewLp({
+      urlPath: cleanPath,
+      h1: dbRow?.h1 || '',
+      introText: dbRow?.introText || '',
+      overviewText: dbRow?.overviewText || '',
+      whyPopularText: dbRow?.whyPopularText || '',
+      faqsText: Array.isArray(dbRow?.customFaqs) ? dbRow.customFaqs.map((f: any) => `${f.q || ''} | ${f.a || ''}`).join('\n') : '',
+      city: dbRow?.city || '',
+      state: dbRow?.state || '',
+      metaTitle: dbRow?.metaTitle || liveRow?.t || '',
+      metaDescription: dbRow?.metaDescription || liveRow?.d || '',
+      rankingMode: dbRow?.rankingMode || 'weighted',
+    });
+  };
 
   // Site Control & Email
   const [siteConfigs, setSiteConfigs] = useState<any>({});
@@ -1824,7 +1882,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 <button
                   key={preset.path}
                   type="button"
-                  onClick={() => setNewLp({ ...newLp, urlPath: preset.path })}
+                  onClick={() => selectUrlForEdit(preset.path)}
                   className={`px-3 py-1 rounded-full border font-bold transition cursor-pointer ${
                     newLp.urlPath === preset.path ? 'bg-primary text-white border-primary' : 'bg-surface-container-low text-primary border-purple-200 hover:bg-purple-50'
                   }`}
@@ -1865,41 +1923,140 @@ export const SuperAdminEnterpriseTabs: React.FC<{
               <textarea value={newLp.overviewText} onChange={(e) => setNewLp({ ...newLp, overviewText: e.target.value })} placeholder="About Section (shown below the institution cards)..." className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={2} />
               <textarea value={newLp.whyPopularText} onChange={(e) => setNewLp({ ...newLp, whyPopularText: e.target.value })} placeholder="Key Highlights (format: Label | Value, one per line, e.g. Verified Campuses | 335+)" className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={3} />
               <textarea value={newLp.faqsText} onChange={(e) => setNewLp({ ...newLp, faqsText: e.target.value })} placeholder="Custom FAQs (format: Question | Answer, one per line)" className="md:col-span-3 rounded-lg border px-3 py-2 text-xs" rows={3} />
+              {legacySeoMap[newLp.urlPath]?.k && (
+                <div className="md:col-span-3 rounded-lg border border-purple-200 bg-purple-50/50 px-3 py-2 text-[11px] text-slate-700">
+                  <strong className="text-primary">Live Meta Keywords (proeduserv.com):</strong> {legacySeoMap[newLp.urlPath].k}
+                </div>
+              )}
               <button type="submit" className="w-fit rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white cursor-pointer">Save &amp; Publish Page SEO</button>
             </form>
 
-            <div className="divide-y">
-              {landingPages.map((lp) => (
-                <div key={lp.id} className="py-3 flex flex-wrap justify-between items-center gap-2 text-xs">
-                  <div>
-                    <strong className="text-primary">{lp.urlPath}</strong> &middot; {lp.h1 || 'No H1'} &middot; Mode: <code>{lp.rankingMode}</code> &middot; Count: <b>{lp.institutionCount}</b>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setNewLp({
-                        urlPath: lp.urlPath || '',
-                        h1: lp.h1 || '',
-                        introText: lp.introText || '',
-                        overviewText: lp.overviewText || '',
-                        whyPopularText: lp.whyPopularText || '',
-                        faqsText: Array.isArray(lp.customFaqs) ? lp.customFaqs.map((f: any) => `${f.q || ''} | ${f.a || ''}`).join('\n') : '',
-                        city: lp.city || '',
-                        state: lp.state || '',
-                        metaTitle: lp.metaTitle || '',
-                        metaDescription: lp.metaDescription || '',
-                        rankingMode: lp.rankingMode || 'weighted',
-                      })}
-                      className="rounded bg-primary/10 px-3 py-1 font-bold text-primary hover:bg-primary/20 cursor-pointer"
-                    >
-                      Edit
-                    </button>
-                    <button onClick={async () => { await api.post(`/superadmin/landing-pages/${lp.id}/recalculate/`, {}); onNotify('Recalculated from DB.'); loadTab(); }} className="rounded bg-surface-container px-3 py-1 font-bold text-primary cursor-pointer">
-                      Recalculate from DB
-                    </button>
-                  </div>
+            {/* Category-wise Live SEO Directory (2,441+ URLs + Admin Overrides) */}
+            <div className="pt-4 border-t border-purple-100 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-primary">Category-Wise Live SEO Title, Description &amp; Keywords ({mergedLandingRows.length} URLs)</h3>
+                  <p className="text-[11px] text-slate-500">Har URL ka live Title, Description &amp; Keyword yahan dikhta hai. Kisi bhi URL par &quot;Edit&quot; click karke upar form me badal sakte hain.</p>
                 </div>
-              ))}
+                <input
+                  type="text"
+                  value={lpSearchQuery}
+                  onChange={(e) => { setLpSearchQuery(e.target.value); setLpShowCount(25); }}
+                  placeholder="Search URL, title, or description..."
+                  className="rounded-lg border px-3 py-1.5 text-xs w-full sm:w-72"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {([
+                  ['all', 'All URLs'],
+                  ['boarding', 'Boarding Schools'],
+                  ['engineering', 'Engineering Colleges'],
+                  ['management', 'Management Colleges'],
+                  ['affiliated', 'Affiliated Boards'],
+                  ['other', 'Other / Vendor / Explore'],
+                ] as const).map(([catKey, catLabel]) => {
+                  const cnt = catKey === 'all' ? mergedLandingRows.length : mergedLandingRows.filter((r) => r.category === catKey).length;
+                  const active = lpCategoryFilter === catKey;
+                  return (
+                    <button
+                      key={catKey}
+                      type="button"
+                      onClick={() => { setLpCategoryFilter(catKey); setLpShowCount(25); }}
+                      className={`px-3 py-1 rounded-full border font-bold cursor-pointer transition ${
+                        active ? 'bg-primary text-white border-primary' : 'bg-white text-slate-700 border-purple-200 hover:bg-purple-50'
+                      }`}
+                    >
+                      {catLabel} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(() => {
+                const q = lpSearchQuery.trim().toLowerCase();
+                const filtered = mergedLandingRows.filter((r) => {
+                  if (lpCategoryFilter !== 'all' && r.category !== lpCategoryFilter) return false;
+                  if (!q) return true;
+                  return (
+                    r.urlPath.toLowerCase().includes(q) ||
+                    r.metaTitle.toLowerCase().includes(q) ||
+                    r.metaDescription.toLowerCase().includes(q) ||
+                    r.metaKeywords.toLowerCase().includes(q)
+                  );
+                });
+                const visible = filtered.slice(0, lpShowCount);
+                return (
+                  <div className="space-y-2">
+                    <div className="divide-y rounded-xl border border-purple-100 bg-slate-50/40">
+                      {visible.map((row) => (
+                        <div key={row.urlPath} className="p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 text-xs">
+                          <div className="space-y-1 min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <strong className="text-primary break-all">{row.urlPath}</strong>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-100 text-primary">
+                                {row.category}
+                              </span>
+                              {row.isEditedInAdmin ? (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                  Edited in Super Admin
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                                  Live SEO (proeduserv.com)
+                                </span>
+                              )}
+                              {row.institutionCount !== null && (
+                                <span className="text-[11px] text-slate-500">Count: <b>{row.institutionCount}</b></span>
+                              )}
+                            </div>
+                            <div className="text-slate-800"><span className="font-semibold text-slate-500">Title:</span> {row.metaTitle || '—'}</div>
+                            <div className="text-slate-600 line-clamp-2"><span className="font-semibold text-slate-500">Description:</span> {row.metaDescription || '—'}</div>
+                            {row.metaKeywords && (
+                              <div className="text-[11px] text-slate-500 line-clamp-1"><span className="font-semibold">Keywords:</span> {row.metaKeywords}</div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                selectUrlForEdit(row.urlPath);
+                                if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="rounded bg-primary/10 px-3 py-1.5 font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            {row.dbRow && (
+                              <button
+                                type="button"
+                                onClick={async () => { await api.post(`/superadmin/landing-pages/${row.dbRow.id}/recalculate/`, {}); onNotify('Recalculated from DB.'); loadTab(); }}
+                                className="rounded bg-surface-container px-3 py-1.5 font-bold text-primary cursor-pointer"
+                              >
+                                Recalculate
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {visible.length === 0 && (
+                        <div className="p-6 text-center text-xs text-slate-500">No matching SEO URLs found.</div>
+                      )}
+                    </div>
+                    {filtered.length > lpShowCount && (
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setLpShowCount((c) => c + 25)}
+                          className="rounded-full bg-purple-50 hover:bg-purple-100 border border-purple-200 px-4 py-1.5 text-xs font-bold text-primary cursor-pointer"
+                        >
+                          Show 25 More ({filtered.length - lpShowCount} remaining)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
