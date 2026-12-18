@@ -156,30 +156,38 @@ export default function JsonLd({
 
   // Single Institution Schema (Profile Pages — Rich Stars, Fee Range, Reviews)
   if (organization) {
+    const orgUrl = absUrl(organization.url);
+    const orgImg = organization.image ? absUrl(organization.image) : undefined;
+    const addr: any = {
+      "@type": "PostalAddress",
+      addressCountry: "IN",
+    };
+    if (organization.addressLocality) addr.addressLocality = organization.addressLocality;
+    if (organization.addressRegion) addr.addressRegion = organization.addressRegion;
+    if (organization.postalCode) addr.postalCode = organization.postalCode;
+
     const orgSchema: any = {
       "@context": "https://schema.org",
       "@type": organization.type || "EducationalOrganization",
       name: organization.name,
-      url: absUrl(organization.url),
+      url: orgUrl,
+      logo: orgImg || `${SITE_ORIGIN}/favicon.ico`,
       ...(organization.description ? { description: organization.description } : {}),
-      ...(organization.image ? { image: organization.image } : {}),
+      ...(orgImg ? { image: orgImg } : {}),
       ...(organization.telephone ? { telephone: organization.telephone } : {}),
       ...(organization.email ? { email: organization.email } : {}),
-      ...(organization.priceRange ? { priceRange: organization.priceRange } : {}),
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: organization.addressLocality || "",
-        addressRegion: organization.addressRegion || "",
-        ...(organization.postalCode ? { postalCode: organization.postalCode } : {}),
-        addressCountry: "IN",
-      },
+      address: addr,
     };
     if (organization.lowPrice || organization.highPrice) {
-      orgSchema.offers = {
-        "@type": "AggregateOffer",
+      orgSchema.makesOffer = {
+        "@type": "Offer",
         priceCurrency: "INR",
-        ...(organization.lowPrice ? { lowPrice: organization.lowPrice } : {}),
-        ...(organization.highPrice ? { highPrice: organization.highPrice } : {}),
+        priceSpecification: {
+          "@type": "PriceSpecification",
+          priceCurrency: "INR",
+          ...(organization.lowPrice ? { minPrice: organization.lowPrice } : {}),
+          ...(organization.highPrice ? { maxPrice: organization.highPrice } : {}),
+        },
       };
     }
     if (organization.rating) {
@@ -255,18 +263,16 @@ export default function JsonLd({
       itemListElement: items.map((item, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: absUrl(item.url),
         item: {
           "@type": "EducationalOrganization",
           name: item.name,
           url: absUrl(item.url),
           description: item.description,
-          ...(item.image ? { image: item.image } : {}),
-          ...(item.priceRange ? { priceRange: item.priceRange } : {}),
+          ...(item.image ? { image: absUrl(item.image) } : {}),
           address: {
             "@type": "PostalAddress",
-            addressLocality: item.addressLocality || "",
-            addressRegion: item.addressRegion || "",
+            ...(item.addressLocality ? { addressLocality: item.addressLocality } : {}),
+            ...(item.addressRegion ? { addressRegion: item.addressRegion } : {}),
             addressCountry: "IN",
           },
           ...(item.rating

@@ -927,7 +927,7 @@ export function AqBoardingSchoolProfileClient({
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 md:px-12 py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-8 space-y-8">
           {/* 1. INSTITUTION PROFILE — ABOUT (Matches College Profile Card) */}
-          <section id="sec-overview" className="scroll-mt-36 bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 border-l-4 border-l-[#fc6a1f] shadow-sm space-y-3">
+          <section id="sec-overview" className="scroll-mt-36 bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 shadow-sm space-y-3">
             <ProfileSectionHeading
               eyebrow="Institution Profile"
               title="About"
