@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft, Calendar, Eye, UserRound } from "lucide-react";
 import { API_URL } from "../../lib/api";
 import { formatViews } from "../../lib/formatViews";
+import JsonLd from "../../components/JsonLd";
 
 export default function BlogDetailPage() {
   const params = useParams();
@@ -87,13 +88,31 @@ export default function BlogDetailPage() {
     "@type": "Article",
     headline: post.seo_title || post.title,
     description: post.seo_description || post.excerpt,
+    ...(post.image_url ? { image: post.image_url } : {}),
     author: { "@type": "Person", name: post.author_name || "ProEduServ Editorial" },
+    publisher: {
+      "@type": "Organization",
+      name: "ProEduServ",
+      url: "https://www.proeduserv.com",
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `https://www.proeduserv.com/blog/${slug}`,
+    },
     datePublished: post.created_at,
+    dateModified: post.updated_at || post.created_at,
   };
 
   return (
     <article className="max-w-4xl mx-auto px-4 md:px-6 py-10 space-y-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+      <JsonLd
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "Blog", url: "/blog" },
+          { name: post.title, url: `/blog/${slug}` },
+        ]}
+      />
 
       <Link href="/blog" className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
         <ArrowLeft className="h-4 w-4" /> Back to All Articles

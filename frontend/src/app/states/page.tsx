@@ -1,4 +1,5 @@
 import Link from "next/link";
+import JsonLd from "../components/JsonLd";
 
 export default function StatesDirectoryPage() {
   const states = [
@@ -18,6 +19,24 @@ export default function StatesDirectoryPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-12">
+      <JsonLd
+        pageSchema={{
+          type: "CollectionPage",
+          name: "All-India States & UTs Education Directory | ProEduServ",
+          url: "/states",
+          description: "Explore premier boarding schools, MBA faculties, and engineering colleges across Indian states and union territories.",
+        }}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "States Directory", url: "/states" },
+        ]}
+        items={states.map((s) => ({
+          name: s.name,
+          url: `/states/${s.slug}`,
+          description: `${s.count} across ${s.hubs}`,
+          addressRegion: s.name,
+        }))}
+      />
       <div className="mb-10">
         <span className="text-xs font-bold text-secondary uppercase tracking-wider block mb-2">
           Academic Geography

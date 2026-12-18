@@ -40,6 +40,8 @@ import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
 // PES_COLLEGE_COUNSELLOR_BANNER_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
+import { ProfileSectionHeading } from "./ProfileSectionHeading";
+import { buildCollegeFaqs } from "../lib/richFaqHelpers";
 
 type TabKey =
   | "overview"
@@ -1014,21 +1016,20 @@ export function AqCollegeProfileClient({
                 id="sec-about"
                 className="bg-surface-container-lowest rounded-3xl p-6 sm:p-9 border border-primary-container/10 border-l-4 border-l-secondary shadow-sm scroll-mt-36 space-y-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                      Institution Profile
-                    </span>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      About {displayName}
-                    </h2>
-                  </div>
-                  {cleanVal(data.affiliation) && (
-                    <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-surface-container-low text-primary">
-                      {data.affiliation}
-                    </span>
-                  )}
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Institution Profile"
+                  title="About"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                  rightSlot={
+                    cleanVal(data.affiliation) ? (
+                      <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-purple-50 text-[#35115c]">
+                        {data.affiliation}
+                      </span>
+                    ) : null
+                  }
+                />
                 <p className="text-on-surface-variant text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
                   {showFullAbout || data.description.length <= 360
                     ? data.description
@@ -1052,14 +1053,13 @@ export function AqCollegeProfileClient({
                 id="sec-highlights"
                 className="scroll-mt-36 bg-gradient-to-br from-surface-container-lowest to-surface-container-low rounded-3xl p-6 sm:p-9 border border-primary-container/10 shadow-sm space-y-5"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                    At a Glance
-                  </span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                    Key Highlights of {displayName}
-                  </h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="At a Glance"
+                  title="Key Highlights"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
                 {(() => {
                   const longItems = data.highlights.filter(
                     (h: any) => String(h.value || "").length > 42 || String(h.value || "").split(",").length >= 4
@@ -1123,14 +1123,13 @@ export function AqCollegeProfileClient({
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-9 border border-primary-container/10 shadow-sm space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                      Core Strengths
-                    </span>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      Specialties &amp; Key Strengths
-                    </h2>
-                  </div>
+                  <ProfileSectionHeading
+                    eyebrow="Core Strengths"
+                    title="Specialties & Key Strengths"
+                    instituteName={displayName}
+                    city={cleanVal(data.city)}
+                    state={cleanVal(data.state)}
+                  />
                   <span className="text-xs font-semibold px-3 py-1 rounded-full bg-secondary-fixed text-secondary">
                     {data.specialties.length} highlights
                   </span>
@@ -1165,14 +1164,20 @@ export function AqCollegeProfileClient({
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                      Academic Programmes
-                    </span>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      Courses &amp; Eligibility of {displayName} ({filteredCourses.length})
-                    </h2>
-                    <p className="text-sm text-on-surface-variant mt-1">
+                  <div className="space-y-1">
+                    <ProfileSectionHeading
+                      eyebrow="Academic Programmes"
+                      title="Courses & Eligibility"
+                      instituteName={displayName}
+                      city={cleanVal(data.city)}
+                      state={cleanVal(data.state)}
+                      rightSlot={
+                        <span className="text-xs font-semibold px-3 py-1 rounded-full bg-purple-50 text-[#35115c]">
+                          {filteredCourses.length} Programmes
+                        </span>
+                      }
+                    />
+                    <p className="text-sm text-on-surface-variant">
                       Degree-wise intake, eligibility, entrance exams, and tuition fee.
                     </p>
                   </div>
@@ -1312,10 +1317,13 @@ export function AqCollegeProfileClient({
                 id="sec-fees"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-6"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Fee Breakdown</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Tuition Fee Structure of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Fee Breakdown"
+                  title="Tuition Fee Structure"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
 
                 {feeSections.degreeTuitionGroups.map(([degreeName, rows]) => (
                   <div key={degreeName} className="space-y-2.5">
@@ -1400,10 +1408,13 @@ export function AqCollegeProfileClient({
                 id="sec-admission"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-7"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Admissions</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Admission Process &amp; Schedule of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Admissions"
+                  title="Admission Process & Schedule"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
 
                 {data.entrance_exams?.length > 0 && (
                   <div className="space-y-3">
@@ -1566,10 +1577,14 @@ export function AqCollegeProfileClient({
                   className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Merit &amp; Ranks</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Cutoffs of {displayName} ({deduped.length})</h2>
-                </div>
+                    <ProfileSectionHeading
+                      eyebrow="Merit & Ranks"
+                      title="Cutoffs"
+                      instituteName={displayName}
+                      city={cleanVal(data.city)}
+                      state={cleanVal(data.state)}
+                      suffix={`(${deduped.length})`}
+                    />
                     <span className="text-xs text-outline">Grouped by Exam &amp; Year</span>
                   </div>
                   <input
@@ -1677,10 +1692,13 @@ export function AqCollegeProfileClient({
                 id="sec-placements"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-5"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Career Outcomes</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Placements &amp; Career Outcomes of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Career Outcomes"
+                  title="Placements & Career Outcomes"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
 
                 {(data.highest_package_lpa ||
                   data.average_package_lpa ||
@@ -1776,10 +1794,13 @@ export function AqCollegeProfileClient({
                 id="sec-rankings"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">National Benchmarks</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Rankings &amp; Recognition of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="National Benchmarks"
+                  title="Rankings & Recognition"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {data.rankings.map((rk: any) => (
                     <div
@@ -1805,10 +1826,13 @@ export function AqCollegeProfileClient({
                 id="sec-scholarships"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Financial Aid</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Scholarships &amp; Financial Aid of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Financial Aid"
+                  title="Scholarships & Financial Aid"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
                 <div className="space-y-3">
                   {data.scholarships.map((sc: any) => (
                     <div
@@ -1841,10 +1865,13 @@ export function AqCollegeProfileClient({
                 id="sec-campus-env"
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-3"
               >
-                <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Campus Life</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus &amp; Environment of {displayName}</h2>
-                </div>
+                <ProfileSectionHeading
+                  eyebrow="Campus Life"
+                  title="Campus & Environment"
+                  instituteName={displayName}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                />
                 <p className="text-on-surface-variant text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
                   {showFullCampusDesc || data.campus_description.length <= 360
                     ? data.campus_description
@@ -1869,10 +1896,13 @@ export function AqCollegeProfileClient({
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Infrastructure</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus Facilities of {displayName}</h2>
-                </div>
+                  <ProfileSectionHeading
+                    eyebrow="Infrastructure"
+                    title="Campus Facilities"
+                    instituteName={displayName}
+                    city={cleanVal(data.city)}
+                    state={cleanVal(data.state)}
+                  />
                   <span className="text-xs font-semibold px-3 py-1 rounded-full bg-surface-container-low text-primary">
                     {classifiedFacilities.reduce((acc, g) => acc + g.items.length, 0)} facilities across{" "}
                     {classifiedFacilities.length} categories
@@ -1940,10 +1970,13 @@ export function AqCollegeProfileClient({
                 className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                  <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Visual Tour</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Photo Gallery of {displayName}</h2>
-                </div>
+                  <ProfileSectionHeading
+                    eyebrow="Visual Tour"
+                    title="Photo Gallery"
+                    instituteName={displayName}
+                    city={cleanVal(data.city)}
+                    state={cleanVal(data.state)}
+                  />
                   <span className="text-xs text-outline">Click any photo to enlarge ({data.images.length})</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -2050,14 +2083,13 @@ export function AqCollegeProfileClient({
               id="sec-documents"
               className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-9 border border-primary-container/10 shadow-sm space-y-5"
             >
-              <div>
-                <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                  Prospectus &amp; Guides
-                </span>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                  Documents &amp; Brochures of {displayName}
-                </h2>
-              </div>
+              <ProfileSectionHeading
+                eyebrow="Prospectus & Guides"
+                title="Documents & Brochures"
+                instituteName={displayName}
+                city={cleanVal(data.city)}
+                state={cleanVal(data.state)}
+              />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {data.documents?.length > 0 &&
@@ -2174,14 +2206,13 @@ export function AqCollegeProfileClient({
             >
               <div className="p-6 sm:p-9 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                      Campus Address &amp; Map
-                    </span>
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      Location &amp; Contact Details of {displayName}
-                    </h2>
-                  </div>
+                  <ProfileSectionHeading
+                    eyebrow="Campus Address & Map"
+                    title="Location & Contact Details"
+                    instituteName={displayName}
+                    city={cleanVal(data.city)}
+                    state={cleanVal(data.state)}
+                  />
                   <span className="text-xs px-3 py-1 rounded-full bg-secondary-fixed text-[#fc6a1f] font-bold">
                     {[cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ")}
                   </span>
@@ -2400,47 +2431,22 @@ export function AqCollegeProfileClient({
 
       {/* FULL-WIDTH BOTTOM SECTIONS (NO ENQUIRE FORM ON THE SIDE) */}
       <div className="max-w-7xl mx-auto w-full px-4 md:px-6 mt-12 space-y-12">
-        {/* FAQs (Always shown with smart fallback when DB FAQs are empty) */}
+        {/* FAQs (6 Rich SEO FAQs with Name, City, State) */}
         {(() => {
-          const faqList =
-            Array.isArray(data.faqs) && data.faqs.length > 0
-              ? data.faqs
-              : [
-                  {
-                    question: `What courses and programmes are offered at ${displayName}?`,
-                    answer: `${displayName}${cleanVal(data.city) ? ` in ${cleanVal(data.city)}` : ""} offers ${
-                      effectiveCourses.length > 0
-                        ? effectiveCourses
-                            .slice(0, 4)
-                            .map((c: any) => cleanVal(c.display_name || c.degree))
-                            .filter(Boolean)
-                            .join(", ")
-                        : "undergraduate and postgraduate degree programmes"
-                    }.`,
-                  },
-                  {
-                    question: `How can I apply for admission to ${displayName}?`,
-                    answer: `You can submit the Admission Enquiry form on this page or connect with a ProEduServ Counsellor to get eligibility details, fee breakdown, and counselling support for ${displayName}.`,
-                  },
-                  {
-                    question: `Are hostel and campus facilities available at ${displayName}?`,
-                    answer: `${displayName} provides academic classrooms, laboratories, library resources, and student support facilities${
-                      cleanVal(data.city) || cleanVal(data.state)
-                        ? ` in ${[cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ")}`
-                        : ""
-                    }.`,
-                  },
-                ];
+          const faqList = buildCollegeFaqs({
+            ...data,
+            name: displayName,
+            courses: effectiveCourses,
+          });
           return (
           <section id="sec-faqs" className="scroll-mt-36 bg-[#fdf9ff] rounded-3xl p-6 sm:p-10 border border-purple-100 shadow-xs space-y-6">
-            <div className="text-center max-w-2xl mx-auto">
-              <span className="text-xs font-bold uppercase tracking-wider block mb-2 px-3 py-1 bg-purple-100 text-primary w-fit mx-auto rounded-full">
-                Clarity &amp; Assurance
-              </span>
-              <h2 className="font-serif text-2xl sm:text-4xl text-primary font-bold">
-                Frequently Asked Questions of {displayName}
-              </h2>
-            </div>
+            <ProfileSectionHeading
+              eyebrow="Clarity & Assurance"
+              title="Frequently Asked Questions"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             <div className="max-w-4xl mx-auto flex flex-col gap-3.5">
               {faqList.map((fq: any, idx: number) => {
                 const isOpen = openFaqIdx === idx;
@@ -2486,15 +2492,13 @@ export function AqCollegeProfileClient({
           className="scroll-mt-36 bg-surface-container-lowest rounded-3xl p-6 sm:p-10 border border-primary-container/10 shadow-sm space-y-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
-                Campus Feedback
-              </span>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary flex items-center gap-2">
-                <MessageSquarePlus className="w-6 h-6 text-[#fc6a1f]" />
-                <span>Student &amp; Alumni Reviews of {displayName}</span>
-              </h2>
-            </div>
+            <ProfileSectionHeading
+              eyebrow="Campus Feedback"
+              title="Student & Alumni Reviews"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-surface-container-low text-primary">
               {allReviews.length} review(s)
             </span>

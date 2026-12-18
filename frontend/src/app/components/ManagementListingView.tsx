@@ -287,6 +287,16 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
       answer:
         "Government and state-aided institutions such as Jamnalal Bajaj Institute of Management Studies (JBIMS Mumbai) and FMS Delhi offer total course fees under ₹2 Lakh to ₹6 Lakhs while providing average placement packages of ₹28+ LPA, delivering unmatched RoI.",
     },
+    {
+      question: "What MBA specialisations have the highest corporate demand in 2026-27?",
+      answer:
+        "Finance, Strategy & Consulting, Product Management, Business Analytics, and Supply Chain Operations command strong corporate hiring across tier-1 and tier-2 B-Schools.",
+    },
+    {
+      question: "How can MBA aspirants get free shortlisting guidance on ProEduServ?",
+      answer:
+        "Use ProEduServ's free MBA Advisory Desk to match your CAT, XAT, SNAP, or MAH-CET percentile with verified B-Schools and scholarship options.",
+    },
   ];
 
   return (
@@ -845,6 +855,45 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Quick Comparison Table */}
+            {filteredColleges.length > 0 && (
+              <section className="mt-10 bg-white rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4">
+                <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-xl sm:text-2xl font-bold text-primary">
+                  Top MBA &amp; Management Colleges in India — Quick Comparison
+                </h2>
+                <div className="overflow-x-auto rounded-2xl border border-purple-100">
+                  <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-[#430d6e] text-white text-[11px] uppercase tracking-wider">
+                        <th className="py-3 px-4">B-School Name</th>
+                        <th className="py-3 px-4">City, State</th>
+                        <th className="py-3 px-4">Degree / Type</th>
+                        <th className="py-3 px-4 text-right">Indicative Fee</th>
+                        <th className="py-3 px-4 text-center">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-purple-100 bg-white">
+                      {filteredColleges.slice(0, 6).map((inst) => (
+                        <tr key={`mtbl-${inst.id}`} className="hover:bg-purple-50/40">
+                          <td className="py-3 px-4 font-bold text-[#35115c]">
+                            <Link href={inst.slug ? `/college/${inst.slug}` : "/management-colleges"} className="hover:text-[#fc6a1f] hover:underline">
+                              {inst.name}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{[inst.city, inst.state].filter(Boolean).join(", ")}</td>
+                          <td className="py-3 px-4 text-slate-700">{inst.instituteType || "MBA / PGDM"}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-[#35115c]">
+                            {inst.courses?.[0]?.annualFee ? `₹${Number(inst.courses[0].annualFee).toLocaleString("en-IN")}/yr` : "On Request"}
+                          </td>
+                          <td className="py-3 px-4 text-center font-bold text-[#fc6a1f]">{Number(inst.rating || 4.5).toFixed(1)} ★</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
 
             {/* SEO Content & FAQ Section */}

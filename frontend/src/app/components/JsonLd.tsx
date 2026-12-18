@@ -17,6 +17,14 @@ interface ReviewSchemaItem {
   datePublished?: string;
 }
 
+interface CourseSchemaItem {
+  name: string;
+  description?: string;
+  providerName?: string;
+  timeRequired?: string;
+  feeInr?: number;
+}
+
 interface OrganizationSchema {
   type?: "EducationalOrganization" | "CollegeOrUniversity" | "School";
   name: string;
@@ -36,9 +44,29 @@ interface OrganizationSchema {
   reviews?: ReviewSchemaItem[];
 }
 
+interface WebsiteSchema {
+  name?: string;
+  url?: string;
+  description?: string;
+  searchTarget?: string;
+  logo?: string;
+  telephone?: string;
+  email?: string;
+}
+
+interface PageSchema {
+  type?: "CollectionPage" | "AboutPage" | "ContactPage" | "Blog" | "WebPage";
+  name: string;
+  url: string;
+  description?: string;
+}
+
 interface JsonLdProps {
+  website?: WebsiteSchema;
+  pageSchema?: PageSchema;
   breadcrumbs?: BreadcrumbItem[];
   organization?: OrganizationSchema;
+  courses?: CourseSchemaItem[];
   items?: {
     name: string;
     url: string;
@@ -53,8 +81,64 @@ interface JsonLdProps {
   faqs?: FaqItem[];
 }
 
-export default function JsonLd({ breadcrumbs, organization, items, faqs }: JsonLdProps) {
+const SITE_ORIGIN = "https://www.proeduserv.com";
+
+function absUrl(u: string): string {
+  if (!u) return SITE_ORIGIN;
+  if (u.startsWith("http://") || u.startsWith("https://")) return u;
+  return `${SITE_ORIGIN}${u.startsWith("/") ? u : `/${u}`}`;
+}
+
+export default function JsonLd({
+  website,
+  pageSchema,
+  breadcrumbs,
+  organization,
+  courses,
+  items,
+  faqs,
+}: JsonLdProps) {
   const schemas: any[] = [];
+
+  // WebSite + Root EducationalOrganization Schema (Homepage)
+  if (website) {
+    const siteUrl = absUrl(website.url || "/");
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: website.name || "ProEduServ",
+      url: siteUrl,
+      ...(website.description ? { description: website.description } : {}),
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_ORIGIN}${website.searchTarget || "/engineering-colleges?q="}{search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    });
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "EducationalOrganization",
+      name: website.name || "ProEduServ",
+      url: siteUrl,
+      ...(website.description ? { description: website.description } : {}),
+      ...(website.logo ? { logo: absUrl(website.logo) } : {}),
+      ...(website.telephone ? { telephone: website.telephone } : {}),
+      ...(website.email ? { email: website.email } : {}),
+      areaServed: "IN",
+    });
+  }
+
+  // Page Schema (CollectionPage / AboutPage / ContactPage / Blog)
+  if (pageSchema) {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": pageSchema.type || "WebPage",
+      name: pageSchema.name,
+      url: absUrl(pageSchema.url),
+      ...(pageSchema.description ? { description: pageSchema.description } : {}),
+      isPartOf: { "@type": "WebSite", name: "ProEduServ", url: SITE_ORIGIN },
+    });
+  }
 
   // Breadcrumbs Schema
   if (breadcrumbs && breadcrumbs.length > 0) {
@@ -65,7 +149,7 @@ export default function JsonLd({ breadcrumbs, organization, items, faqs }: JsonL
         "@type": "ListItem",
         position: index + 1,
         name: crumb.name,
-        item: crumb.url.startsWith("http") ? crumb.url : `https://proeduserv.com${crumb.url}`,
+        item: absUrl(crumb.url),
       })),
     });
   }
@@ -76,7 +160,7 @@ export default function JsonLd({ breadcrumbs, organization, items, faqs }: JsonL
       "@context": "https://schema.org",
       "@type": organization.type || "EducationalOrganization",
       name: organization.name,
-      url: organization.url.startsWith("http") ? organization.url : `https://proeduserv.com${organization.url}`,
+      url: absUrl(organization.url),
       ...(organization.description ? { description: organization.description } : {}),
       ...(organization.image ? { image: organization.image } : {}),
       ...(organization.telephone ? { telephone: organization.telephone } : {}),
@@ -124,6 +208,44 @@ export default function JsonLd({ breadcrumbs, organization, items, faqs }: JsonL
     schemas.push(orgSchema);
   }
 
+  // Course Schemas (College Programmes Rich Results)
+  if (courses && courses.length > 0) {
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      itemListElement: courses.slice(0, 15).map((course, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        item: {
+          "@type": "Course",
+          name: course.name,
+          description:
+            course.description ||
+            `${course.name}${course.providerName ? ` offered by ${course.providerName}` : ""}`,
+          ...(course.providerName
+            ? {
+                provider: {
+                  "@type": "CollegeOrUniversity",
+                  name: course.providerName,
+                },
+              }
+            : {}),
+          ...(course.timeRequired ? { timeRequired: course.timeRequired } : {}),
+          ...(course.feeInr && course.feeInr > 0
+            ? {
+                offers: {
+                  "@type": "Offer",
+                  category: "Tuition",
+                  priceCurrency: "INR",
+                  price: course.feeInr,
+                },
+              }
+            : {}),
+        },
+      })),
+    });
+  }
+
   // ItemList Schema for Listing Pages (Rankings, Fee Range, AggregateRating & Sitelinks)
   if (items && items.length > 0) {
     schemas.push({
@@ -133,11 +255,11 @@ export default function JsonLd({ breadcrumbs, organization, items, faqs }: JsonL
       itemListElement: items.map((item, index) => ({
         "@type": "ListItem",
         position: index + 1,
-        url: item.url.startsWith("http") ? item.url : `https://proeduserv.com${item.url}`,
+        url: absUrl(item.url),
         item: {
           "@type": "EducationalOrganization",
           name: item.name,
-          url: item.url.startsWith("http") ? item.url : `https://proeduserv.com${item.url}`,
+          url: absUrl(item.url),
           description: item.description,
           ...(item.image ? { image: item.image } : {}),
           ...(item.priceRange ? { priceRange: item.priceRange } : {}),

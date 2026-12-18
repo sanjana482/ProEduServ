@@ -368,7 +368,7 @@ export default function HomeAdditionalSections() {
                       <div className="relative h-44 w-full overflow-hidden bg-gradient-to-br from-[#430d6e] via-[#5b2a86] to-[#fc7129] flex items-center justify-center text-white">
                         {item.image ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                          <img src={resolveMediaOriginUrl(item.image)} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                         ) : (
                           <span className="material-symbols-outlined text-4xl opacity-90">
                             {item.kind === "boarding_school" ? "school" : "account_balance"}

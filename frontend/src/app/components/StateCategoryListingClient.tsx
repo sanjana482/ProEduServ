@@ -818,8 +818,12 @@ export function StateCategoryListingClient({
         }}
         items={filteredInstitutions.slice(0, 10).map((inst: Institution) => ({
           name: inst.name,
-          url: inst.slug ? `/college/${inst.slug}` : `/${CAT_ROUTE_MAP[activeCategory]}`,
-          description: inst.shortDescription || `${inst.name} in ${inst.city}, ${inst.state}`,
+          url: inst.slug
+            ? inst.category === "boarding"
+              ? `/boarding-school/${inst.slug}`
+              : `/college/${inst.slug}`
+            : `/${CAT_ROUTE_MAP[activeCategory]}`,
+          description: inst.shortDescription || `${inst.name}, ${inst.city}, ${inst.state}`,
           image: inst.image,
           rating: inst.rating || 4.5,
           reviewCount: inst.reviewsCount || 15,
@@ -829,6 +833,40 @@ export function StateCategoryListingClient({
           addressLocality: inst.city,
           addressRegion: inst.state,
         }))}
+        faqs={[
+          ...(Array.isArray(landingOverride?.customFaqs)
+            ? landingOverride.customFaqs.map((x) => ({ question: x.q, answer: x.a }))
+            : []),
+          {
+            question: `How do I shortlist the best ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`,
+            answer: `Compare tuition fees, board/exam cutoffs, ownership, and reviews for top ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle} using ProEduServ filters.`,
+          },
+          {
+            question: `What is the typical annual fee for ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${stateTitle}?`,
+            answer: `Across ${stateTitle}, annual fees typically fall within ${stateMeta.feeRange} depending on government, autonomous, or private status.`,
+          },
+          {
+            question: `Which entrance exams or boards are accepted in ${locationTitle}?`,
+            answer:
+              activeCategory === "boarding"
+                ? `Boarding schools in ${locationTitle} follow CBSE, ICSE/ISC, IB, or Cambridge curricula with campus admission assessments.`
+                : activeCategory === "management"
+                ? `Management colleges in ${locationTitle} accept CAT, XAT, SNAP, NMAT, CMAT, and state MBA CET scores.`
+                : `Engineering colleges in ${locationTitle} accept JEE Main, JEE Advanced, GATE, and state engineering CET exams.`,
+          },
+          {
+            question: `Which top cities in ${stateTitle} have the best ${CAT_TITLE_MAP[activeCategory].toLowerCase()}?`,
+            answer: `Major admission hubs in ${stateTitle} offer verified residential and day campuses with diverse fee brackets and strong academic records.`,
+          },
+          {
+            question: `Are hostel and residential facilities available in ${locationTitle}?`,
+            answer: `Yes, most leading institutes in ${locationTitle} provide dedicated student hostel blocks, dining halls, medical care, and library access.`,
+          },
+          {
+            question: `Can parents or students get free admission counselling in ${locationTitle}?`,
+            answer: `Yes, ProEduServ Advisors provide free 1-on-1 shortlisting, verified fee breakdowns, and application support in ${locationTitle}.`,
+          },
+        ]}
       />
 
       {/* FULL-WIDTH ANIMATED HERO BANNER */}
@@ -2035,10 +2073,66 @@ export function StateCategoryListingClient({
           />
         )}
 
+        {/* 2C. QUICK COMPARISON TABLE (Google Rich Snippet Table) */}
+        {filteredInstitutions.length > 0 && (
+          <section className="bg-white rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4">
+            <div>
+              <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">
+                Compare At A Glance
+              </span>
+              <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-2xl sm:text-3xl font-bold text-primary">
+                Fee &amp; Rating Overview — {CAT_TITLE_MAP[activeCategory]} in {locationTitle}
+              </h2>
+            </div>
+            <div className="overflow-x-auto rounded-2xl border border-purple-100">
+              <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-[#430d6e] text-white text-[11px] uppercase tracking-wider">
+                    <th className="py-3 px-4">Institute Name</th>
+                    <th className="py-3 px-4">City, State</th>
+                    <th className="py-3 px-4">{activeCategory === "boarding" ? "Board / Type" : "Type / Ownership"}</th>
+                    <th className="py-3 px-4 text-right">Indicative Fee</th>
+                    <th className="py-3 px-4 text-center">Rating</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-purple-100 bg-white">
+                  {filteredInstitutions.slice(0, 8).map((inst) => {
+                    const feeVal = inst.courses[0]?.annualFee;
+                    return (
+                      <tr key={`tbl-${inst.id}`} className="hover:bg-purple-50/40 transition-colors">
+                        <td className="py-3 px-4 font-bold text-[#35115c]">
+                          <Link
+                            href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
+                            className="hover:text-[#fc6a1f] hover:underline"
+                          >
+                            {inst.name}
+                          </Link>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">
+                          {[inst.city, inst.state].filter(Boolean).join(", ")}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700">
+                          {inst.boardingDetails?.board || inst.instituteType || "Verified"}
+                        </td>
+                        <td className="py-3 px-4 text-right font-semibold text-[#35115c] tabular-nums">
+                          {feeVal && feeVal > 0 ? `₹${Number(feeVal).toLocaleString("en-IN")}/yr` : "On Request"}
+                        </td>
+                        <td className="py-3 px-4 text-center font-bold text-[#fc6a1f]">
+                          {Number(inst.rating || 4.5).toFixed(1)} ★
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {/* 3. TOP SELECTED CATEGORY IN LOCATION */}
         {filteredInstitutions.length > 0 && (
           <section className="space-y-5">
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
+            <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-2xl sm:text-3xl font-bold text-primary">
               Top {CAT_TITLE_MAP[activeCategory]} in {locationTitle}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

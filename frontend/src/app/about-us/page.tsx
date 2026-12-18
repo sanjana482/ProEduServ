@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { InfoPageView } from "../components/InfoPageView";
 import { getLegacySeoByPath } from "../data/legacySeoData";
+import JsonLd from "../components/JsonLd";
 
 const seo = getLegacySeoByPath("/about-us");
 
@@ -19,5 +20,21 @@ export const metadata: Metadata = {
 };
 
 export default function AboutUsPage() {
-  return <InfoPageView slug="about" />;
+  return (
+    <>
+      <JsonLd
+        pageSchema={{
+          type: "AboutPage",
+          name: seo.title,
+          url: "/about-us",
+          description: seo.description,
+        }}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "About Us", url: "/about-us" },
+        ]}
+      />
+      <InfoPageView slug="about" />
+    </>
+  );
 }

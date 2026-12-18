@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatViews } from "../lib/formatViews";
+import { resolveMediaOriginUrl } from "../lib/api";
 
 /**
  * Homepage "Featured" section – Bento Spotlight layout.
@@ -126,8 +127,8 @@ export function normalize(src: BentoSource, fallbackCategory: string): BentoItem
     reviews: Number(src.reviews || 0),
     views: Number(src.views || 0),
     badge,
-    image: src.image || "",
-    logo: src.logo || "",
+    image: resolveMediaOriginUrl(src.image || ""),
+    logo: resolveMediaOriginUrl(src.logo || ""),
     description:
       src.description ||
       `Featured ${kind === "boarding_school" ? "residential campus" : "higher education institution"} in ${[src.city, src.state].filter(Boolean).join(", ")} with verified admissions, fees and direct enquiry support.`,

@@ -273,6 +273,16 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
       answer:
         "Graduates from premier Tier-1/Tier-2 engineering colleges in CSE and AI & Data Science secure average packages ranging from ₹15 LPA to ₹24 LPA, with highest international packages crossing ₹50 LPA to ₹60+ LPA.",
     },
+    {
+      question: "Which Indian cities are leading hubs for B.Tech engineering colleges?",
+      answer:
+        "Bengaluru, Pune, Chennai, Hyderabad, Delhi NCR, and Mumbai offer dense clusters of IITs, NITs, autonomous institutes, and tech-park recruiters.",
+    },
+    {
+      question: "How can students compare NIRF rankings, tuition fees, and cutoffs on ProEduServ?",
+      answer:
+        "Filter by state, exam (JEE Main / MHT-CET / KCET), fee range, and ownership on ProEduServ to compare verified B.Tech fees and placement packages free.",
+    },
   ];
 
   return (
@@ -807,6 +817,45 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Quick Comparison Table */}
+            {filteredColleges.length > 0 && (
+              <section className="mt-10 bg-white rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4">
+                <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-xl sm:text-2xl font-bold text-primary">
+                  Top Engineering Colleges in India — Quick Comparison
+                </h2>
+                <div className="overflow-x-auto rounded-2xl border border-purple-100">
+                  <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-[#430d6e] text-white text-[11px] uppercase tracking-wider">
+                        <th className="py-3 px-4">College Name</th>
+                        <th className="py-3 px-4">City, State</th>
+                        <th className="py-3 px-4">Type</th>
+                        <th className="py-3 px-4 text-right">Indicative Fee</th>
+                        <th className="py-3 px-4 text-center">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-purple-100 bg-white">
+                      {filteredColleges.slice(0, 6).map((inst) => (
+                        <tr key={`etbl-${inst.id}`} className="hover:bg-purple-50/40">
+                          <td className="py-3 px-4 font-bold text-[#35115c]">
+                            <Link href={inst.slug ? `/college/${inst.slug}` : "/engineering-colleges"} className="hover:text-[#fc6a1f] hover:underline">
+                              {inst.name}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{[inst.city, inst.state].filter(Boolean).join(", ")}</td>
+                          <td className="py-3 px-4 text-slate-700">{inst.instituteType || "Engineering"}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-[#35115c]">
+                            {inst.courses?.[0]?.annualFee ? `₹${Number(inst.courses[0].annualFee).toLocaleString("en-IN")}/yr` : "On Request"}
+                          </td>
+                          <td className="py-3 px-4 text-center font-bold text-[#fc6a1f]">{Number(inst.rating || 4.5).toFixed(1)} ★</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
 
             {/* SEO Content & FAQ Section */}

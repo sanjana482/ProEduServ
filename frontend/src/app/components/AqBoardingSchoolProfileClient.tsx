@@ -39,6 +39,8 @@ import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
 // PES_UNIFIED_SCHOOL_PROFILE_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
+import { ProfileSectionHeading } from "./ProfileSectionHeading";
+import { buildBoardingSchoolFaqs } from "../lib/richFaqHelpers";
 
 const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
 
@@ -926,21 +928,20 @@ export function AqBoardingSchoolProfileClient({
         <div className="lg:col-span-8 space-y-8">
           {/* 1. INSTITUTION PROFILE — ABOUT (Matches College Profile Card) */}
           <section id="sec-overview" className="scroll-mt-36 bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 border-l-4 border-l-[#fc6a1f] shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#fc6a1f] uppercase tracking-widest block mb-1">
-                  Institution Profile
-                </span>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c]">
-                  About {displayName}
-                </h2>
-              </div>
-              {boardsText && (
-                <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-purple-50 text-[#35115c]">
-                  {boardsText}
-                </span>
-              )}
-            </div>
+            <ProfileSectionHeading
+              eyebrow="Institution Profile"
+              title="About"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+              rightSlot={
+                boardsText ? (
+                  <span className="text-[11px] font-semibold px-3 py-1 rounded-full bg-purple-50 text-[#35115c]">
+                    {boardsText}
+                  </span>
+                ) : null
+              }
+            />
             {(() => {
               const fullAbout =
                 cleanVal(data.description) ||
@@ -967,14 +968,13 @@ export function AqBoardingSchoolProfileClient({
 
           {/* 2. AT A GLANCE — KEY HIGHLIGHTS WITH SCHOOL NAME (Matches College Profile UI) */}
           <section id="sec-highlights" className="scroll-mt-36 bg-gradient-to-br from-white to-[#faf7fc] rounded-3xl p-6 sm:p-9 border border-purple-100 shadow-sm space-y-5">
-            <div>
-              <span className="text-xs font-bold text-[#fc6a1f] uppercase tracking-widest block mb-1">
-                At a Glance
-              </span>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c]">
-                Key Highlights of {displayName}
-              </h2>
-            </div>
+            <ProfileSectionHeading
+              eyebrow="At a Glance"
+              title="Key Highlights"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
@@ -1022,12 +1022,14 @@ export function AqBoardingSchoolProfileClient({
           {/* FEE STRUCTURE (VidyaVista richness in ProEduServ Purple + Orange UI) */}
           <section id="sec-fees" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Tuition &amp; Residential Charges</div>
-                <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">
-                  Fee Structure of {displayName} ({feeSession})
-                </h2>
-              </div>
+              <ProfileSectionHeading
+                eyebrow="Tuition & Residential Charges"
+                title="Fee Structure"
+                instituteName={displayName}
+                city={cleanVal(data.city)}
+                state={cleanVal(data.state)}
+                suffix={`(${feeSession})`}
+              />
 
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-xl border border-purple-200 bg-[#faf7fc] p-1 text-xs font-bold">
@@ -1243,8 +1245,13 @@ export function AqBoardingSchoolProfileClient({
 
           {/* FACILITIES & HOSTEL */}
           <section id="sec-facilities" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Life &amp; Amenities</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Hostel, Sports &amp; Academic Facilities of {displayName}</h2>
+            <ProfileSectionHeading
+              eyebrow="Campus Life & Amenities"
+              title="Hostel, Sports & Academic Facilities"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             {facilityGroups.length > 0 ? (
               <div className="mt-5 grid sm:grid-cols-2 gap-4">
                 {facilityGroups.map((g) => (
@@ -1289,8 +1296,13 @@ export function AqBoardingSchoolProfileClient({
           />
 
           <section id="sec-admissions" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Session 2026-27 &amp; 2027-28</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Required Documents of {displayName}</h2>
+            <ProfileSectionHeading
+              eyebrow="Session 2026-27 & 2027-28"
+              title="Admission Process & Required Documents"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             <div className="grid sm:grid-cols-3 gap-4 mt-4">
               {[
                 { step: "01", title: "Enquiry & Registration", desc: "Submit the admission enquiry form to connect with the school admissions office and receive the prospectus." },
@@ -1344,8 +1356,13 @@ export function AqBoardingSchoolProfileClient({
           {/* CAMPUS PHOTO GALLERY WITH LIGHTBOX */}
           {galleryImages.length > 0 && (
             <section id="sec-gallery" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Photos</div>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Photo Gallery of {displayName}</h2>
+              <ProfileSectionHeading
+                eyebrow="Campus Photos"
+                title="Photo Gallery"
+                instituteName={displayName}
+                city={cleanVal(data.city)}
+                state={cleanVal(data.state)}
+              />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
                 {galleryImages.map((im: any, idx: number) => (
                   <button
@@ -1368,8 +1385,13 @@ export function AqBoardingSchoolProfileClient({
 
           {/* CAMPUS LOCATION & MAP (School Contact & Email Hidden — ProEduServ Counsellor Support) */}
           <section id="sec-location" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
-            <div className="text-xs font-bold uppercase tracking-widest text-[#fc6a1f]">Campus Location &amp; Directions</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Location &amp; Map of {displayName}</h2>
+            <ProfileSectionHeading
+              eyebrow="Campus Location & Directions"
+              title="Location & Map"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             <div className="grid md:grid-cols-12 gap-5 mt-5">
               {/* Left: Address, Website, Socials, Counsellor Desk (No School Contact Reveal) */}
               <div className="md:col-span-5 space-y-3.5 rounded-2xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
@@ -1496,8 +1518,13 @@ export function AqBoardingSchoolProfileClient({
 
           {/* REVIEWS */}
           <section id="sec-reviews" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Parent &amp; Student Feedback</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Reviews &amp; Ratings of {displayName}</h2>
+            <ProfileSectionHeading
+              eyebrow="Parent & Student Feedback"
+              title="Reviews & Ratings"
+              instituteName={displayName}
+              city={cleanVal(data.city)}
+              state={cleanVal(data.state)}
+            />
             {approvedReviews.length > 0 && (
               <div className="mt-4 space-y-3">
                 {approvedReviews.map((rv: any, idx: number) => (

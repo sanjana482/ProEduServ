@@ -453,6 +453,220 @@ export interface HomepageCmsData {
     };
   };
   infoPages: Record<string, InfoPageContent>;
+  // PES_PROFILE_ADVISORY_CMS_V18
+  profileAdvisory: ProfileAdvisoryCms;
+}
+
+export interface AdvisoryProfileConfig {
+  brandTag: string;
+  counsellorName: string;
+  counsellorRole: string;
+  counsellorPhoto: string;
+  onlineStatus: string;
+  showOnlineDot: boolean;
+  stat1Value: string;
+  stat1Label: string;
+  stat2Value: string;
+  stat2Label: string;
+  bullets: string[];
+  formTitle: string;
+  formSubtitle: string;
+  ctaText: string;
+  nameLabel: string;
+  mobileLabel: string;
+  cityLabel: string;
+  levelLabel: string;
+  cityPlaceholder: string;
+  privacyText: string;
+  helplinePhone: string;
+  selectOptions: string[];
+}
+
+export interface ProfileAdvisoryCms {
+  enabled: boolean;
+  defaultProfile: AdvisoryProfileConfig;
+  byCategory: {
+    boarding: Partial<AdvisoryProfileConfig>;
+    engineering: Partial<AdvisoryProfileConfig>;
+    management: Partial<AdvisoryProfileConfig>;
+  };
+  byState: Record<string, Partial<AdvisoryProfileConfig>>;
+}
+
+export const DEFAULT_PROFILE_ADVISORY: ProfileAdvisoryCms = {
+  enabled: true,
+  defaultProfile: {
+    brandTag: "ProEduServ | Advisory",
+    counsellorName: "Ananya Sharma",
+    counsellorRole: "Lead School Advisor",
+    counsellorPhoto: "",
+    onlineStatus: "Online Now",
+    showOnlineDot: true,
+    stat1Value: "2,500+",
+    stat1Label: "Parents Guided",
+    stat2Value: "4.8",
+    stat2Label: "Rating",
+    bullets: [
+      "Personalized campus shortlist",
+      "Verified fee & seat details",
+      "Fast admission support",
+    ],
+    formTitle: "Get Free Admission Guidance",
+    formSubtitle: "Connect with our expert to find the best-fit campus.",
+    ctaText: "Request Free Callback",
+    nameLabel: "Parent Name",
+    mobileLabel: "Mobile Number",
+    cityLabel: "City / Locality",
+    levelLabel: "Class",
+    cityPlaceholder: "e.g., Bangalore, Dehradun",
+    privacyText: "Your details are 100% confidential. By submitting you agree to the",
+    helplinePhone: "",
+    selectOptions: [
+      "Nursery / KG",
+      "Class 1 - Class 3",
+      "Class 4 - Class 5",
+      "Class 6 - Class 8",
+      "Class 9 - Class 10",
+      "Class 11 - Class 12",
+    ],
+  },
+  byCategory: {
+    boarding: {
+      counsellorName: "Ananya Sharma",
+      counsellorRole: "Lead Boarding School Advisor",
+      stat1Value: "2,500+",
+      stat1Label: "Parents Guided",
+      stat2Value: "4.8",
+      stat2Label: "Rating",
+      bullets: [
+        "Personalized school shortlist",
+        "Verified fee & seat details",
+        "Fast admission support",
+      ],
+      formTitle: "Get Free Admission Guidance",
+      formSubtitle: "Connect with our expert to find the best-fit boarding school for your child.",
+      ctaText: "Request Free Callback",
+      nameLabel: "Parent Name",
+      levelLabel: "Class",
+      cityPlaceholder: "e.g., Dehradun, Bangalore",
+      selectOptions: [
+        "Nursery / KG",
+        "Class 1 - Class 3",
+        "Class 4 - Class 5",
+        "Class 6 - Class 8",
+        "Class 9 - Class 10",
+        "Class 11 - Class 12",
+      ],
+    },
+    engineering: {
+      counsellorName: "Rohan Deshmukh",
+      counsellorRole: "Senior Engineering Admissions Advisor",
+      stat1Value: "3,200+",
+      stat1Label: "Aspirants Guided",
+      stat2Value: "4.9",
+      stat2Label: "Rating",
+      bullets: [
+        "JEE / State CET cutoff matching",
+        "Verified B.Tech fee & ROI breakdown",
+        "Direct college shortlist support",
+      ],
+      formTitle: "Get Free Engineering Guidance",
+      formSubtitle: "Connect with our B.Tech expert for rank cutoffs, branches, and verified fee details.",
+      ctaText: "Request Free Callback",
+      nameLabel: "Student / Parent Name",
+      levelLabel: "Course",
+      cityPlaceholder: "e.g., Pune, Bengaluru",
+      selectOptions: [
+        "B.Tech / B.E.",
+        "M.Tech / M.E.",
+        "Diploma / Polytechnic",
+        "BCA / MCA",
+        "B.Sc / M.Sc",
+        "Other Degree / Program",
+      ],
+    },
+    management: {
+      counsellorName: "Meera Nair",
+      counsellorRole: "Lead MBA / PGDM Admissions Advisor",
+      stat1Value: "1,800+",
+      stat1Label: "MBA Admits Guided",
+      stat2Value: "4.8",
+      stat2Label: "Rating",
+      bullets: [
+        "CAT / XAT / SNAP score shortlisting",
+        "Verified placement & ROI audit",
+        "Scholarship & GD-PI support",
+      ],
+      formTitle: "Get Free MBA / PGDM Guidance",
+      formSubtitle: "Connect with our management expert to compare top B-Schools, fees, and packages.",
+      ctaText: "Request Free Callback",
+      nameLabel: "Student Name",
+      levelLabel: "Course",
+      cityPlaceholder: "e.g., Mumbai, Delhi NCR",
+      selectOptions: [
+        "MBA / PGDM",
+        "Executive MBA",
+        "BBA / BMS",
+        "B.Com / M.Com",
+        "Other Management Program",
+      ],
+    },
+  },
+  byState: {},
+};
+
+function mergePartialAdvisory(
+  base: AdvisoryProfileConfig,
+  ov?: Partial<AdvisoryProfileConfig> | null
+): AdvisoryProfileConfig {
+  if (!ov || typeof ov !== "object") return base;
+  const out: AdvisoryProfileConfig = { ...base };
+  (Object.keys(ov) as Array<keyof AdvisoryProfileConfig>).forEach((k) => {
+    const val = ov[k];
+    if (val === undefined || val === null) return;
+    if (typeof val === "string") {
+      if (val.trim() !== "") (out as any)[k] = val;
+    } else if (Array.isArray(val)) {
+      const cleaned = val.map((x) => String(x || "").trim()).filter(Boolean);
+      if (cleaned.length > 0) (out as any)[k] = cleaned;
+    } else {
+      (out as any)[k] = val;
+    }
+  });
+  return out;
+}
+
+export function resolveProfileAdvisory(
+  cms: HomepageCmsData,
+  category: "boarding" | "engineering" | "management",
+  state?: string | null
+): AdvisoryProfileConfig {
+  const pa = cms?.profileAdvisory;
+  const baseDefault = DEFAULT_PROFILE_ADVISORY.defaultProfile;
+  const baseCat = DEFAULT_PROFILE_ADVISORY.byCategory?.[category] || {};
+  let res = mergePartialAdvisory(baseDefault, baseCat);
+  if (pa?.defaultProfile) res = mergePartialAdvisory(res, pa.defaultProfile);
+  if (pa?.byCategory?.[category]) res = mergePartialAdvisory(res, pa.byCategory[category]);
+
+  const rawState = String(state || "").trim().toLowerCase();
+  if (rawState && pa?.byState && typeof pa.byState === "object") {
+    const entries = Object.entries(pa.byState);
+    // First apply generic "all::State" or bare "State" override
+    for (const [k, ov] of entries) {
+      const kl = k.trim().toLowerCase();
+      if (kl === rawState || kl === `all::${rawState}`) {
+        res = mergePartialAdvisory(res, ov);
+      }
+    }
+    // Highest priority: category + state override ("boarding::uttarakhand", etc.)
+    for (const [k, ov] of entries) {
+      const kl = k.trim().toLowerCase();
+      if (kl === `${category}::${rawState}`) {
+        res = mergePartialAdvisory(res, ov);
+      }
+    }
+  }
+  return res;
 }
 
 // PES_BOARDING_EXPLORER_AND_ABOVE_FOOTER_V13
@@ -1577,6 +1791,7 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
       management: DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML.management,
     },
   },
+  profileAdvisory: DEFAULT_PROFILE_ADVISORY,
   locations: [
     { city: "Dehradun", state: "Uttarakhand", slug: "dehradun", image: "", showIn: ["boarding", "engineering", "management"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 1, count: "45+", auto: true, active: true },
     { city: "Mussoorie", state: "Uttarakhand", slug: "mussoorie", image: "", showIn: ["boarding"], showOn: ["footer", "homepage", "hero", "modal"], featured: true, order: 2, count: "18+", auto: true, active: true },

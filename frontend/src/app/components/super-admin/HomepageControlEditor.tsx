@@ -24,10 +24,12 @@ import {
   BOARDING_EXPLORER_FOOTER_COLUMN,
   DEFAULT_ABOVE_FOOTER_HTML,
   DEFAULT_CATEGORY_HELPLINES,
+  DEFAULT_PROFILE_ADVISORY,
   DEFAULT_LISTING_INTRO_HTML,
   DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML,
   DEFAULT_STYLE,
   deepMergeCms,
+  type AdvisoryProfileConfig,
   type HomepageCmsData,
   type PickedInstitutionCard,
   type SectionStyle,
@@ -37,6 +39,41 @@ import { invalidateHomepageCmsCache } from "../../lib/useHomepageCms";
 import { DefaultField } from "./DefaultField";
 import { RichTextEditor } from "./RichTextEditor";
 
+const ADVISORY_INDIAN_STATES = [
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chandigarh",
+  "Chhattisgarh",
+  "Delhi NCR",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jammu and Kashmir",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Puducherry",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+];
+// PES_ADVISORY_EDITOR_V18
 const MATERIAL_ICONS = [
   "school",
   "memory",
@@ -251,6 +288,27 @@ const InstitutionPickerBlock: React.FC<{
   const [selectedId, setSelectedId] = useState("");
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => prev.filter((id) => items.some((it) => it.id === id)));
+  }, [items]);
+
+  const allSelected = items.length > 0 && selectedIds.length === items.length;
+  const toggleSelectAll = () => {
+    if (allSelected) setSelectedIds([]);
+    else setSelectedIds(items.map((it) => it.id));
+  };
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  const handleRemoveSelected = () => {
+    if (selectedIds.length === 0) return;
+    const selSet = new Set(selectedIds);
+    onChange(items.filter((it) => !selSet.has(it.id)));
+    setSelectedIds([]);
+    setExpandedIdx(null);
+  };
 
   useEffect(() => {
     let active = true;
@@ -337,6 +395,27 @@ const InstitutionPickerBlock: React.FC<{
         <p className="text-xs text-slate-500">No institutions manually added yet. Switch mode to Manual to show picked cards, or leave Auto.</p>
       ) : (
         <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs">
+            <label className="inline-flex items-center gap-2 font-bold text-primary cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 accent-primary cursor-pointer"
+              />
+              <span>Select All ({items.length})</span>
+            </label>
+            {selectedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleRemoveSelected}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Selected ({selectedIds.length})</span>
+              </button>
+            )}
+          </div>
           {items.map((item, idx) => (
             <div
               key={item.id}
@@ -353,6 +432,12 @@ const InstitutionPickerBlock: React.FC<{
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.includes(item.id)}
+                    onChange={() => toggleSelectOne(item.id)}
+                    className="h-4 w-4 accent-primary cursor-pointer"
+                  />
                   <GripVertical className="w-4 h-4 text-slate-400 cursor-grab" />
                   <span className="font-bold text-primary">{item.name}</span>
                   <span className="text-slate-500">{[item.city, item.state].filter(Boolean).join(", ")}</span>
@@ -407,6 +492,10 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
   const [introEditCat, setIntroEditCat] = useState<"boarding" | "engineering" | "management">("boarding");
   const [belowEditCat, setBelowEditCat] = useState<"boarding" | "engineering" | "management">("boarding");
   const [selectedInfoSlug, setSelectedInfoSlug] = useState<string>("about");
+  const [advisoryScope, setAdvisoryScope] = useState<"default" | "boarding" | "engineering" | "management" | "state">("boarding");
+  const [advisoryStateCat, setAdvisoryStateCat] = useState<"boarding" | "engineering" | "management" | "all">("boarding");
+  const [advisoryStateName, setAdvisoryStateName] = useState<string>("Uttarakhand");
+  const [advisoryPhotoUploading, setAdvisoryPhotoUploading] = useState(false);
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
   useEffect(() => {
@@ -1618,6 +1707,416 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
           <IconOrImageField label="Twitter Image URL" value={data.seo.twitterImage} onChange={(v) => setData({ ...data, seo: { ...data.seo, twitterImage: v } })} />
         </div>
       )}
+
+      {/* 19. PROFILE COUNSELLOR ADVISORY CARD (Category & State-wise) */}
+      {(() => {
+        const pa = data.profileAdvisory || DEFAULT_PROFILE_ADVISORY;
+        const activeStateKey = `${advisoryStateCat}::${advisoryStateName.trim()}`;
+        const existingStateKeys = Object.keys(pa.byState || {});
+
+        const currentValues: Partial<AdvisoryProfileConfig> =
+          advisoryScope === "default"
+            ? pa.defaultProfile
+            : advisoryScope === "state"
+            ? pa.byState?.[activeStateKey] || {}
+            : pa.byCategory?.[advisoryScope] || {};
+
+        const fallbackRef: AdvisoryProfileConfig =
+          advisoryScope === "default"
+            ? DEFAULT_PROFILE_ADVISORY.defaultProfile
+            : advisoryScope === "state"
+            ? {
+                ...DEFAULT_PROFILE_ADVISORY.defaultProfile,
+                ...(advisoryStateCat !== "all" ? DEFAULT_PROFILE_ADVISORY.byCategory[advisoryStateCat] : {}),
+              }
+            : {
+                ...DEFAULT_PROFILE_ADVISORY.defaultProfile,
+                ...DEFAULT_PROFILE_ADVISORY.byCategory[advisoryScope],
+              };
+
+        const patchAdvisoryField = (patch: Partial<AdvisoryProfileConfig>) => {
+          const cur = data.profileAdvisory || DEFAULT_PROFILE_ADVISORY;
+          if (advisoryScope === "default") {
+            setData({
+              ...data,
+              profileAdvisory: { ...cur, defaultProfile: { ...cur.defaultProfile, ...patch } },
+            });
+          } else if (advisoryScope === "state") {
+            const stKey = `${advisoryStateCat}::${advisoryStateName.trim() || "India"}`;
+            setData({
+              ...data,
+              profileAdvisory: {
+                ...cur,
+                byState: {
+                  ...(cur.byState || {}),
+                  [stKey]: { ...(cur.byState?.[stKey] || {}), ...patch },
+                },
+              },
+            });
+          } else {
+            setData({
+              ...data,
+              profileAdvisory: {
+                ...cur,
+                byCategory: {
+                  ...cur.byCategory,
+                  [advisoryScope]: { ...(cur.byCategory?.[advisoryScope] || {}), ...patch },
+                },
+              },
+            });
+          }
+        };
+
+        const handleAdvisoryPhotoUpload = async (file: File) => {
+          setAdvisoryPhotoUploading(true);
+          try {
+            const token =
+              typeof window !== "undefined"
+                ? localStorage.getItem("vv_portal_token") || localStorage.getItem("proeduserv_token") || ""
+                : "";
+            const form = new FormData();
+            form.append("file", file);
+            const res = await fetch(`${API_URL}/portal/school/upload`, {
+              method: "POST",
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+              body: form,
+            });
+            if (res.ok) {
+              const d = await res.json();
+              if (d?.url) {
+                patchAdvisoryField({ counsellorPhoto: d.url });
+                return;
+              }
+            }
+            const reader = new FileReader();
+            reader.onload = () => patchAdvisoryField({ counsellorPhoto: String(reader.result || "") });
+            reader.readAsDataURL(file);
+          } finally {
+            setAdvisoryPhotoUploading(false);
+          }
+        };
+
+        const bulletsArr = Array.isArray(currentValues.bullets)
+          ? currentValues.bullets
+          : advisoryScope === "state"
+          ? []
+          : fallbackRef.bullets;
+
+        return renderCard(
+          "profileAdvisory",
+          "19. Profile Counsellor Advisory Card (Category & State-Wise)",
+          "Control Counsellor Photo, Name, Role, Bullets, Form Copy & Helpline globally, per Category, or per State",
+          <div className="space-y-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-200 bg-purple-50/50 p-3">
+              <label className="inline-flex items-center gap-2 font-bold text-primary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={pa.enabled !== false}
+                  onChange={(e) =>
+                    setData({
+                      ...data,
+                      profileAdvisory: { ...pa, enabled: e.target.checked },
+                    })
+                  }
+                />
+                <span>Show Advisory Card on Boarding School &amp; College Profiles</span>
+              </label>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "boarding", label: "Boarding Schools" },
+                    { id: "engineering", label: "Engineering" },
+                    { id: "management", label: "Management" },
+                    { id: "state", label: "State-Wise Overrides" },
+                    { id: "default", label: "Global Default" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setAdvisoryScope(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
+                      advisoryScope === tab.id
+                        ? "bg-[#430d6e] text-white shadow-xs"
+                        : "bg-white border border-purple-200 text-[#35115c] hover:bg-purple-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {advisoryScope === "state" && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-3">
+                <div className="font-bold text-[#35115c]">
+                  State-Wise Override (Higher priority than Category &amp; Global Default)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <span className="block text-[11px] font-semibold text-slate-600 mb-1">Category Scope</span>
+                    <select
+                      value={advisoryStateCat}
+                      onChange={(e) => setAdvisoryStateCat(e.target.value as any)}
+                      className="w-full rounded-lg border bg-white px-2.5 py-2 font-semibold"
+                    >
+                      <option value="boarding">Boarding Schools</option>
+                      <option value="engineering">Engineering Colleges</option>
+                      <option value="management">Management Colleges</option>
+                      <option value="all">All Categories in State</option>
+                    </select>
+                  </div>
+                  <div>
+                    <span className="block text-[11px] font-semibold text-slate-600 mb-1">State / UT Name</span>
+                    <select
+                      value={ADVISORY_INDIAN_STATES.includes(advisoryStateName) ? advisoryStateName : ""}
+                      onChange={(e) => e.target.value && setAdvisoryStateName(e.target.value)}
+                      className="w-full rounded-lg border bg-white px-2.5 py-2 font-semibold"
+                    >
+                      {ADVISORY_INDIAN_STATES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {existingStateKeys.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[11px] font-bold text-slate-600 block">
+                      Active State Overrides ({existingStateKeys.length}) — click to edit:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {existingStateKeys.map((k) => {
+                        const [catPart, ...stParts] = k.split("::");
+                        const stLabel = stParts.join("::") || k;
+                        return (
+                          <div
+                            key={k}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 ${
+                              k === activeStateKey ? "border-[#430d6e] bg-purple-100 text-[#35115c]" : "border-slate-200 bg-white text-slate-700"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (catPart === "boarding" || catPart === "engineering" || catPart === "management" || catPart === "all") {
+                                  setAdvisoryStateCat(catPart);
+                                }
+                                setAdvisoryStateName(stLabel);
+                              }}
+                              className="font-bold cursor-pointer"
+                            >
+                              {catPart.toUpperCase()} · {stLabel}
+                            </button>
+                            <button
+                              type="button"
+                              title="Remove override"
+                              onClick={() => {
+                                const nextStates = { ...(pa.byState || {}) };
+                                delete nextStates[k];
+                                setData({
+                                  ...data,
+                                  profileAdvisory: { ...pa, byState: nextStates },
+                                });
+                              }}
+                              className="text-rose-600 hover:text-rose-800 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Counsellor Photo + Live Preview */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-wrap items-center gap-4">
+              <div className="w-16 h-16 rounded-full border-2 border-[#430d6e] bg-gradient-to-br from-[#fc6a1f] to-[#5b2a86] text-white font-serif font-bold text-lg flex items-center justify-center overflow-hidden shrink-0">
+                {currentValues.counsellorPhoto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={currentValues.counsellorPhoto}
+                    alt={currentValues.counsellorName || "Advisor"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>
+                    {(currentValues.counsellorName || fallbackRef.counsellorName || "AS")
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((w) => w[0]?.toUpperCase() || "")
+                      .join("")}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-[220px] space-y-1.5">
+                <span className="text-[11px] font-bold text-slate-700 block">
+                  Counsellor Photo URL / Upload {advisoryScope === "state" ? `(Leave blank to inherit)` : ""}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={currentValues.counsellorPhoto || ""}
+                    onChange={(e) => patchAdvisoryField({ counsellorPhoto: e.target.value })}
+                    placeholder="https://... or click Upload Photo"
+                    className="flex-1 min-w-[180px] rounded-lg border bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <label className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-bold text-primary cursor-pointer hover:bg-purple-100">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{advisoryPhotoUploading ? "Uploading..." : "Upload Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => e.target.files?.[0] && handleAdvisoryPhotoUpload(e.target.files[0])}
+                    />
+                  </label>
+                  {currentValues.counsellorPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => patchAdvisoryField({ counsellorPhoto: "" })}
+                      className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 font-bold cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <DefaultField
+                label="Counsellor Name"
+                value={currentValues.counsellorName || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.counsellorName}
+                placeholder={fallbackRef.counsellorName}
+                onChange={(v) => patchAdvisoryField({ counsellorName: v })}
+              />
+              <DefaultField
+                label="Counsellor Designation / Role"
+                value={currentValues.counsellorRole || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.counsellorRole}
+                placeholder={fallbackRef.counsellorRole}
+                onChange={(v) => patchAdvisoryField({ counsellorRole: v })}
+              />
+              <DefaultField
+                label="Brand Header Tag"
+                value={currentValues.brandTag || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.brandTag}
+                placeholder={fallbackRef.brandTag}
+                onChange={(v) => patchAdvisoryField({ brandTag: v })}
+              />
+              <DefaultField
+                label="Online Badge Label"
+                value={currentValues.onlineStatus || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.onlineStatus}
+                placeholder={fallbackRef.onlineStatus}
+                onChange={(v) => patchAdvisoryField({ onlineStatus: v })}
+              />
+              <DefaultField
+                label="Stat 1 Value (e.g. 2,500+)"
+                value={currentValues.stat1Value || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.stat1Value}
+                placeholder={fallbackRef.stat1Value}
+                onChange={(v) => patchAdvisoryField({ stat1Value: v })}
+              />
+              <DefaultField
+                label="Stat 1 Label (e.g. Parents Guided)"
+                value={currentValues.stat1Label || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.stat1Label}
+                placeholder={fallbackRef.stat1Label}
+                onChange={(v) => patchAdvisoryField({ stat1Label: v })}
+              />
+              <DefaultField
+                label="Stat 2 Value (e.g. 4.8)"
+                value={currentValues.stat2Value || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.stat2Value}
+                placeholder={fallbackRef.stat2Value}
+                onChange={(v) => patchAdvisoryField({ stat2Value: v })}
+              />
+              <DefaultField
+                label="Stat 2 Label (e.g. Rating)"
+                value={currentValues.stat2Label || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.stat2Label}
+                placeholder={fallbackRef.stat2Label}
+                onChange={(v) => patchAdvisoryField({ stat2Label: v })}
+              />
+              <div className="md:col-span-2">
+                <DefaultField
+                  label="Form Heading"
+                  value={currentValues.formTitle || ""}
+                  defaultValue={advisoryScope === "state" ? "" : fallbackRef.formTitle}
+                  placeholder={fallbackRef.formTitle}
+                  onChange={(v) => patchAdvisoryField({ formTitle: v })}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <DefaultField
+                  label="Form Subtitle"
+                  value={currentValues.formSubtitle || ""}
+                  defaultValue={advisoryScope === "state" ? "" : fallbackRef.formSubtitle}
+                  placeholder={fallbackRef.formSubtitle}
+                  onChange={(v) => patchAdvisoryField({ formSubtitle: v })}
+                />
+              </div>
+              <DefaultField
+                label="CTA Button Text"
+                value={currentValues.ctaText || ""}
+                defaultValue={advisoryScope === "state" ? "" : fallbackRef.ctaText}
+                placeholder={fallbackRef.ctaText}
+                onChange={(v) => patchAdvisoryField({ ctaText: v })}
+              />
+              <DefaultField
+                label="Optional Helpline Override (e.g. +91 98...)"
+                value={currentValues.helplinePhone || ""}
+                defaultValue=""
+                placeholder="Uses Category Helpline if empty"
+                onChange={(v) => patchAdvisoryField({ helplinePhone: v })}
+              />
+              <div className="md:col-span-2">
+                <DefaultField
+                  multiline
+                  rows={3}
+                  label="Left Panel Bullet Points (one per line)"
+                  value={bulletsArr.join("\n")}
+                  defaultValue={advisoryScope === "state" ? "" : fallbackRef.bullets.join("\n")}
+                  placeholder={fallbackRef.bullets.join("\n")}
+                  onChange={(v) =>
+                    patchAdvisoryField({
+                      bullets: v
+                        .split(/\r?\n/)
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </div>
+              <div className="md:col-span-2">
+                <DefaultField
+                  label="Class / Course Dropdown Options (comma separated)"
+                  value={(Array.isArray(currentValues.selectOptions) ? currentValues.selectOptions : advisoryScope === "state" ? [] : fallbackRef.selectOptions).join(", ")}
+                  defaultValue={advisoryScope === "state" ? "" : fallbackRef.selectOptions.join(", ")}
+                  placeholder={fallbackRef.selectOptions.join(", ")}
+                  onChange={(v) =>
+                    patchAdvisoryField({
+                      selectOptions: v
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

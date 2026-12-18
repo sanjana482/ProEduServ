@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ContactPageClient } from "../components/ContactPageClient";
 import { getLegacySeoByPath } from "../data/legacySeoData";
+import JsonLd from "../components/JsonLd";
 
 const seo = getLegacySeoByPath("/contact-us");
 
@@ -19,5 +20,21 @@ export const metadata: Metadata = {
 };
 
 export default function ContactUsPage() {
-  return <ContactPageClient />;
+  return (
+    <>
+      <JsonLd
+        pageSchema={{
+          type: "ContactPage",
+          name: seo.title,
+          url: "/contact-us",
+          description: seo.description,
+        }}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "Contact Us", url: "/contact-us" },
+        ]}
+      />
+      <ContactPageClient />
+    </>
+  );
 }

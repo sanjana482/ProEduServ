@@ -5,6 +5,7 @@ import { LegacyVendorFallback } from "../../../components/LegacyVendorFallback";
 import JsonLd from "../../../components/JsonLd";
 import { API_URL } from "../../../lib/api";
 import { getLegacySeoByPath } from "../../../data/legacySeoData";
+import { buildBoardingSchoolFaqs, buildCollegeFaqs } from "../../../lib/richFaqHelpers";
 
 export const revalidate = 180;
 
@@ -56,6 +57,9 @@ export default async function LegacyVendorDetailsPage({ params }: { params: Para
   if (resolved?.matched && resolved?.item) {
     if (resolved.kind === "boarding_school") {
       const s = resolved.item;
+      const bsFaqs = buildBoardingSchoolFaqs(s);
+      const bsLow = Number(s.annual_fee_min_inr || 0) || undefined;
+      const bsHigh = Number(s.annual_fee_max_inr || 0) || undefined;
       return (
         <>
           <JsonLd
@@ -72,7 +76,13 @@ export default async function LegacyVendorDetailsPage({ params }: { params: Para
               image: s.cover_image_url || s.logo_url || undefined,
               addressLocality: s.city || "",
               addressRegion: s.state || "",
+              lowPrice: bsLow,
+              highPrice: bsHigh,
+              priceRange: bsLow ? `₹${bsLow.toLocaleString("en-IN")}${bsHigh && bsHigh !== bsLow ? ` - ₹${bsHigh.toLocaleString("en-IN")}` : ""}` : undefined,
+              rating: Number(s.effective_rating ?? s.manual_rating ?? s.rating ?? 4.5) || 4.5,
+              reviewCount: Math.max(Number(s.reviews_count || 0), 1),
             }}
+            faqs={bsFaqs}
           />
           <AqBoardingSchoolProfileClient
             slug={s.slug || decodedSlug}
@@ -84,6 +94,15 @@ export default async function LegacyVendorDetailsPage({ params }: { params: Para
       );
     }
     const c = resolved.item;
+    const cFaqs = buildCollegeFaqs(c);
+    const cCourses = Array.isArray(c.courses)
+      ? c.courses.slice(0, 10).map((cr: any) => ({
+          name: String(cr.display_name || cr.degree || cr.name || "Programme"),
+          providerName: c.name || seo.label,
+          timeRequired: cr.duration ? String(cr.duration) : undefined,
+          feeInr: Number(cr.annual_fee_inr || 0) || undefined,
+        }))
+      : [];
     return (
       <>
         <JsonLd
@@ -100,7 +119,11 @@ export default async function LegacyVendorDetailsPage({ params }: { params: Para
             image: c.cover_image_url || c.logo_url || undefined,
             addressLocality: c.city || "",
             addressRegion: c.state || "",
+            rating: Number(c.rating) || 4.5,
+            reviewCount: Math.max(Number(c.reviews_count || 0), 1),
           }}
+          courses={cCourses}
+          faqs={cFaqs}
         />
         <AqCollegeProfileClient
           slug={c.slug || decodedSlug}

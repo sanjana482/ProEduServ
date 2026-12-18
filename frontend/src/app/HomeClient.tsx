@@ -8,6 +8,7 @@ import FeaturedBento, { type BentoSource } from "./components/FeaturedBento";
 import LocationModal from "./components/LocationModal";
 import AnimatedBackground from "./components/AnimatedBackground";
 import { InstantSearchBar } from "./components/InstantSearchBar";
+import JsonLd from "./components/JsonLd";
 import { readPreference, PREF_EVENT } from "./lib/preferences";
 import { useHomepageCms } from "./lib/useHomepageCms";
 import { styleToCss } from "./lib/homepageCms";
@@ -219,8 +220,42 @@ export default function HomeClient() {
       setIsLocationModalOpen(true);
     }
   };
+  const homeSchemaFaqs = (
+    cms.faq?.items?.length
+      ? cms.faq.items
+      : [
+          {
+            question: "How is ProEduServ different from traditional admission consultants?",
+            answer: "ProEduServ is an independent educational discovery network powered by verified fee audits, NIRF/AISHE data, and zero-brokerage admissions counselling.",
+          },
+          {
+            question: "Are institute fees and placement reports audited and verified?",
+            answer: "Yes. Every school and college listing tracks annual tuition, hostel charges, entrance exam cutoffs, and placement disclosures.",
+          },
+          {
+            question: "Can parents schedule direct campus visits through ProEduServ?",
+            answer: "Yes. Families can connect directly with ProEduServ Academic Advisors to schedule guided campus visits and hostel inspections.",
+          },
+          {
+            question: "Is the 1-on-1 counselling service completely free for students and parents?",
+            answer: "Yes. Shortlisting, institutional comparisons, and admissions advisory are 100% free across all 28 states and union territories.",
+          },
+        ]
+  );
+
   return (
     <div className="flex flex-col w-full">
+      <JsonLd
+        website={{
+          name: "ProEduServ",
+          url: "/",
+          description: homeSeo?.seo_description || cms.seo?.description,
+          searchTarget: "/engineering-colleges?q=",
+          telephone: cms.footer?.helpline || undefined,
+          email: cms.footer?.email || undefined,
+        }}
+        faqs={homeSchemaFaqs}
+      />
       {/* Interactive Animated Background Behind Hero */}
       <div className="relative w-full overflow-hidden isolate">
         <AnimatedBackground />

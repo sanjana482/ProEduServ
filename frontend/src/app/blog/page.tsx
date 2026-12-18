@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import JsonLd from "../components/JsonLd";
 import { API_URL } from "../lib/api";
 import { formatViews } from "../lib/formatViews";
 import { ArrowRight, BookOpen, Calendar, Eye, Search } from "lucide-react";
@@ -27,6 +28,18 @@ export default function BlogListPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 space-y-8">
+      <JsonLd
+        pageSchema={{
+          type: "Blog",
+          name: "ProEduServ Admissions Blog & Guides",
+          url: "/blog",
+          description: "Expert insights on Boarding Schools, Engineering entrance exams, MBA cutoffs, and campus comparisons.",
+        }}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "Blog", url: "/blog" },
+        ]}
+      />
       <div className="rounded-3xl bg-gradient-to-r from-on-primary-fixed via-primary to-primary-container p-8 text-white shadow-lg">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase text-primary-fixed">
           <BookOpen className="h-3.5 w-3.5 text-secondary-container" /> ProEduServ Editorial

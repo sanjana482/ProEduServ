@@ -3,6 +3,7 @@ import { AqCollegeProfileClient } from "../../components/AqCollegeProfileClient"
 import JsonLd from "../../components/JsonLd";
 import { API_URL } from "../../lib/api";
 import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacySeoData";
+import { buildCollegeFaqs } from "../../lib/richFaqHelpers";
 
 async function fetchProfileAndReviews(slug: string) {
   try {
@@ -70,10 +71,17 @@ export default async function CollegeProfilePage({
   const lowFee = numericFees.length ? Math.min(...numericFees) : Number(college?.min_fee_inr || 0) || undefined;
   const highFee = numericFees.length ? Math.max(...numericFees) : Number(college?.max_fee_inr || 0) || undefined;
 
-  const faqs = Array.isArray(college?.faqs)
-    ? college.faqs
-        .filter((f: any) => f.question && f.answer)
-        .map((f: any) => ({ question: String(f.question), answer: String(f.answer) }))
+  const faqs = college?.name ? buildCollegeFaqs(college) : [];
+  const schemaCourses = Array.isArray(college?.courses)
+    ? college.courses
+        .filter((c: any) => c?.display_name || c?.degree || c?.name)
+        .slice(0, 12)
+        .map((c: any) => ({
+          name: String(c.display_name || c.degree || c.name),
+          providerName: college?.name || undefined,
+          timeRequired: c.duration ? String(c.duration) : undefined,
+          feeInr: Number(c.annual_fee_inr || 0) || undefined,
+        }))
     : [];
 
   return (
@@ -108,6 +116,7 @@ export default async function CollegeProfilePage({
               datePublished: r.isoDate || undefined,
             })),
           }}
+          courses={schemaCourses}
           faqs={faqs}
         />
       )}

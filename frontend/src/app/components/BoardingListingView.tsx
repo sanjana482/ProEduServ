@@ -243,6 +243,16 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
       answer:
         "Most premier boarding schools conduct their common entrance aptitude exams and personal interviews between September and December for the academic session commencing the following April/July.",
     },
+    {
+      question: "Which cities in India are top hubs for CBSE, ICSE & IB boarding schools?",
+      answer:
+        "Dehradun, Mussoorie, Shimla, Sanawar, Ajmer, Ooty, Panchgani, Pune, and Bengaluru host some of India's highest-rated residential campuses.",
+    },
+    {
+      question: "How does ProEduServ help parents choose the right boarding school?",
+      answer:
+        "ProEduServ offers zero-brokerage 1-on-1 counselling, transparent fee comparisons across 1,300+ schools, and assistance scheduling verified campus visits.",
+    },
   ];
 
   return (
@@ -797,6 +807,45 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
                   </div>
                 )}
               </div>
+            )}
+
+            {/* Quick Comparison Table */}
+            {filteredInstitutions.length > 0 && (
+              <section className="mt-10 bg-white rounded-3xl p-6 sm:p-8 border border-primary-container/10 shadow-sm space-y-4">
+                <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-xl sm:text-2xl font-bold text-primary">
+                  Top Boarding Schools in India — Quick Comparison
+                </h2>
+                <div className="overflow-x-auto rounded-2xl border border-purple-100">
+                  <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-[#430d6e] text-white text-[11px] uppercase tracking-wider">
+                        <th className="py-3 px-4">School Name</th>
+                        <th className="py-3 px-4">City, State</th>
+                        <th className="py-3 px-4">Board</th>
+                        <th className="py-3 px-4 text-right">Indicative Fee</th>
+                        <th className="py-3 px-4 text-center">Rating</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-purple-100 bg-white">
+                      {filteredInstitutions.slice(0, 6).map((inst) => (
+                        <tr key={`btbl-${inst.id}`} className="hover:bg-purple-50/40">
+                          <td className="py-3 px-4 font-bold text-[#35115c]">
+                            <Link href={inst.slug ? `/boarding-school/${inst.slug}` : "/boarding-schools"} className="hover:text-[#fc6a1f] hover:underline">
+                              {inst.name}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">{[inst.city, inst.state].filter(Boolean).join(", ")}</td>
+                          <td className="py-3 px-4 text-slate-700">{inst.boardingDetails?.board || "CBSE / ICSE"}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-[#35115c]">
+                            {inst.courses?.[0]?.annualFee ? `₹${Number(inst.courses[0].annualFee).toLocaleString("en-IN")}/yr` : "On Request"}
+                          </td>
+                          <td className="py-3 px-4 text-center font-bold text-[#fc6a1f]">{Number(inst.rating || 4.5).toFixed(1)} ★</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
 
             {/* SEO Content & FAQ Section */}

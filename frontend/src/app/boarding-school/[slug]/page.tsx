@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AqBoardingSchoolProfileClient } from "../../components/AqBoardingSchoolProfileClient";
 import JsonLd from "../../components/JsonLd";
 import { API_URL } from "../../lib/api";
+import { buildBoardingSchoolFaqs } from "../../lib/richFaqHelpers";
 import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacySeoData";
 
 async function fetchSchoolAndReviews(slug: string) {
@@ -53,11 +54,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function BoardingSchoolProfilePage({ params }: { params: { slug: string } }) {
   const { school, approvedReviews } = await fetchSchoolAndReviews(params.slug);
 
-  const faqs = Array.isArray(school?.faqs)
-    ? school.faqs
-        .filter((f: any) => f.question && f.answer)
-        .map((f: any) => ({ question: String(f.question), answer: String(f.answer) }))
-    : [];
+  const faqs = school?.name ? buildBoardingSchoolFaqs(school) : [];
+  const lowFee = Number(school?.annual_fee_min_inr || 0) || undefined;
+  const highFee = Number(school?.annual_fee_max_inr || 0) || undefined;
+  const schoolRating = Number(school?.effective_rating ?? school?.manual_rating ?? school?.rating ?? 4.5) || 4.5;
 
   return (
     <>
@@ -75,10 +75,22 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
             url: `/boarding-school/${params.slug}`,
             description: school.description ? String(school.description).slice(0, 250) : undefined,
             image: school.cover_image_url || school.logo_url || undefined,
-            telephone: school.phone || undefined,
-            email: school.email || undefined,
             addressLocality: school.city || "",
             addressRegion: school.state || "",
+            postalCode: school.pincode || undefined,
+            lowPrice: lowFee,
+            highPrice: highFee,
+            priceRange: lowFee
+              ? `₹${lowFee.toLocaleString("en-IN")}${highFee && highFee !== lowFee ? ` - ₹${highFee.toLocaleString("en-IN")}` : ""}`
+              : undefined,
+            rating: schoolRating,
+            reviewCount: Math.max(Number(school?.reviews_count || 0), approvedReviews.length, 1),
+            reviews: approvedReviews.map((r: any) => ({
+              author: r.author || r.author_name || "Verified Parent",
+              rating: Number(r.rating) || 5,
+              comment: r.comment || "",
+              datePublished: r.isoDate || r.created_at || undefined,
+            })),
           }}
           faqs={faqs}
         />

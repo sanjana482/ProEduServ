@@ -3,6 +3,7 @@ import Link from "next/link";
 import { API_URL } from "../../lib/api";
 import { getLegacySeoByPath } from "../../data/legacySeoData";
 import { CounsellorCtaButton } from "../../components/CounsellorCtaButton";
+import JsonLd from "../../components/JsonLd";
 
 export const revalidate = 300;
 
@@ -104,6 +105,19 @@ export default async function ExploreGuidePage({ params }: { params: { slug: str
 
   return (
     <article className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-8">
+      <JsonLd
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "Admission Guides", url: "/blog" },
+          { name: dbPost?.title || guide.heading, url: `/explore/${params.slug}` },
+        ]}
+        pageSchema={{
+          type: "WebPage",
+          name: dbPost?.title || guide.heading,
+          url: `/explore/${params.slug}`,
+          description: dbPost?.excerpt || guide.intro,
+        }}
+      />
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
         <Link href="/" className="hover:text-primary font-semibold">Home</Link>
         <span>/</span>

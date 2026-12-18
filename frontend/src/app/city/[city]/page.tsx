@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import JsonLd from "../../components/JsonLd";
 import { useState } from "react";
 
 export default function CityPage({ params }: { params: { city: string } }) {
@@ -133,6 +134,27 @@ export default function CityPage({ params }: { params: { city: string } }) {
 
   return (
     <div className="flex flex-col w-full pb-20">
+      <JsonLd
+        pageSchema={{
+          type: "CollectionPage",
+          name: `Top Schools & Colleges in ${cityTitle} | ProEduServ`,
+          url: `/city/${citySlug}`,
+          description: `Compare verified boarding schools, engineering colleges, and MBA institutes in ${cityTitle}.`,
+        }}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: cityTitle, url: `/city/${citySlug}` },
+        ]}
+        items={institutes.map((inst) => ({
+          name: inst.name,
+          url: `/city/${citySlug}`,
+          description: `${inst.badge} in ${inst.location}`,
+          image: inst.image,
+          rating: Number(inst.rating) || 4.7,
+          priceRange: `${inst.fee} ${inst.feeUnit}`.trim(),
+          addressLocality: cityTitle,
+        }))}
+      />
       {/* Top Atmosphere Wash */}
       <div className="relative w-full overflow-hidden pb-8 pt-4">
         <div className="absolute -top-32 right-1/4 w-96 h-96 rounded-full bg-secondary-fixed/30 blur-3xl pointer-events-none animate-pulse-glow" />
