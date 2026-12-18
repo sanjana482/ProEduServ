@@ -23,20 +23,26 @@ async function tryRefreshToken(): Promise<string | null> {
   return null;
 }
 
+// PES_PUBLIC_RETRY_V17
 async function request(
   method: string,
   path: string,
   body?: any,
-  opts?: { headers?: Record<string, string>; _retried?: boolean }
+  opts?: { headers?: Record<string, string>; _retried?: boolean; skipAuth?: boolean }
 ): Promise<{ data: any; status: number }> {
   const url = path.startsWith("http") ? path : `${API_URL}${path.startsWith("/") ? "" : "/"}${path}`;
-  const token = typeof window !== "undefined" ? localStorage.getItem("aq_access_token") : null;
+  const token =
+    !opts?.skipAuth && typeof window !== "undefined" ? localStorage.getItem("aq_access_token") : null;
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const isPublicEndpoint =
+    path.startsWith("/leads") ||
+    path.startsWith("/portal/enquiries") ||
+    (method === "GET" && !path.startsWith("/auth") && !path.startsWith("/portal/parent") && !path.startsWith("/superadmin"));
 
   const headers: Record<string, string> = {
     ...(opts?.headers || {}),
   };
-  if (token) {
+  if (token && !opts?.skipAuth) {
     headers["Authorization"] = `Bearer ${token}`;
   }
   if (!isFormData && body !== undefined) {
@@ -49,19 +55,25 @@ async function request(
     method,
     headers,
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
-    credentials: "include",
+    credentials: opts?.skipAuth ? "omit" : "include",
     cache: "no-store",
   });
 
-  if (res.status === 401 && token && !opts?._retried && typeof window !== "undefined") {
-    const newAccess = await tryRefreshToken();
-    if (newAccess) {
-      return request(method, path, body, { ...opts, _retried: true });
+  if ((res.status === 401 || res.status === 403) && !opts?._retried && typeof window !== "undefined") {
+    if (res.status === 401 && token && !isPublicEndpoint) {
+      const newAccess = await tryRefreshToken();
+      if (newAccess) {
+        return request(method, path, body, { ...opts, _retried: true });
+      }
+      localStorage.removeItem("aq_access_token");
+      localStorage.removeItem("aq_refresh_token");
     }
-    localStorage.removeItem("aq_access_token");
-    localStorage.removeItem("aq_refresh_token");
-    if (method === "GET" && !path.startsWith("/auth")) {
-      return request(method, path, body, { ...opts, _retried: true });
+    if (isPublicEndpoint) {
+      if (res.status === 401 && token) {
+        localStorage.removeItem("aq_access_token");
+        localStorage.removeItem("aq_refresh_token");
+      }
+      return request(method, path, body, { ...opts, _retried: true, skipAuth: true });
     }
   }
 

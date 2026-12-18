@@ -2,11 +2,12 @@
 
 import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, ClipboardList, Layers, Lock, Phone, ReceiptText, Star, Zap } from "lucide-react";
-import { aqApi } from "../lib/aqApi";
+import { API_URL } from "../lib/api";
 import { toTelHref } from "../lib/editorialPlaceholders";
 
 interface ProfileCounsellorBannerProps {
   kind: "boarding_school" | "college";
+  category?: "boarding" | "engineering" | "management";
   instituteName: string;
   instituteId?: number | string | null;
   city?: string;
@@ -25,6 +26,23 @@ const DEFAULT_SCHOOL_CLASSES = [
   "Class 11 - Class 12",
 ];
 
+const DEFAULT_ENGINEERING_COURSES = [
+  "B.Tech / B.E.",
+  "M.Tech / M.E.",
+  "Diploma / Polytechnic",
+  "BCA / MCA",
+  "B.Sc / M.Sc",
+  "Other Degree / Program",
+];
+
+const DEFAULT_MANAGEMENT_COURSES = [
+  "MBA / PGDM",
+  "Executive MBA",
+  "BBA / BMS",
+  "B.Com / M.Com",
+  "Other Management Program",
+];
+
 const DEFAULT_COLLEGE_COURSES = [
   "B.Tech / B.E.",
   "M.Tech / M.E.",
@@ -36,6 +54,7 @@ const DEFAULT_COLLEGE_COURSES = [
 
 export function ProfileCounsellorBanner({
   kind,
+  category,
   instituteName,
   instituteId,
   city = "",
@@ -44,13 +63,30 @@ export function ProfileCounsellorBanner({
   options,
   defaultOption = "",
 }: ProfileCounsellorBannerProps) {
-  const isSchool = kind === "boarding_school";
+  const isSchool = kind === "boarding_school" || category === "boarding";
+  const resolvedCategory: "boarding" | "engineering" | "management" = category
+    ? category
+    : isSchool
+    ? "boarding"
+    : "engineering";
+
+  const categoryTitle =
+    resolvedCategory === "boarding"
+      ? "Boarding School"
+      : resolvedCategory === "management"
+      ? "Management College"
+      : "Engineering College";
+
   const selectOptions =
     options && options.length > 0
       ? options
-      : isSchool
+      : resolvedCategory === "boarding"
       ? DEFAULT_SCHOOL_CLASSES
-      : DEFAULT_COLLEGE_COURSES;
+      : resolvedCategory === "management"
+      ? DEFAULT_MANAGEMENT_COURSES
+      : kind === "college" && !category
+      ? DEFAULT_COLLEGE_COURSES
+      : DEFAULT_ENGINEERING_COURSES;
 
   const [parentName, setParentName] = useState("");
   const [phone, setPhone] = useState("");
@@ -72,11 +108,11 @@ export function ProfileCounsellorBanner({
     setBusy(true);
     setError("");
     try {
-      const catTag = isSchool ? "Boarding School" : "College";
-      const interestText = `${catTag}: ${instituteName}${selectedLevel ? ` (${selectedLevel})` : ""}`.slice(0, 98);
+      const interestText = `${categoryTitle}: ${instituteName}${selectedLevel ? ` (${selectedLevel})` : ""}`.slice(0, 98);
       const cityPref = [city, state].filter(Boolean).join(", ").slice(0, 98);
       const noteText = [
         `Profile Quick Enquiry (${instituteName})`,
+        `Category: ${categoryTitle}`,
         instituteId ? `ID: ${instituteId}` : "",
         selectedLevel ? `${isSchool ? "Class" : "Course"}: ${selectedLevel}` : "",
         cityPref ? `Location: ${cityPref}` : "",
@@ -84,14 +120,34 @@ export function ProfileCounsellorBanner({
         .filter(Boolean)
         .join(" | ");
 
-      await aqApi.post("/leads/", {
+      const payload = {
         name: cleanName,
         phone: digits.length === 10 ? `+91 ${digits}` : phone.trim(),
         email: "",
         stream_interest: interestText,
         city_preference: cityPref,
         message: noteText,
+      };
+
+      const res = await fetch(`${API_URL}/leads/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        credentials: "omit",
+        cache: "no-store",
       });
+
+      if (!res.ok) {
+        let msg = `Request failed (${res.status})`;
+        try {
+          const errJson = await res.json();
+          msg = errJson?.detail || errJson?.error || msg;
+        } catch {
+          // ignore
+        }
+        throw new Error(msg);
+      }
+
       setSubmitted(true);
     } catch {
       setError("Could not submit right now. Please try again.");
@@ -216,9 +272,11 @@ export function ProfileCounsellorBanner({
                 <div className="flex items-start gap-2.5 text-emerald-900">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-bold">Request received! Our counsellor will call you within 5 minutes.</p>
+                    <p className="text-sm font-bold">
+                      Your request has been sent to the ProEduServ Counselling Team!
+                    </p>
                     <p className="text-xs text-emerald-800 mt-1">
-                      You can also call our {isSchool ? "Boarding School" : "Admissions"} Counsellor directly below:
+                      Our {categoryTitle} expert will call you shortly. You can also reach our {categoryTitle} Helpline directly below:
                     </p>
                   </div>
                 </div>
@@ -227,7 +285,7 @@ export function ProfileCounsellorBanner({
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#430d6e] hover:bg-[#35115c] text-white font-bold text-sm px-4 py-3 shadow-md transition"
                 >
                   <Phone className="w-4 h-4 text-[#ff9a55]" />
-                  <span>Call Counsellor: {helplinePhone}</span>
+                  <span>Call {categoryTitle} Counsellor: {helplinePhone}</span>
                 </a>
                 <button
                   type="button"

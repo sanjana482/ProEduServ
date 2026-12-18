@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { aqApi } from "../lib/aqApi";
+import { API_URL } from "../lib/api";
 // PES_PROFILE_CALL_BUTTON_V14
 import { ProEduServLoader } from "./ProEduServLoader";
 import { useHomepageCms } from "../lib/useHomepageCms";
@@ -128,7 +129,7 @@ export function AqCollegeProfileClient({
   lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
-  const { cms } = useHomepageCms();
+  const { cms, contact } = useHomepageCms();
   const [data, setData] = useState<any>(initialData || null);
   const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState("");
@@ -238,25 +239,44 @@ export function AqCollegeProfileClient({
 
   useEffect(() => {
     if (!data) return;
-    const cityEp = data.city ? `/colleges/?city=${encodeURIComponent(data.city)}&page_size=8` : null;
-    const stateEp = data.state ? `/colleges/?state=${encodeURIComponent(data.state)}&page_size=8` : null;
-
-    Promise.all([
-      cityEp ? aqApi.get(cityEp).catch(() => ({ data: { results: [] } })) : Promise.resolve({ data: { results: [] } }),
-      stateEp ? aqApi.get(stateEp).catch(() => ({ data: { results: [] } })) : Promise.resolve({ data: { results: [] } }),
-    ]).then(([cityRes, stateRes]) => {
-      const cityList = (cityRes.data?.results || cityRes.data || []).filter((x: any) => x.slug !== slug);
-      const stateList = (stateRes.data?.results || stateRes.data || []).filter((x: any) => x.slug !== slug);
+    let alive = true;
+    (async () => {
+      const fetchList = async (qs: string) => {
+        try {
+          const r = await fetch(`${API_URL}${qs}`, { cache: "no-store" });
+          if (!r.ok) return [];
+          const j = await r.json();
+          return j?.results || j || [];
+        } catch {
+          return [];
+        }
+      };
+      const [cityList, stateList] = await Promise.all([
+        data.city ? fetchList(`/colleges/?city=${encodeURIComponent(data.city)}&page_size=8`) : Promise.resolve([]),
+        data.state ? fetchList(`/colleges/?state=${encodeURIComponent(data.state)}&page_size=8`) : Promise.resolve([]),
+      ]);
       const seen = new Set<string>();
       const regional: any[] = [];
       for (const item of [...cityList, ...stateList]) {
-        if (!item?.slug || seen.has(item.slug)) continue;
+        if (!item?.slug || item.slug === slug || seen.has(item.slug)) continue;
         seen.add(item.slug);
         regional.push(item);
         if (regional.length >= 6) break;
       }
-      setSimilarItems(regional);
-    });
+      if (regional.length === 0) {
+        const anyList = await fetchList("/colleges/?page_size=8");
+        for (const item of anyList) {
+          if (!item?.slug || item.slug === slug || seen.has(item.slug)) continue;
+          seen.add(item.slug);
+          regional.push(item);
+          if (regional.length >= 6) break;
+        }
+      }
+      if (alive) setSimilarItems(regional);
+    })();
+    return () => {
+      alive = false;
+    };
   }, [data, slug]);
 
   useEffect(() => {
@@ -676,6 +696,7 @@ export function AqCollegeProfileClient({
     { id: "sec-facilities", label: "Facilities", show: classifiedFacilities.length > 0 },
     { id: "sec-gallery", label: "Gallery", show: Boolean(data.images?.length) },
     { id: "sec-location", label: "Location", show: Boolean(cleanVal(data.address) || cleanVal(data.website)) },
+    { id: "sec-faqs", label: "FAQs", show: true },
     { id: "sec-reviews", label: "Reviews", show: true },
   ].filter((s) => s.show);
 
@@ -866,7 +887,18 @@ export function AqCollegeProfileClient({
                     ? "management"
                     : "engineering";
               const collegeHelpline = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
-              const collegeTelHref = toTelHref(collegeHelpline.phone);
+              const resolvedHeroPhone =
+                cleanVal(collegeHelpline?.phone) ||
+                cleanVal(
+                  helplineCat === "boarding"
+                    ? contact?.boarding_phone
+                    : helplineCat === "management"
+                    ? contact?.management_phone
+                    : contact?.engineering_phone
+                ) ||
+                cleanVal(contact?.support_phone) ||
+                DEFAULT_CATEGORY_HELPLINES[helplineCat].phone;
+              const collegeTelHref = toTelHref(resolvedHeroPhone);
               return (
                 <>
             {/* ACTION BUTTONS INSIDE HERO (Enquire, Call, Shortlist, Compare) */}
@@ -1022,7 +1054,7 @@ export function AqCollegeProfileClient({
                     At a Glance
                   </span>
                   <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                    {displayName} — Key Highlights
+                    Key Highlights of {displayName}
                   </h2>
                 </div>
                 {(() => {
@@ -1135,7 +1167,7 @@ export function AqCollegeProfileClient({
                       Academic Programmes
                     </span>
                     <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      Courses &amp; Eligibility ({filteredCourses.length})
+                      Courses &amp; Eligibility of {displayName} ({filteredCourses.length})
                     </h2>
                     <p className="text-sm text-on-surface-variant mt-1">
                       Degree-wise intake, eligibility, entrance exams, and tuition fee.
@@ -1279,7 +1311,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Fee Breakdown</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Tuition Fee Structure</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Tuition Fee Structure of {displayName}</h2>
                 </div>
 
                 {feeSections.degreeTuitionGroups.map(([degreeName, rows]) => (
@@ -1367,7 +1399,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Admissions</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Admission Process &amp; Schedule</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Admission Process &amp; Schedule of {displayName}</h2>
                 </div>
 
                 {data.entrance_exams?.length > 0 && (
@@ -1455,6 +1487,59 @@ export function AqCollegeProfileClient({
               </section>
             )}
 
+            {/* MIDDLE PROFILE COUNSELLOR BANNER -> Super Admin Counselling Leads */}
+            {(() => {
+              const secArr = Array.isArray(data.sections) ? data.sections.map((x: any) => String(x).toLowerCase()) : [];
+              const itype = String(data?.institution_type || "").toLowerCase();
+              const refLower =
+                typeof window !== "undefined"
+                  ? `${window.location.search} ${document.referrer || ""}`.toLowerCase()
+                  : "";
+              let helplineCat: "boarding" | "management" | "engineering" =
+                itype.includes("school") ||
+                (secArr.some((s: string) => s.includes("boarding") || s.includes("school")) &&
+                  !secArr.some((s: string) => s.includes("engineering") || s.includes("management")))
+                  ? "boarding"
+                  : secArr.some((s: string) => s.includes("management") || s.includes("mba") || s.includes("pgdm")) &&
+                    !secArr.some((s: string) => s.includes("engineering"))
+                  ? "management"
+                  : "engineering";
+              if (refLower.includes("management-college") || refLower.includes("category=management")) {
+                helplineCat = "management";
+              } else if (refLower.includes("engineering-college") || refLower.includes("category=engineering")) {
+                helplineCat = "engineering";
+              } else if (refLower.includes("boarding-school") || refLower.includes("category=boarding")) {
+                helplineCat = "boarding";
+              }
+              const hl = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
+              const hlPhone =
+                cleanVal(hl?.phone) ||
+                cleanVal(
+                  helplineCat === "boarding"
+                    ? contact?.boarding_phone
+                    : helplineCat === "management"
+                    ? contact?.management_phone
+                    : contact?.engineering_phone
+                ) ||
+                cleanVal(contact?.support_phone) ||
+                DEFAULT_CATEGORY_HELPLINES[helplineCat].phone;
+              const courseOpts = effectiveCourses
+                .map((c: any) => cleanVal(c.display_name || c.degree))
+                .filter(Boolean);
+              return (
+                <ProfileCounsellorBanner
+                  kind={helplineCat === "boarding" ? "boarding_school" : "college"}
+                  category={helplineCat}
+                  instituteName={displayName}
+                  instituteId={data.id}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                  helplinePhone={hlPhone}
+                  options={Array.from(new Set<string>(courseOpts)).slice(0, 12)}
+                />
+              );
+            })()}
+
             {/* 7. CUTOFFS (WITH "MORE" TOGGLE WHEN ROWS > 6) */}
             {data.cutoffs?.length > 0 && (() => {
               const deduped = Array.from(
@@ -1480,7 +1565,7 @@ export function AqCollegeProfileClient({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Merit &amp; Ranks</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Cutoffs ({deduped.length})</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Cutoffs of {displayName} ({deduped.length})</h2>
                 </div>
                     <span className="text-xs text-outline">Grouped by Exam &amp; Year</span>
                   </div>
@@ -1591,7 +1676,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Career Outcomes</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Placements &amp; Career Outcomes</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Placements &amp; Career Outcomes of {displayName}</h2>
                 </div>
 
                 {(data.highest_package_lpa ||
@@ -1690,7 +1775,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">National Benchmarks</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Rankings &amp; Recognition</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Rankings &amp; Recognition of {displayName}</h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {data.rankings.map((rk: any) => (
@@ -1719,7 +1804,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Financial Aid</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Scholarships &amp; Financial Aid</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Scholarships &amp; Financial Aid of {displayName}</h2>
                 </div>
                 <div className="space-y-3">
                   {data.scholarships.map((sc: any) => (
@@ -1745,28 +1830,7 @@ export function AqCollegeProfileClient({
               </section>
             )}
 
-            {/* MIDDLE PROFILE COUNSELLOR BANNER -> Super Admin Counselling Leads */}
-            {(() => {
-              const secArr = Array.isArray(data.sections) ? data.sections.map((x: any) => String(x).toLowerCase()) : [];
-              const helplineCat: "boarding" | "management" | "engineering" =
-                secArr.some((s: string) => s.includes("boarding") || s.includes("school"))
-                  ? "boarding"
-                  : secArr.some((s: string) => s.includes("management") || s.includes("mba") || s.includes("pgdm")) &&
-                    !secArr.some((s: string) => s.includes("engineering"))
-                  ? "management"
-                  : "engineering";
-              const hl = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
-              return (
-                <ProfileCounsellorBanner
-                  kind="college"
-                  instituteName={displayName}
-                  instituteId={data.id}
-                  city={cleanVal(data.city)}
-                  state={cleanVal(data.state)}
-                  helplinePhone={hl.phone}
-                />
-              );
-            })()}
+
 
             {/* 11. CAMPUS & ENVIRONMENT */}
             {cleanVal(data.campus_description) && (
@@ -1776,7 +1840,7 @@ export function AqCollegeProfileClient({
               >
                 <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Campus Life</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus &amp; Environment</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus &amp; Environment of {displayName}</h2>
                 </div>
                 <p className="text-on-surface-variant text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
                   {showFullCampusDesc || data.campus_description.length <= 360
@@ -1804,7 +1868,7 @@ export function AqCollegeProfileClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Infrastructure</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus Facilities</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Campus Facilities of {displayName}</h2>
                 </div>
                   <span className="text-xs font-semibold px-3 py-1 rounded-full bg-surface-container-low text-primary">
                     {classifiedFacilities.reduce((acc, g) => acc + g.items.length, 0)} facilities across{" "}
@@ -1875,7 +1939,7 @@ export function AqCollegeProfileClient({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                   <span className="text-xs font-bold text-secondary uppercase tracking-widest block mb-1">Visual Tour</span>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Photo Gallery</h2>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">Photo Gallery of {displayName}</h2>
                 </div>
                   <span className="text-xs text-outline">Click any photo to enlarge ({data.images.length})</span>
                 </div>
@@ -1988,7 +2052,7 @@ export function AqCollegeProfileClient({
                   Prospectus &amp; Guides
                 </span>
                 <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                  Documents &amp; Brochures
+                  Documents &amp; Brochures of {displayName}
                 </h2>
               </div>
 
@@ -2112,7 +2176,7 @@ export function AqCollegeProfileClient({
                       Campus Address &amp; Map
                     </span>
                     <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                      Location &amp; Contact Details
+                      Location &amp; Contact Details of {displayName}
                     </h2>
                   </div>
                   <span className="text-xs px-3 py-1 rounded-full bg-secondary-fixed text-[#fc6a1f] font-bold">
@@ -2303,13 +2367,24 @@ export function AqCollegeProfileClient({
                         ? "management"
                         : "engineering";
                   const hl = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
+                  const sidePhone =
+                    cleanVal(hl?.phone) ||
+                    cleanVal(
+                      helplineCat === "boarding"
+                        ? contact?.boarding_phone
+                        : helplineCat === "management"
+                        ? contact?.management_phone
+                        : contact?.engineering_phone
+                    ) ||
+                    cleanVal(contact?.support_phone) ||
+                    DEFAULT_CATEGORY_HELPLINES[helplineCat].phone;
                   return (
                     <a
-                      href={toTelHref(hl.phone)}
+                      href={toTelHref(sidePhone)}
                       className="w-full h-11 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-sm font-bold flex items-center justify-center gap-2 transition"
                     >
                       <Phone className="w-4 h-4" />
-                      <span>Call {hl.phone}</span>
+                      <span>Call {sidePhone}</span>
                     </a>
                   );
                 })()}
@@ -2322,19 +2397,49 @@ export function AqCollegeProfileClient({
 
       {/* FULL-WIDTH BOTTOM SECTIONS (NO ENQUIRE FORM ON THE SIDE) */}
       <div className="max-w-7xl mx-auto w-full px-4 md:px-6 mt-12 space-y-12">
-        {/* FAQs (3rd Image Accordion Style with Purple/Orange Accent & Smooth Animation) */}
-        {data.faqs?.length > 0 && (
-          <section className="scroll-mt-36 bg-[#fdf9ff] rounded-3xl p-6 sm:p-10 border border-purple-100 shadow-xs space-y-6">
+        {/* FAQs (Always shown with smart fallback when DB FAQs are empty) */}
+        {(() => {
+          const faqList =
+            Array.isArray(data.faqs) && data.faqs.length > 0
+              ? data.faqs
+              : [
+                  {
+                    question: `What courses and programmes are offered at ${displayName}?`,
+                    answer: `${displayName}${cleanVal(data.city) ? ` in ${cleanVal(data.city)}` : ""} offers ${
+                      effectiveCourses.length > 0
+                        ? effectiveCourses
+                            .slice(0, 4)
+                            .map((c: any) => cleanVal(c.display_name || c.degree))
+                            .filter(Boolean)
+                            .join(", ")
+                        : "undergraduate and postgraduate degree programmes"
+                    }.`,
+                  },
+                  {
+                    question: `How can I apply for admission to ${displayName}?`,
+                    answer: `You can submit the Admission Enquiry form on this page or connect with a ProEduServ Counsellor to get eligibility details, fee breakdown, and counselling support for ${displayName}.`,
+                  },
+                  {
+                    question: `Are hostel and campus facilities available at ${displayName}?`,
+                    answer: `${displayName} provides academic classrooms, laboratories, library resources, and student support facilities${
+                      cleanVal(data.city) || cleanVal(data.state)
+                        ? ` in ${[cleanVal(data.city), cleanVal(data.state)].filter(Boolean).join(", ")}`
+                        : ""
+                    }.`,
+                  },
+                ];
+          return (
+          <section id="sec-faqs" className="scroll-mt-36 bg-[#fdf9ff] rounded-3xl p-6 sm:p-10 border border-purple-100 shadow-xs space-y-6">
             <div className="text-center max-w-2xl mx-auto">
               <span className="text-xs font-bold uppercase tracking-wider block mb-2 px-3 py-1 bg-purple-100 text-primary w-fit mx-auto rounded-full">
                 Clarity &amp; Assurance
               </span>
               <h2 className="font-serif text-2xl sm:text-4xl text-primary font-bold">
-                Frequently Asked Questions
+                Frequently Asked Questions of {displayName}
               </h2>
             </div>
             <div className="max-w-4xl mx-auto flex flex-col gap-3.5">
-              {data.faqs.map((fq: any, idx: number) => {
+              {faqList.map((fq: any, idx: number) => {
                 const isOpen = openFaqIdx === idx;
                 const isPrimary = idx % 2 === 0;
                 return (
@@ -2369,7 +2474,8 @@ export function AqCollegeProfileClient({
               })}
             </div>
           </section>
-        )}
+          );
+        })()}
 
         {/* STUDENT & ALUMNI REVIEWS (FULL WIDTH) */}
         <section
@@ -2383,7 +2489,7 @@ export function AqCollegeProfileClient({
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary flex items-center gap-2">
                 <MessageSquarePlus className="w-6 h-6 text-[#fc6a1f]" />
-                <span>Student &amp; Alumni Reviews</span>
+                <span>Student &amp; Alumni Reviews of {displayName}</span>
               </h2>
             </div>
             <span className="text-xs font-bold px-3 py-1 rounded-full bg-surface-container-low text-primary">

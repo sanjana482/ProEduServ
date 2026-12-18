@@ -257,9 +257,14 @@ export function AqBoardingSchoolProfileClient({
   lockSeoMeta?: boolean;
 }) {
   const router = useRouter();
-  const { cms } = useHomepageCms();
+  const { cms, contact } = useHomepageCms();
   const boardingHelpline = cms.categoryHelplines?.boarding || DEFAULT_CATEGORY_HELPLINES.boarding;
-  const boardingTelHref = toTelHref(boardingHelpline.phone);
+  const resolvedBoardingPhone =
+    cleanVal(boardingHelpline?.phone) ||
+    cleanVal(contact?.boarding_phone) ||
+    cleanVal(contact?.support_phone) ||
+    DEFAULT_CATEGORY_HELPLINES.boarding.phone;
+  const boardingTelHref = toTelHref(resolvedBoardingPhone);
   const [data, setData] = useState<any>(initialSchool || null);
   const [similarSchools, setSimilarSchools] = useState<any[]>([]);
   const [loading, setLoading] = useState(!initialSchool);
@@ -420,16 +425,31 @@ export function AqBoardingSchoolProfileClient({
               .catch(() => {});
           }
         }
-        if (school.state) {
-          aqApi
-            .get(`/boarding-schools/?state=${encodeURIComponent(school.state)}&page_size=7`)
-            .then((sr) => {
-              if (!alive) return;
-              const rows = sr.data?.results || sr.data || [];
-              setSimilarSchools(rows.filter((x: any) => x.slug !== school.slug).slice(0, 6));
-            })
-            .catch(() => {});
-        }
+        (async () => {
+          try {
+            let rows: any[] = [];
+            if (school.state) {
+              const r = await fetch(
+                `${API_URL}/boarding-schools/?state=${encodeURIComponent(school.state)}&page_size=8`,
+                { cache: "no-store" }
+              );
+              if (r.ok) {
+                const j = await r.json();
+                rows = (j?.results || j || []).filter((x: any) => x.slug !== school.slug);
+              }
+            }
+            if (rows.length === 0) {
+              const rAll = await fetch(`${API_URL}/boarding-schools/?page_size=8`, { cache: "no-store" });
+              if (rAll.ok) {
+                const jAll = await rAll.json();
+                rows = (jAll?.results || jAll || []).filter((x: any) => x.slug !== school.slug);
+              }
+            }
+            if (alive) setSimilarSchools(rows.slice(0, 6));
+          } catch {
+            // ignore
+          }
+        })();
       }
       setLoading(false);
     }
@@ -854,7 +874,7 @@ export function AqBoardingSchoolProfileClient({
                 className="px-6 py-3.5 rounded-full text-sm font-bold bg-emerald-500 hover:bg-emerald-600 text-white shadow-lg transition inline-flex items-center gap-2"
               >
                 <Phone className="w-4 h-4" />
-                <span>{boardingHelpline.callButtonText || "Call Admission Desk"} • {boardingHelpline.phone}</span>
+                <span>{boardingHelpline.callButtonText || "Call Admission Desk"} • {resolvedBoardingPhone}</span>
               </a>
               <a
                 href="#sec-fees"
@@ -952,7 +972,7 @@ export function AqBoardingSchoolProfileClient({
                 At a Glance
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c]">
-                {displayName} — Key Highlights
+                Key Highlights of {displayName}
               </h2>
             </div>
 
@@ -987,7 +1007,7 @@ export function AqBoardingSchoolProfileClient({
             </div>
 
             <div className="rounded-2xl border border-purple-100 bg-white p-5">
-              <h3 className="text-sm font-bold text-[#35115c] mb-3">{displayName} — Campus &amp; Academic Advantages</h3>
+              <h3 className="text-sm font-bold text-[#35115c] mb-3">Campus &amp; Academic Advantages of {displayName}</h3>
               <ul className="grid sm:grid-cols-2 gap-2.5">
                 {highlights.map((h, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
@@ -1005,7 +1025,7 @@ export function AqBoardingSchoolProfileClient({
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Tuition &amp; Residential Charges</div>
                 <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">
-                  {displayName} Fee Structure ({feeSession})
+                  Fee Structure of {displayName} ({feeSession})
                 </h2>
               </div>
 
@@ -1224,7 +1244,7 @@ export function AqBoardingSchoolProfileClient({
           {/* FACILITIES & HOSTEL */}
           <section id="sec-facilities" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Life &amp; Amenities</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Hostel, Sports &amp; Academic Facilities</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Hostel, Sports &amp; Academic Facilities of {displayName}</h2>
             {facilityGroups.length > 0 ? (
               <div className="mt-5 grid sm:grid-cols-2 gap-4">
                 {facilityGroups.map((g) => (
@@ -1260,16 +1280,17 @@ export function AqBoardingSchoolProfileClient({
           {/* ADMISSIONS PROCESS & DOCUMENTS */}
           <ProfileCounsellorBanner
             kind="boarding_school"
+            category="boarding"
             instituteName={displayName}
             instituteId={data.id}
             city={cleanVal(data.city)}
             state={cleanVal(data.state)}
-            helplinePhone={boardingHelpline.phone}
+            helplinePhone={resolvedBoardingPhone}
           />
 
           <section id="sec-admissions" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Session 2026-27 &amp; 2027-28</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Required Documents</h2>
+            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Required Documents of {displayName}</h2>
             <div className="grid sm:grid-cols-3 gap-4 mt-4">
               {[
                 { step: "01", title: "Enquiry & Registration", desc: "Submit the admission enquiry form to connect with the school admissions office and receive the prospectus." },
@@ -1324,7 +1345,7 @@ export function AqBoardingSchoolProfileClient({
           {galleryImages.length > 0 && (
             <section id="sec-gallery" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
               <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Photos</div>
-              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Photo Gallery</h2>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Photo Gallery of {displayName}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
                 {galleryImages.map((im: any, idx: number) => (
                   <button
@@ -1348,7 +1369,7 @@ export function AqBoardingSchoolProfileClient({
           {/* CAMPUS LOCATION & MAP (School Contact & Email Hidden — ProEduServ Counsellor Support) */}
           <section id="sec-location" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-widest text-[#fc6a1f]">Campus Location &amp; Directions</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Location &amp; Map</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Location &amp; Map of {displayName}</h2>
             <div className="grid md:grid-cols-12 gap-5 mt-5">
               {/* Left: Address, Website, Socials, Counsellor Desk (No School Contact Reveal) */}
               <div className="md:col-span-5 space-y-3.5 rounded-2xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
@@ -1369,7 +1390,7 @@ export function AqBoardingSchoolProfileClient({
                     href={boardingTelHref}
                     className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-bold text-[#430d6e] hover:text-[#fc6a1f] transition"
                   >
-                    <Phone className="w-3.5 h-3.5" /> {boardingHelpline.phone}
+                    <Phone className="w-3.5 h-3.5" /> {resolvedBoardingPhone}
                   </a>
                 </div>
 
@@ -1439,7 +1460,7 @@ export function AqBoardingSchoolProfileClient({
           {/* FAQS */}
           <section id="sec-faqs" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Parent Questions</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Frequently Asked Questions</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Frequently Asked Questions of {displayName}</h2>
             <div className="mt-4 space-y-2.5">
               {(Array.isArray(data.faqs) && data.faqs.length
                 ? data.faqs
@@ -1476,7 +1497,7 @@ export function AqBoardingSchoolProfileClient({
           {/* REVIEWS */}
           <section id="sec-reviews" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Parent &amp; Student Feedback</div>
-            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Reviews &amp; Ratings</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">Reviews &amp; Ratings of {displayName}</h2>
             {approvedReviews.length > 0 && (
               <div className="mt-4 space-y-3">
                 {approvedReviews.map((rv: any, idx: number) => (
@@ -1643,7 +1664,7 @@ export function AqBoardingSchoolProfileClient({
                     className="w-full py-2.5 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition"
                   >
                     <Phone className="w-3.5 h-3.5" />
-                    <span>Call {boardingHelpline.phone}</span>
+                    <span>Call {resolvedBoardingPhone}</span>
                   </a>
                 </div>
               ) : (
@@ -1698,7 +1719,7 @@ export function AqBoardingSchoolProfileClient({
                     className="w-full py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition"
                   >
                     <Phone className="w-3.5 h-3.5" />
-                    <span>Call {boardingHelpline.phone}</span>
+                    <span>Call {resolvedBoardingPhone}</span>
                   </a>
                 </form>
               )}
