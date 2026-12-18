@@ -33,7 +33,7 @@ export default function ListingEditorialBlock({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
 
-  const renderedHtml = useMemo(
+  let renderedHtml = useMemo(
     () =>
       renderLocationEditorialHtml(rawHtml, {
         locationTitle,
@@ -45,6 +45,8 @@ export default function ListingEditorialBlock({
     [rawHtml, locationTitle, stateTitle, cityName, isAllIndia, helpline?.phone]
   );
 
+  // PES_NO_DUP_H1_V16
+  renderedHtml = renderedHtml.replace(/<h1(\b[^>]*)>/gi, "<h2$1>").replace(/<\/h1>/gi, "</h2>");
   if (!renderedHtml.trim()) return null;
 
   const phoneDisplay = (helpline?.phone || "+91 88289 12891").trim();

@@ -537,11 +537,22 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
                 q_gen |= Q(gender_type__iexact=gv)
             qs = qs.filter(q_gen)
 
+        # PES_BOARDING_LABEL_V16
         btype_vals = _split_csv_filter(params.get('boarding_type'))
         if btype_vals:
             q_bt = Q()
             for btv in btype_vals:
-                q_bt |= Q(boarding_type__iexact=btv)
+                if btv.strip().lower() in ('boarding school', 'full residential', 'full boarding', 'residential'):
+                    q_bt |= (
+                        Q(boarding_type__iexact='Full Residential')
+                        | Q(boarding_type__iexact='Boarding School')
+                        | Q(boarding_type__iexact='Full Boarding')
+                        | Q(boarding_type__iexact='Residential')
+                        | Q(boarding_type__isnull=True)
+                        | Q(boarding_type='')
+                    )
+                else:
+                    q_bt |= Q(boarding_type__iexact=btv)
             qs = qs.filter(q_bt)
 
         grades = params.get('grades')
@@ -637,7 +648,12 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
             if gen_v and gen_v.strip():
                 gender_ctr[gen_v.strip()] += 1
             if bt_v and bt_v.strip():
-                btype_ctr[bt_v.strip()] += 1
+                bt_norm = (
+                    'Boarding School'
+                    if bt_v.strip().lower() in ('full residential', 'full boarding', 'residential')
+                    else bt_v.strip()
+                )
+                btype_ctr[bt_norm] += 1
             if gr_v and gr_v.strip():
                 classes_set.add(gr_v.strip())
 

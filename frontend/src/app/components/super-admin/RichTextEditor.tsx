@@ -9,7 +9,6 @@ import {
   CheckSquare,
   Code2,
   Eraser,
-  Heading1,
   Heading2,
   Heading3,
   Highlighter,
@@ -132,7 +131,7 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
         >
           <option value="" disabled>Style / Heading</option>
           <option value="P">Normal Text</option>
-          <option value="H1">Main Title (H1)</option>
+          {/* PES_NO_H1_TOOLBAR_V16 */}
           <option value="H2">Section Heading (H2)</option>
           <option value="H3">Subheading (H3)</option>
           <option value="BLOCKQUOTE">Highlight Quote</option>
@@ -155,7 +154,6 @@ export const RichTextEditor: React.FC<RichTextEditorProps> = ({
           <option value="6">Extra Large</option>
         </select>
 
-        <button type="button" disabled={htmlMode} onClick={() => exec('formatBlock', 'H1')} title="Heading 1" className="h-8 px-2 rounded-lg hover:bg-purple-100 text-slate-700 disabled:opacity-40 cursor-pointer"><Heading1 className="w-4 h-4" /></button>
         <button type="button" disabled={htmlMode} onClick={() => exec('formatBlock', 'H2')} title="Heading 2" className="h-8 px-2 rounded-lg hover:bg-purple-100 text-slate-700 disabled:opacity-40 cursor-pointer"><Heading2 className="w-4 h-4" /></button>
         <button type="button" disabled={htmlMode} onClick={() => exec('formatBlock', 'H3')} title="Heading 3" className="h-8 px-2 rounded-lg hover:bg-purple-100 text-slate-700 disabled:opacity-40 cursor-pointer"><Heading3 className="w-4 h-4" /></button>
 

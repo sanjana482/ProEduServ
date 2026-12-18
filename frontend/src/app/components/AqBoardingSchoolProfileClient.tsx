@@ -21,7 +21,6 @@ import {
   GraduationCap,
   HeartHandshake,
   Home,
-  Mail,
   MapPin,
   MessageSquarePlus,
   Phone,
@@ -37,9 +36,19 @@ import { API_URL } from "../lib/api";
 import { ProEduServLoader } from "./ProEduServLoader";
 import { useHomepageCms } from "../lib/useHomepageCms";
 import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
+// PES_UNIFIED_SCHOOL_PROFILE_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
+import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
 
 const BACKEND_ORIGIN = API_URL.replace(/\/api\/?$/, "");
+
+function displayBoardingType(v?: string | null): string {
+  const s = cleanVal(v);
+  if (!s || /^full\s*(residential|boarding)$/i.test(s) || /^residential$/i.test(s)) {
+    return "Boarding School";
+  }
+  return s;
+}
 
 function cleanVal(v: any): string {
   if (v === null || v === undefined) return "";
@@ -260,7 +269,6 @@ export function AqBoardingSchoolProfileClient({
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [viewCount, setViewCount] = useState<number>(initialSchool?.effective_views || initialSchool?.view_count || 0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [revealContact, setRevealContact] = useState(false);
   const [feeSession, setFeeSession] = useState<"2026-27" | "2027-28">("2026-27");
   const [showAllClasses, setShowAllClasses] = useState(false);
   const [expandedClass, setExpandedClass] = useState<string | null>(null);
@@ -352,7 +360,7 @@ export function AqBoardingSchoolProfileClient({
                 phone: i.phone || "",
                 email: i.email || "",
                 boards: sp.board ? [sp.board] : ["CBSE"],
-                boarding_type: sp.boarding_type || i.institute_type || "Full Residential",
+                boarding_type: displayBoardingType(sp.boarding_type || i.institute_type),
                 gender_type: sp.gender || "Co-ed",
                 grades_offered: [sp.class_from, sp.class_to].filter(Boolean).join(" - ") || sp.class_range || "",
                 medium_of_instruction: "English",
@@ -502,7 +510,6 @@ export function AqBoardingSchoolProfileClient({
         message: enqForm.message.trim(),
       });
       setEnqSent(true);
-      setRevealContact(true);
     } catch (err: any) {
       setEnqErr(err?.response?.data?.error || "Could not submit enquiry. Please try again.");
     }
@@ -617,22 +624,16 @@ export function AqBoardingSchoolProfileClient({
     .toUpperCase();
 
   const navTabs = [
-    { id: "sec-overview", label: "Overview" },
+    { id: "sec-overview", label: "About" },
+    { id: "sec-highlights", label: "Highlights" },
     { id: "sec-fees", label: "Fee Structure" },
-    { id: "sec-facilities", label: "Facilities & Hostel" },
+    { id: "sec-facilities", label: "Facilities" },
     { id: "sec-admissions", label: "Admissions" },
-    ...(galleryImages.length > 0 ? [{ id: "sec-gallery", label: "Campus Photos" }] : []),
-    { id: "sec-location", label: "Location & Map" },
+    ...(galleryImages.length > 0 ? [{ id: "sec-gallery", label: "Gallery" }] : []),
+    { id: "sec-location", label: "Location" },
     { id: "sec-faqs", label: "FAQs" },
     { id: "sec-reviews", label: "Reviews" },
   ];
-
-  const rawPhone =
-    cleanVal(data.phone) ||
-    cleanVal(data.contacts?.find((c: any) => String(c.type || "").toLowerCase().includes("phone") || String(c.type || "").toLowerCase().includes("mobile"))?.value);
-  const rawEmail =
-    cleanVal(data.email) ||
-    cleanVal(data.contacts?.find((c: any) => String(c.type || "").toLowerCase().includes("email"))?.value);
 
   const fullAddressParts = [
     cleanVal(data.address),
@@ -651,7 +652,7 @@ export function AqBoardingSchoolProfileClient({
   const mapOpenUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
   const highlights: string[] = [
-    `${boardsText} affiliated ${cleanVal(data.boarding_type) || "residential"} school offering ${cleanVal(data.grades_offered) || "Class 1 - Class 12"}`,
+    `${boardsText} affiliated ${displayBoardingType(data.boarding_type)} offering ${cleanVal(data.grades_offered) || "Class 1 - Class 12"}`,
     `${cleanVal(data.gender_type) || "Co-ed"} campus with ${cleanVal(data.medium_of_instruction) || "English"} medium of instruction`,
     data.campus_area_acres ? `Spacious ${data.campus_area_acres}-acre residential campus with sports & pastoral care` : "Supervised hostel dormitories, nutritious dining & 24x7 campus security",
     cleanVal(data.student_teacher_ratio) ? `Focused attention with ${data.student_teacher_ratio} student-teacher ratio` : "Structured evening prep, mentoring & co-curricular clubs",
@@ -666,7 +667,7 @@ export function AqBoardingSchoolProfileClient({
         const amt = Number(f.amount_min_inr || f.amount_max_inr || 0);
         rows.push([
           `${f.fee_type || "Tuition"} (${f.grade_group || "All Grades"})`,
-          f.boarding_type || data.boarding_type || "Full Boarding",
+          displayBoardingType(f.boarding_type || data.boarding_type),
           feeSession,
           amt ? String(Math.round(amt / 12)) : "",
           amt ? String(amt) : "",
@@ -674,7 +675,7 @@ export function AqBoardingSchoolProfileClient({
       });
     } else if (generatedSlabs.length > 0) {
       generatedSlabs.forEach((s) => {
-        rows.push([s.cls, cleanVal(data.boarding_type) || "Full Boarding", feeSession, String(s.monthly), String(s.annual)]);
+        rows.push([s.cls, displayBoardingType(data.boarding_type), feeSession, String(s.monthly), String(s.annual)]);
       });
     }
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -779,7 +780,7 @@ export function AqBoardingSchoolProfileClient({
                 </span>
               )}
               <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
-                <Home className="w-3.5 h-3.5 text-[#ff9a55]" /> {cleanVal(data.boarding_type) || "Full Residential"}
+                <Home className="w-3.5 h-3.5 text-[#ff9a55]" /> {displayBoardingType(data.boarding_type)}
               </span>
               {cleanVal(data.gender_type) && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
@@ -882,16 +883,16 @@ export function AqBoardingSchoolProfileClient({
         </div>
       </section>
 
-      {/* STICKY SECTION PILL NAVIGATION */}
-      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-purple-100 shadow-xs">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-8 flex items-center gap-2 overflow-x-auto py-3">
+      {/* STICKY SECTION PILL NAVIGATION (Matches College Profile) */}
+      <div className="sticky top-[68px] z-30 bg-white/95 backdrop-blur-md border-b border-primary-container/10 shadow-xs">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 md:px-12 flex items-center gap-2 overflow-x-auto py-3">
           {navTabs.map((t) => (
             <a
               key={t.id}
               href={`#${t.id}`}
               onClick={() => setActiveNav(t.id)}
               className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition ${
-                activeNav === t.id ? "bg-[#4b1a7a] text-white shadow-xs" : "text-slate-600 hover:bg-purple-50 hover:text-[#4b1a7a]"
+                activeNav === t.id ? "bg-[#430d6e] text-white shadow-xs" : "text-slate-600 hover:bg-purple-50 hover:text-[#430d6e]"
               }`}
             >
               {t.label}
@@ -901,10 +902,10 @@ export function AqBoardingSchoolProfileClient({
       </div>
 
       {/* MAIN TWO-COLUMN BODY */}
-      <div className="max-w-[1360px] mx-auto px-4 sm:px-8 mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-8 space-y-7">
-          {/* OVERVIEW, KEY FACTS & HIGHLIGHTS (Matches Engineering & Management Profile) */}
-          <section id="sec-overview" className="bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 border-l-4 border-l-[#fc6a1f] shadow-sm space-y-3">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 md:px-12 py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="lg:col-span-8 space-y-8">
+          {/* 1. INSTITUTION PROFILE — ABOUT (Matches College Profile Card) */}
+          <section id="sec-overview" className="scroll-mt-36 bg-white rounded-3xl p-6 sm:p-9 border border-purple-100 border-l-4 border-l-[#fc6a1f] shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-bold text-[#fc6a1f] uppercase tracking-widest block mb-1">
@@ -924,11 +925,11 @@ export function AqBoardingSchoolProfileClient({
               const fullAbout =
                 cleanVal(data.description) ||
                 `${displayName} provides holistic residential education with modern academics, pastoral care, sports infrastructure, and co-curricular development in ${data.city || "India"}.`;
-              const isLong = fullAbout.length > 220;
+              const isLong = fullAbout.length > 360;
               return (
                 <>
                   <p className="text-slate-700 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
-                    {showFullDesc || !isLong ? fullAbout : `${fullAbout.slice(0, 220).trim()}…`}
+                    {showFullDesc || !isLong ? fullAbout : `${fullAbout.slice(0, 360).trim()}…`}
                   </p>
                   {isLong && (
                     <button
@@ -942,18 +943,29 @@ export function AqBoardingSchoolProfileClient({
                 </>
               );
             })()}
+          </section>
 
-            {/* Complete VidyaVista-style Boarding School Fields Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 mt-6">
+          {/* 2. AT A GLANCE — KEY HIGHLIGHTS WITH SCHOOL NAME (Matches College Profile UI) */}
+          <section id="sec-highlights" className="scroll-mt-36 bg-gradient-to-br from-white to-[#faf7fc] rounded-3xl p-6 sm:p-9 border border-purple-100 shadow-sm space-y-5">
+            <div>
+              <span className="text-xs font-bold text-[#fc6a1f] uppercase tracking-widest block mb-1">
+                At a Glance
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c]">
+                {displayName} — Key Highlights
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 { label: "Affiliation / Board", val: boardsText, icon: BookOpen },
-                { label: "Boarding Type", val: cleanVal(data.boarding_type) || "Full Residential", icon: Home },
+                { label: "Boarding Type", val: displayBoardingType(data.boarding_type), icon: Home },
                 { label: "Gender", val: cleanVal(data.gender_type) || "Co-ed", icon: Users },
                 { label: "Grades Offered", val: cleanVal(data.grades_offered) || "Class 1 - Class 12", icon: GraduationCap },
                 { label: "Medium", val: cleanVal(data.medium_of_instruction) || "English", icon: Globe },
                 { label: "Ownership", val: cleanVal(data.ownership) || "Private", icon: Building2 },
-                { label: "Established", val: data.established_year ? String(data.established_year) : "—", icon: Calendar },
-                { label: "Campus Area", val: data.campus_area_acres ? `${data.campus_area_acres} Acres` : "—", icon: Award },
+                { label: "Established Year", val: data.established_year ? String(data.established_year) : "—", icon: Calendar },
+                { label: "Campus Size", val: data.campus_area_acres ? `${data.campus_area_acres} Acres` : "—", icon: Award },
                 { label: "Student-Teacher Ratio", val: cleanVal(data.student_teacher_ratio) || "—", icon: HeartHandshake },
                 ...(data.total_students ? [{ label: "Total Students", val: Number(data.total_students).toLocaleString("en-IN"), icon: Users }] : []),
                 ...(cleanVal(data.locality) ? [{ label: "Locality / Area", val: cleanVal(data.locality), icon: MapPin }] : []),
@@ -961,22 +973,24 @@ export function AqBoardingSchoolProfileClient({
               ].map((fact) => {
                 const Icon = fact.icon;
                 return (
-                  <div key={fact.label} className="rounded-xl border border-purple-100 bg-[#faf7fc] p-3.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase text-slate-500">
-                      <Icon className="w-3.5 h-3.5 text-[#4b1a7a]" /> {fact.label}
+                  <div
+                    key={fact.label}
+                    className="p-4 rounded-2xl bg-white border border-purple-100 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between min-h-[88px]"
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <Icon className="w-3.5 h-3.5 text-[#430d6e]" /> {fact.label}
                     </div>
-                    <div className="mt-1 text-sm font-bold text-[#35115c]">{fact.val}</div>
+                    <div className="mt-1.5 text-base font-bold text-[#35115c] leading-snug">{fact.val}</div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Key School Highlights */}
-            <div className="mt-6 rounded-xl border border-purple-100 bg-gradient-to-br from-[#faf7fc] to-white p-5">
-              <h3 className="text-sm font-bold text-[#35115c] mb-3">Key Highlights of {displayName}</h3>
+            <div className="rounded-2xl border border-purple-100 bg-white p-5">
+              <h3 className="text-sm font-bold text-[#35115c] mb-3">{displayName} — Campus &amp; Academic Advantages</h3>
               <ul className="grid sm:grid-cols-2 gap-2.5">
                 {highlights.map((h, i) => (
-                  <li key={i} className="flex items-start gap-2 text-xs text-slate-700 leading-relaxed">
+                  <li key={i} className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 leading-relaxed">
                     <CheckCircle2 className="w-4 h-4 text-[#fc6a1f] shrink-0 mt-0.5" />
                     <span>{h}</span>
                   </li>
@@ -986,7 +1000,7 @@ export function AqBoardingSchoolProfileClient({
           </section>
 
           {/* FEE STRUCTURE (VidyaVista richness in ProEduServ Purple + Orange UI) */}
-          <section id="sec-fees" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+          <section id="sec-fees" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Tuition &amp; Residential Charges</div>
@@ -1054,7 +1068,7 @@ export function AqBoardingSchoolProfileClient({
                   {data.admission_fee_inr ? "Admission Fee" : "Boarding Format"}
                 </span>
                 <div className="text-base font-extrabold text-[#fc6a1f] mt-1">
-                  {data.admission_fee_inr ? formatInr(data.admission_fee_inr) : cleanVal(data.boarding_type) || "Full Residential"}
+                  {data.admission_fee_inr ? formatInr(data.admission_fee_inr) : displayBoardingType(data.boarding_type)}
                 </div>
                 <span className="text-[11px] text-slate-600 mt-0.5 block">
                   {data.admission_fee_inr ? "One-time registration" : "Hostel + Dining"}
@@ -1090,7 +1104,7 @@ export function AqBoardingSchoolProfileClient({
                             )}
                           </td>
                           <td className="px-4 py-3 text-slate-700">{f.grade_group || cleanVal(data.grades_offered) || "All Grades"}</td>
-                          <td className="px-4 py-3 text-slate-700">{f.boarding_type || cleanVal(data.boarding_type) || "Full Boarding"}</td>
+                          <td className="px-4 py-3 text-slate-700">{f.boarding_type || displayBoardingType(data.boarding_type)}</td>
                           <td className="px-4 py-3 text-slate-600">{base ? `${formatRupeeFull(base / 12)}/mo` : "—"}</td>
                           <td className="px-4 py-3 font-bold text-[#4b1a7a]">
                             {minA && maxA && minA !== maxA
@@ -1208,9 +1222,9 @@ export function AqBoardingSchoolProfileClient({
           </section>
 
           {/* FACILITIES & HOSTEL */}
-          <section id="sec-facilities" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+          <section id="sec-facilities" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Life &amp; Amenities</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Hostel, Sports &amp; Academic Facilities</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Hostel, Sports &amp; Academic Facilities</h2>
             {facilityGroups.length > 0 ? (
               <div className="mt-5 grid sm:grid-cols-2 gap-4">
                 {facilityGroups.map((g) => (
@@ -1244,7 +1258,16 @@ export function AqBoardingSchoolProfileClient({
           </section>
 
           {/* ADMISSIONS PROCESS & DOCUMENTS */}
-          <section id="sec-admissions" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+          <ProfileCounsellorBanner
+            kind="boarding_school"
+            instituteName={displayName}
+            instituteId={data.id}
+            city={cleanVal(data.city)}
+            state={cleanVal(data.state)}
+            helplinePhone={boardingHelpline.phone}
+          />
+
+          <section id="sec-admissions" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Session 2026-27 &amp; 2027-28</div>
             <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Admission Process &amp; Required Documents</h2>
             <div className="grid sm:grid-cols-3 gap-4 mt-4">
@@ -1299,9 +1322,9 @@ export function AqBoardingSchoolProfileClient({
 
           {/* CAMPUS PHOTO GALLERY WITH LIGHTBOX */}
           {galleryImages.length > 0 && (
-            <section id="sec-gallery" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+            <section id="sec-gallery" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
               <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Photos</div>
-              <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Photo Gallery</h2>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Photo Gallery</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
                 {galleryImages.map((im: any, idx: number) => (
                   <button
@@ -1322,66 +1345,33 @@ export function AqBoardingSchoolProfileClient({
             </section>
           )}
 
-          {/* LOCATION MAP, ADDRESS & CONTACT (VidyaVista parity in ProEduServ UI) */}
-          <section id="sec-location" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Campus Location &amp; Directions</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Contact &amp; Location Map</h2>
-
+          {/* CAMPUS LOCATION & MAP (School Contact & Email Hidden — ProEduServ Counsellor Support) */}
+          <section id="sec-location" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
+            <div className="text-xs font-bold uppercase tracking-widest text-[#fc6a1f]">Campus Location &amp; Directions</div>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Location &amp; Map</h2>
             <div className="grid md:grid-cols-12 gap-5 mt-5">
-              {/* Left: Address, Phone, Email, Website, Socials */}
-              <div className="md:col-span-5 space-y-3.5 rounded-xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
+              {/* Left: Address, Website, Socials, Counsellor Desk (No School Contact Reveal) */}
+              <div className="md:col-span-5 space-y-3.5 rounded-2xl border border-purple-100 bg-[#faf7fc] p-4 sm:p-5">
                 <div>
-                  <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                  <h3 className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-[#fc6a1f]" /> Campus Address
-                  </div>
+                  </h3>
                   <p className="text-xs sm:text-sm text-[#35115c] font-semibold mt-1 leading-relaxed">
                     {fullAddress || [cleanVal(data.city), cleanVal(data.state), "India"].filter(Boolean).join(", ")}
                   </p>
                 </div>
 
-                {rawPhone && (
-                  <div className="pt-2 border-t border-purple-100">
-                    <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-[#4b1a7a]" /> Admissions Phone
-                    </div>
-                    <div className="mt-1 text-sm font-bold text-[#35115c]">
-                      {revealContact ? (
-                        <a href={`tel:${rawPhone.split(/[;,/]/)[0].trim()}`} className="hover:text-[#fc6a1f] transition">
-                          {rawPhone}
-                        </a>
-                      ) : (
-                        maskPhone(rawPhone)
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {rawEmail && (
-                  <div className="pt-2 border-t border-purple-100">
-                    <div className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-[#4b1a7a]" /> Email
-                    </div>
-                    <div className="mt-1 text-xs sm:text-sm font-bold text-[#35115c] break-all">
-                      {revealContact ? (
-                        <a href={`mailto:${rawEmail.split(/[;,\s]/)[0].trim()}`} className="hover:text-[#fc6a1f] transition">
-                          {rawEmail}
-                        </a>
-                      ) : (
-                        maskEmail(rawEmail)
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {(rawPhone || rawEmail) && !revealContact && (
-                  <button
-                    type="button"
-                    onClick={() => setRevealContact(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#4b1a7a] hover:bg-[#35115c] text-white text-xs font-bold transition cursor-pointer"
+                <div className="pt-2 border-t border-purple-100">
+                  <h3 className="text-[11px] font-bold uppercase text-slate-500 flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-[#430d6e]" /> ProEduServ Admissions Helpline
+                  </h3>
+                  <a
+                    href={boardingTelHref}
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-bold text-[#430d6e] hover:text-[#fc6a1f] transition"
                   >
-                    Reveal Full Contact Details →
-                  </button>
-                )}
+                    <Phone className="w-3.5 h-3.5" /> {boardingHelpline.phone}
+                  </a>
+                </div>
 
                 {cleanVal(data.website) && (
                   <div className="pt-2 border-t border-purple-100">
@@ -1447,9 +1437,9 @@ export function AqBoardingSchoolProfileClient({
           </section>
 
           {/* FAQS */}
-          <section id="sec-faqs" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+          <section id="sec-faqs" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Parent Questions</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Frequently Asked Questions</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Frequently Asked Questions</h2>
             <div className="mt-4 space-y-2.5">
               {(Array.isArray(data.faqs) && data.faqs.length
                 ? data.faqs
@@ -1484,9 +1474,9 @@ export function AqBoardingSchoolProfileClient({
           </section>
 
           {/* REVIEWS */}
-          <section id="sec-reviews" className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+          <section id="sec-reviews" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Parent &amp; Student Feedback</div>
-            <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">Reviews &amp; Ratings</h2>
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#35115c] mt-1">{displayName} — Reviews &amp; Ratings</h2>
             {approvedReviews.length > 0 && (
               <div className="mt-4 space-y-3">
                 {approvedReviews.map((rv: any, idx: number) => (
@@ -1583,7 +1573,7 @@ export function AqBoardingSchoolProfileClient({
 
           {/* SIMILAR SCHOOLS */}
           {similarSchools.length > 0 && (
-            <section className="bg-white rounded-2xl border border-purple-100 p-6 sm:p-7 shadow-xs">
+            <section className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
               <div className="text-xs font-bold uppercase tracking-wider text-[#fc6a1f]">Explore More Campuses</div>
               <h2 className="font-serif text-2xl font-bold text-[#35115c] mt-1">
                 Similar Boarding Schools in {cleanVal(data.state) || "India"}
@@ -1632,53 +1622,76 @@ export function AqBoardingSchoolProfileClient({
           )}
         </div>
 
-        {/* RIGHT SIDEBAR: ENQUIRY + CONTACT CARD */}
-        <aside className="lg:col-span-4 space-y-6">
-          <div id="enquiry" className="sticky top-20 space-y-5">
-            <div className="bg-white rounded-2xl border border-purple-100 p-6 shadow-sm">
-              <div className="inline-block px-3 py-1 rounded-full bg-orange-50 text-[#fc6a1f] text-[11px] font-bold uppercase">
-                Free Admission Support
+        {/* RIGHT SIDEBAR: ENQUIRE (Matches College Profile Dark Purple Header + No Contact Reveal) */}
+        <aside id="enquiry" className="lg:col-span-4 lg:sticky lg:top-[136px] space-y-5 scroll-mt-36">
+          <div className="bg-white border border-purple-200/70 rounded-3xl overflow-hidden shadow-md">
+            <div className="px-6 py-5 bg-gradient-to-br from-[#35115c] to-[#4b1a7a] text-white">
+              <div className="text-[10px] font-bold tracking-[0.14em] uppercase text-[#ff7b29]">
+                ADMISSION ENQUIRY
               </div>
-              <h3 className="font-serif text-xl font-bold text-[#35115c] mt-2">Enquire About {displayName}</h3>
-              <p className="text-xs text-slate-600 mt-1">Get fee brochure, hostel availability, and admission dates directly.</p>
-
+              <h2 className="font-serif text-2xl font-bold mt-1">Enquire</h2>
+              <p className="text-xs text-white/80 mt-1 leading-relaxed">
+                Get fee brochure, boarding seat availability &amp; dates for {displayName}.
+              </p>
+            </div>
+            <div className="p-6">
               {enqSent ? (
-                <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800 font-semibold">
-                  Thank you! Your enquiry has been sent to {displayName}. Our counsellor will call you shortly.
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800 font-semibold space-y-2">
+                  <p>Thank you! Your enquiry for {displayName} has been sent. Our counsellor will call you shortly.</p>
+                  <a
+                    href={boardingTelHref}
+                    className="w-full py-2.5 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Call {boardingHelpline.phone}</span>
+                  </a>
                 </div>
               ) : (
-                <form onSubmit={sendEnquiry} className="mt-4 space-y-3">
-                  <input
-                    value={enqForm.name}
-                    onChange={(e) => setEnqForm({ ...enqForm, name: e.target.value })}
-                    placeholder="Parent / Student Name *"
-                    className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs"
-                  />
-                  <input
-                    value={enqForm.phone}
-                    onChange={(e) => setEnqForm({ ...enqForm, phone: e.target.value })}
-                    placeholder="10-digit Mobile Number *"
-                    className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs"
-                  />
-                  <input
-                    type="email"
-                    value={enqForm.email}
-                    onChange={(e) => setEnqForm({ ...enqForm, email: e.target.value })}
-                    placeholder="Email Address"
-                    className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs"
-                  />
-                  <textarea
-                    value={enqForm.message}
-                    onChange={(e) => setEnqForm({ ...enqForm, message: e.target.value })}
-                    placeholder="Preferred class / boarding query..."
-                    className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs h-20"
-                  />
+                <form onSubmit={sendEnquiry} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-bold text-[#35115c] mb-1.5">Parent / Student name</label>
+                    <input
+                      value={enqForm.name}
+                      onChange={(e) => setEnqForm({ ...enqForm, name: e.target.value })}
+                      placeholder="Full name *"
+                      className="w-full h-10 px-3.5 text-sm text-[#35115c] bg-white border border-purple-200 rounded-xl outline-none focus:border-[#35115c]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#35115c] mb-1.5">Phone</label>
+                    <input
+                      value={enqForm.phone}
+                      onChange={(e) => setEnqForm({ ...enqForm, phone: e.target.value })}
+                      placeholder="+91 10-digit mobile *"
+                      inputMode="tel"
+                      className="w-full h-10 px-3.5 text-sm text-[#35115c] bg-white border border-purple-200 rounded-xl outline-none focus:border-[#35115c]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#35115c] mb-1.5">Email</label>
+                    <input
+                      type="email"
+                      value={enqForm.email}
+                      onChange={(e) => setEnqForm({ ...enqForm, email: e.target.value })}
+                      placeholder="you@gmail.com"
+                      className="w-full h-10 px-3.5 text-sm text-[#35115c] bg-white border border-purple-200 rounded-xl outline-none focus:border-[#35115c]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#35115c] mb-1.5">Class / Boarding Query</label>
+                    <textarea
+                      value={enqForm.message}
+                      onChange={(e) => setEnqForm({ ...enqForm, message: e.target.value })}
+                      placeholder="Preferred class & admission query..."
+                      className="w-full rounded-xl border border-purple-200 px-3.5 py-2.5 text-xs h-20 outline-none focus:border-[#35115c]"
+                    />
+                  </div>
                   {enqErr && <div className="text-xs text-red-600 font-semibold">{enqErr}</div>}
                   <button
                     type="submit"
-                    className="w-full py-3 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white font-bold text-xs shadow-md cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-[#fc6a1f] hover:bg-[#e85a12] text-white font-bold text-sm shadow-md cursor-pointer transition"
                   >
-                    Request Callback &amp; Fee Brochure →
+                    Enquire Now
                   </button>
                   <a
                     href={boardingTelHref}
@@ -1690,46 +1703,25 @@ export function AqBoardingSchoolProfileClient({
                 </form>
               )}
             </div>
+          </div>
 
-            <div className="bg-white rounded-2xl border border-purple-100 p-6 shadow-xs space-y-3 text-xs">
-              <h4 className="font-serif text-base font-bold text-[#35115c]">Campus Address &amp; Contact</h4>
-              {fullAddress && <p className="text-slate-600 leading-relaxed">{fullAddress}</p>}
-              {rawPhone && (
-                <div>
-                  <span className="text-slate-500">Phone: </span>
-                  <strong className="text-[#35115c]">{revealContact ? rawPhone : maskPhone(rawPhone)}</strong>
-                </div>
-              )}
-              {rawEmail && (
-                <div>
-                  <span className="text-slate-500">Email: </span>
-                  <strong className="text-[#35115c] break-all">{revealContact ? rawEmail : maskEmail(rawEmail)}</strong>
-                </div>
-              )}
-              {(rawPhone || rawEmail) && !revealContact && (
-                <button
-                  type="button"
-                  onClick={() => setRevealContact(true)}
-                  className="text-[11px] font-bold text-[#4b1a7a] hover:underline cursor-pointer"
+          <div className="bg-white rounded-3xl border border-purple-100 p-6 shadow-xs space-y-3 text-xs">
+            <h3 className="font-serif text-base font-bold text-[#35115c]">Campus Location</h3>
+            {fullAddress && <p className="text-slate-600 leading-relaxed">{fullAddress}</p>}
+            <div className="pt-2 flex flex-wrap gap-3">
+              {cleanVal(data.website) && (
+                <a
+                  href={/^https?:\/\//i.test(data.website) ? data.website : `https://${data.website}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#fc6a1f] hover:underline"
                 >
-                  Click to reveal full contact →
-                </button>
-              )}
-              <div className="pt-2 flex flex-wrap gap-3">
-                {cleanVal(data.website) && (
-                  <a
-                    href={/^https?:\/\//i.test(data.website) ? data.website : `https://${data.website}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-bold text-[#fc6a1f] hover:underline"
-                  >
-                    Official Website ↗
-                  </a>
-                )}
-                <a href={mapOpenUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-[#4b1a7a] hover:underline">
-                  View on Google Maps ↗
+                  Official Website ↗
                 </a>
-              </div>
+              )}
+              <a href={mapOpenUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-[#4b1a7a] hover:underline">
+                View on Google Maps ↗
+              </a>
             </div>
           </div>
         </aside>

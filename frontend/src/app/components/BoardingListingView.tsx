@@ -48,7 +48,8 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
   // Master options
   const BOARDS = ["CBSE", "ICSE/ISC", "IB", "Cambridge IGCSE", "State Board"];
   const GENDERS = ["Co-ed", "Boys", "Girls"];
-  const BOARDING_TYPES = ["Full Residential", "Day-cum-Boarding", "Weekly Boarding"];
+  // PES_BOARDING_LABEL_V16
+  const BOARDING_TYPES = ["Boarding School", "Day-cum-Boarding", "Weekly Boarding"];
   const ALL_FACILITIES = [
     "Hostel & Mess",
     "Olympic Swimming Pool",
@@ -168,7 +169,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
       if (
         selectedBoardingTypes.length > 0 &&
         item.boardingDetails &&
-        !selectedBoardingTypes.includes(item.boardingDetails.boardingType)
+        !selectedBoardingTypes.includes((/^full\s*(residential|boarding)$|^residential$/i.test(item.boardingDetails.boardingType) ? "Boarding School" : item.boardingDetails.boardingType) as any)
       )
         return false;
 
@@ -230,12 +231,12 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
     {
       question: "What is the average annual fee for boarding schools in India?",
       answer:
-        "Annual boarding school fees generally range from ₹3.5 Lakhs to ₹15+ Lakhs depending on curriculum (CBSE, ICSE, or IB), sports amenities (equestrian, golf, indoor heated pools), and boarding format (weekly or full residential).",
+        "Annual boarding school fees generally range from ₹3.5 Lakhs to ₹15+ Lakhs depending on curriculum (CBSE, ICSE, or IB), sports amenities (equestrian, golf, indoor heated pools), and boarding format (weekly or boarding school).",
     },
     {
-      question: "What is the difference between Full Residential and Day-cum-Boarding schools?",
+      question: "What is the difference between Boarding School and Day-cum-Boarding schools?",
       answer:
-        "Full residential schools require all students to reside in campus dormitories full-time with structured evening prep, whereas Day-cum-Boarding schools permit local day scholars along with residential borders.",
+        "Boarding schools require all students to reside in campus dormitories full-time with structured evening prep, whereas Day-cum-Boarding schools permit local day scholars along with residential borders.",
     },
     {
       question: "When do boarding school entrance exams take place in India?",
@@ -282,7 +283,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
             <div className="mt-5 flex flex-wrap gap-2 pt-2">
               <span className="text-xs font-bold text-on-surface-variant self-center mr-1">Popular:</span>
               <button
-                onClick={() => { setSelectedBoards(["IB"]); setSelectedBoardingTypes(["Full Residential"]); }}
+                onClick={() => { setSelectedBoards(["IB"]); setSelectedBoardingTypes(["Boarding School"]); }}
                 className="px-3 py-1 rounded-full text-xs font-medium bg-surface-container-lowest hover:bg-primary-container/10 border border-primary-container/15 text-primary transition-colors"
               >
                 Top IB World Boarding Schools
@@ -674,7 +675,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
                         {/* Tags: Boarding Type & Affiliation */}
                         <div className="flex flex-wrap items-center gap-2 mb-2">
                           <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-primary-container/10 text-primary">
-                            {school.boardingDetails?.boardingType}
+                            {/^full\s*(residential|boarding)$|^residential$/i.test(String(school.boardingDetails?.boardingType || "")) ? "Boarding School" : school.boardingDetails?.boardingType}
                           </span>
                           <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-surface-container text-on-surface-variant">
                             Board: {school.boardingDetails?.board}

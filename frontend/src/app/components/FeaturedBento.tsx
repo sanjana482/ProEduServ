@@ -88,7 +88,9 @@ export function normalize(src: BentoSource, fallbackCategory: string): BentoItem
   }
 
   const boards = (src.boards || []).filter(Boolean);
-  const btype = src.boardingType || src.boarding_type || "";
+  // PES_BOARDING_LABEL_V16
+  const rawBtype = src.boardingType || src.boarding_type || "";
+  const btype = /^full\s*(residential|boarding)$|^residential$/i.test(rawBtype.trim()) ? "Boarding School" : rawBtype;
   const gender = src.gender || src.gender_type || "";
   const fee = formatFee(src.fee_min ?? src.feeMin);
 

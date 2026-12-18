@@ -14,7 +14,8 @@ export default function AboveFooterContent() {
   const placement = af.placement || "homepage";
   if (placement === "homepage" && pathname !== "/") return null;
 
-  const html = (af.htmlContent || "").trim() || DEFAULT_ABOVE_FOOTER_HTML;
+  // PES_NO_DUP_H1_V16
+  const html = ((af.htmlContent || "").trim() || DEFAULT_ABOVE_FOOTER_HTML).replace(/<h1(\b[^>]*)>/gi, "<h2$1>").replace(/<\/h1>/gi, "</h2>");
 
   return (
     <section

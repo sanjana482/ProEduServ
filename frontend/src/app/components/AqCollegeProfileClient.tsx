@@ -35,7 +35,9 @@ import { aqApi } from "../lib/aqApi";
 import { ProEduServLoader } from "./ProEduServLoader";
 import { useHomepageCms } from "../lib/useHomepageCms";
 import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
+// PES_COLLEGE_COUNSELLOR_BANNER_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
+import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
 
 type TabKey =
   | "overview"
@@ -1020,7 +1022,7 @@ export function AqCollegeProfileClient({
                     At a Glance
                   </span>
                   <h2 className="font-serif text-2xl sm:text-3xl font-bold text-primary">
-                    Key Highlights
+                    {displayName} — Key Highlights
                   </h2>
                 </div>
                 {(() => {
@@ -1742,6 +1744,29 @@ export function AqCollegeProfileClient({
                 </div>
               </section>
             )}
+
+            {/* MIDDLE PROFILE COUNSELLOR BANNER -> Super Admin Counselling Leads */}
+            {(() => {
+              const secArr = Array.isArray(data.sections) ? data.sections.map((x: any) => String(x).toLowerCase()) : [];
+              const helplineCat: "boarding" | "management" | "engineering" =
+                secArr.some((s: string) => s.includes("boarding") || s.includes("school"))
+                  ? "boarding"
+                  : secArr.some((s: string) => s.includes("management") || s.includes("mba") || s.includes("pgdm")) &&
+                    !secArr.some((s: string) => s.includes("engineering"))
+                  ? "management"
+                  : "engineering";
+              const hl = cms.categoryHelplines?.[helplineCat] || DEFAULT_CATEGORY_HELPLINES[helplineCat];
+              return (
+                <ProfileCounsellorBanner
+                  kind="college"
+                  instituteName={displayName}
+                  instituteId={data.id}
+                  city={cleanVal(data.city)}
+                  state={cleanVal(data.state)}
+                  helplinePhone={hl.phone}
+                />
+              );
+            })()}
 
             {/* 11. CAMPUS & ENVIRONMENT */}
             {cleanVal(data.campus_description) && (

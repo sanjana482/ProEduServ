@@ -717,15 +717,28 @@ export default function PortalAuthCard({
             </Link>
           </div>
 
-          <h1 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
-            {forgotMode
-              ? forgotStep === "send_otp"
-                ? "Reset Password"
-                : "New Password"
-              : role === "school"
-                ? "Institution Owner Portal Sign In"
-                : "Parent Portal Sign In"}
-          </h1>
+          {/* PES_SINGLE_H1_V16 */}
+          {!flipped ? (
+            <h1 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
+              {forgotMode
+                ? forgotStep === "send_otp"
+                  ? "Reset Password"
+                  : "New Password"
+                : role === "school"
+                  ? "Institution Owner Portal Sign In"
+                  : "Parent Portal Sign In"}
+            </h1>
+          ) : (
+            <h2 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
+              {forgotMode
+                ? forgotStep === "send_otp"
+                  ? "Reset Password"
+                  : "New Password"
+                : role === "school"
+                  ? "Institution Owner Portal Sign In"
+                  : "Parent Portal Sign In"}
+            </h2>
+          )}
           <p className="pes-sub pes-it" style={{ ["--i" as any]: 2 }}>
             {forgotMode
               ? forgotStep === "send_otp"
@@ -956,9 +969,15 @@ export default function PortalAuthCard({
             </Link>
           </div>
 
-          <h1 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
-            {role === "school" ? "Create institution owner account" : "Create parent account"}
-          </h1>
+          {flipped ? (
+            <h1 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
+              {role === "school" ? "Create institution owner account" : "Create parent account"}
+            </h1>
+          ) : (
+            <h2 className="pes-title pes-it" style={{ ["--i" as any]: 1 }}>
+              {role === "school" ? "Create institution owner account" : "Create parent account"}
+            </h2>
+          )}
           <p className="pes-sub pes-it" style={{ ["--i" as any]: 2 }}>
             {otpVerified
               ? "Email verified! Set your password below to complete registration."

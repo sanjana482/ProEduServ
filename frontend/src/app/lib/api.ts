@@ -163,13 +163,14 @@ export function mapBoardingSchoolToInstitution(b: any): Institution {
     image: resolvedCover || resolvedLogo || "/images/school-placeholder.svg",
     logoUrl: resolvedLogo || undefined,
     ownership: normalizeOwnership(b.ownership),
-    instituteType: b.boarding_type || "Boarding School",
+    // PES_BOARDING_LABEL_V16
+    instituteType: /^full\s*(residential|boarding)$|^residential$/i.test(String(b.boarding_type || "").trim()) || !String(b.boarding_type || "").trim() ? "Boarding School" : String(b.boarding_type).trim(),
     isAutonomous: false,
     accreditations: [],
     boardingDetails: {
       board: (boardsArr.join(" / ") || "CBSE") as any,
       gender: (b.gender_type || "Co-ed") as any,
-      boardingType: (b.boarding_type || "Full Residential") as any,
+      boardingType: (/^full\s*(residential|boarding)$|^residential$/i.test(String(b.boarding_type || "").trim()) || !String(b.boarding_type || "").trim() ? "Boarding School" : String(b.boarding_type).trim()) as any,
       classRange: b.grades_offered || "Class 1 - Class 12",
       campusAcreage: Number(b.campus_area_acres) || 0,
       studentTeacherRatio: b.student_teacher_ratio || "",
@@ -408,7 +409,15 @@ export async function fetchListingFacets(
       instituteTypes: mapLabelCounts(data?.institution_type_counts, data?.institution_types),
       boards: mapLabelCounts(data?.board_counts, data?.boards),
       genders: mapLabelCounts(data?.gender_counts, data?.gender_types),
-      boardingTypes: mapLabelCounts(data?.boarding_type_counts, data?.boarding_types),
+      boardingTypes: (() => {
+        const rawBts = mapLabelCounts(data?.boarding_type_counts, data?.boarding_types);
+        const merged = new Map<string, number>();
+        for (const item of rawBts) {
+          const norm = /^full\s*(residential|boarding)$|^residential$/i.test(item.label.trim()) ? "Boarding School" : item.label.trim();
+          merged.set(norm, (merged.get(norm) || 0) + item.count);
+        }
+        return Array.from(merged.entries()).map(([label, count]) => ({ label, count }));
+      })(),
       exams: mapLabelCounts(data?.exam_counts, data?.exams),
     };
   } catch {

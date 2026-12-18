@@ -1684,10 +1684,21 @@ export const SuperAdminDashboard: React.FC = () => {
         {tab === 'leads' && (
           <div className="bg-white shadow-sm border border-primary-container/15 rounded-2xl p-6 space-y-2">
             <h2 className="text-xl font-semibold mb-3">Counselling Leads ({leads.length})</h2>
+            {/* PES_LEADS_DETAILS_V16 */}
             {leads.map((l) => (
-              <div key={l.id} className="bg-white p-3 rounded-xl border border-slate-200 text-sm flex justify-between">
-                <span><strong>{l.name}</strong> · {l.phone} · {l.email} ({l.stream_interest})</span>
-                <span className="text-xs text-slate-500">{new Date(l.created_at).toLocaleDateString()}</span>
+              <div key={l.id} className="bg-white p-3.5 rounded-xl border border-slate-200 text-sm flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div>
+                    <strong>{l.name}</strong> · <span className="font-semibold text-[#430d6e]">{l.phone}</span>
+                    {l.email ? ` · ${l.email}` : ""}
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    <span className="font-semibold text-[#fc6a1f]">{l.stream_interest || "Counselling"}</span>
+                    {l.city_preference ? ` · ${l.city_preference}` : ""}
+                    {l.message ? ` — ${l.message}` : ""}
+                  </div>
+                </div>
+                <span className="text-xs text-slate-500 shrink-0">{new Date(l.created_at).toLocaleDateString()}</span>
               </div>
             ))}
           </div>
