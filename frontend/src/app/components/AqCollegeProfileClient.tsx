@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { aqApi } from "../lib/aqApi";
+import { resolveMediaOriginUrl } from "../lib/api";
 import { API_URL } from "../lib/api";
 // PES_PROFILE_CALL_BUTTON_V14
 import { ProEduServLoader } from "./ProEduServLoader";
@@ -609,19 +610,21 @@ export function AqCollegeProfileClient({
     .join("")
     .toUpperCase();
 
-  const logoImg =
+  const logoImg = resolveMediaOriginUrl(
     cleanVal(data.logo) ||
     cleanVal(data.logo_url) ||
     cleanVal(data.images?.find((img: any) => img.kind === "logo")?.image) ||
-    cleanVal(data.images?.find((img: any) => img.kind === "logo")?.url);
+    cleanVal(data.images?.find((img: any) => img.kind === "logo")?.url)
+  );
 
-  const coverImg =
+  const coverImg = resolveMediaOriginUrl(
     cleanVal(data.cover_image) ||
     cleanVal(data.cover_image_url) ||
     cleanVal(data.images?.find((img: any) => img.kind === "cover")?.image) ||
     cleanVal(data.images?.find((img: any) => img.kind === "cover")?.url) ||
     cleanVal(data.images?.find((img: any) => img.kind !== "logo")?.image) ||
-    cleanVal(data.images?.find((img: any) => img.kind !== "logo")?.url);
+    cleanVal(data.images?.find((img: any) => img.kind !== "logo")?.url)
+  );
 
   const topStats: { label: string; value: string; highlight?: boolean }[] = [];
   if (data.rankings?.length > 0) {
@@ -1945,7 +1948,7 @@ export function AqCollegeProfileClient({
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {data.images.map((img: any, idx: number) => {
-                    const src = cleanVal(img.image) || cleanVal(img.url);
+                    const src = resolveMediaOriginUrl(cleanVal(img.image) || cleanVal(img.url));
                     if (!src) return null;
                     return (
                       <button
@@ -2636,7 +2639,7 @@ export function AqCollegeProfileClient({
       {lightboxIdx !== null && data.images?.[lightboxIdx] && (() => {
         const imgs = data.images;
         const active = imgs[lightboxIdx];
-        const src = active.image || active.url;
+        const src = resolveMediaOriginUrl(active.image || active.url);
         return (
           <div
             className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"

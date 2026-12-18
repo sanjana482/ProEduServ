@@ -4,6 +4,16 @@ export const API_URL = (
   process.env.NEXT_PUBLIC_API_URL || "https://proeduserv.onrender.com/api"
 ).replace(/\/+$/, "");
 
+export function resolveMediaOriginUrl(u?: string | null): string {
+  if (!u) return "";
+  const s = String(u).trim();
+  if (!s || s === "null" || s === "undefined") return "";
+  if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
+  if (s.startsWith("//")) return `https:${s}`;
+  const origin = API_URL.replace(/\/api\/?$/, "");
+  return `${origin}${s.startsWith("/") ? s : `/${s}`}`;
+}
+
 function normalizeOwnership(raw: string | undefined): Institution["ownership"] {
   const s = (raw || "").toLowerCase();
   if (s.includes("central")) return "Government (Central)";
@@ -82,8 +92,8 @@ export function mapCollegeToInstitution(
     reviewsCount: Number(c.effective_reviews_count ?? c.extra_reviews ?? 0) || 0,
     viewsCount: Number(c.effective_views ?? c.view_count ?? 0) || 0,
     featured: Boolean(c.is_verified),
-    image: c.cover_image_url || c.logo_url || "/images/school-placeholder.svg",
-    logoUrl: c.logo_url || undefined,
+    image: resolveMediaOriginUrl(c.cover_image_url) || resolveMediaOriginUrl(c.logo_url) || "/images/school-placeholder.svg",
+    logoUrl: resolveMediaOriginUrl(c.logo_url) || undefined,
     ownership: normalizeOwnership(c.ownership),
     instituteType: c.institution_type || "College",
     isAutonomous: String(c.institution_type || "").toLowerCase().includes("autonomous"),
@@ -122,16 +132,6 @@ export async function fetchCollegesFromApi(
 }
 
 export function mapBoardingSchoolToInstitution(b: any): Institution {
-  const origin = API_URL.replace(/\/api\/?$/, "");
-  const resolveMediaOriginUrl = (u?: string | null): string => {
-    if (!u) return "";
-    const s = String(u).trim();
-    if (!s || s === "null" || s === "undefined") return "";
-    if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
-    if (s.startsWith("//")) return `https:${s}`;
-    return `${origin}${s.startsWith("/") ? s : `/${s}`}`;
-  };
-
   const boardsArr = Array.isArray(b.boards) && b.boards.length ? b.boards.map(String) : ["CBSE"];
   const annualFee = Number(b.annual_fee_min_inr || b.annual_fee_max_inr || 0);
   const resolvedLogo = resolveMediaOriginUrl(b.logo_url || b.logo);

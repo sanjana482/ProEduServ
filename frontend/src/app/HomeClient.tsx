@@ -11,7 +11,7 @@ import { InstantSearchBar } from "./components/InstantSearchBar";
 import { readPreference, PREF_EVENT } from "./lib/preferences";
 import { useHomepageCms } from "./lib/useHomepageCms";
 import { styleToCss } from "./lib/homepageCms";
-import { API_URL } from "./lib/api";
+import { API_URL, resolveMediaOriginUrl } from "./lib/api";
 
 export default function HomeClient() {
   const router = useRouter();
@@ -62,8 +62,8 @@ export default function HomeClient() {
         kind: isSchool ? "boarding_school" : "college",
         section: row.section || (isSchool ? "boarding_school" : "management"),
         category: row.section === "boarding_school" ? "Boarding School" : row.section === "engineering" ? "Engineering" : "Management",
-        image: obj.cover_image_url || obj.cover_image || "",
-        logo: obj.logo_url || obj.logo || "",
+        image: resolveMediaOriginUrl(obj.cover_image_url || obj.cover_image || ""),
+        logo: resolveMediaOriginUrl(obj.logo_url || obj.logo || ""),
         description: obj.description || obj.short_description || "",
         link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
       };

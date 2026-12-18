@@ -7,6 +7,7 @@ import EngineeringDiscoveryWidgets from "./EngineeringDiscoveryWidgets";
 import { readPreference, PREF_EVENT } from "../lib/preferences";
 import { useHomepageCms } from "../lib/useHomepageCms";
 import { styleToCss } from "../lib/homepageCms";
+import { resolveMediaOriginUrl } from "../lib/api";
 
 interface ShowcaseItem {
   id: number;
@@ -88,8 +89,8 @@ export default function HomeAdditionalSections() {
         kind: isSchool ? "boarding_school" : "college",
         section: row.section || (isSchool ? "boarding_school" : "management"),
         category: row.section === "boarding_school" ? "Boarding School" : row.section === "engineering" ? "Engineering" : "Management",
-        image: obj.cover_image_url || obj.cover_image || "",
-        logo: obj.logo_url || obj.logo || "",
+        image: resolveMediaOriginUrl(obj.cover_image_url || obj.cover_image || ""),
+        logo: resolveMediaOriginUrl(obj.logo_url || obj.logo || ""),
         description: obj.description || obj.short_description || "",
         link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
       };
