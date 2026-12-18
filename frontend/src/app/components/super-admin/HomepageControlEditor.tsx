@@ -18,7 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import { aqApi as api } from "../../lib/aqApi";
-import { API_URL } from "../../lib/api";
+import { API_URL, resolveMediaOriginUrl } from "../../lib/api";
 import {
   DEFAULT_HOMEPAGE_CMS,
   BOARDING_EXPLORER_FOOTER_COLUMN,
@@ -1776,21 +1776,20 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
                 : "";
             const form = new FormData();
             form.append("file", file);
-            const res = await fetch(`${API_URL}/portal/school/upload`, {
+            const res = await fetch(`${API_URL}/superadmin/upload-media/`, {
               method: "POST",
               headers: token ? { Authorization: `Bearer ${token}` } : {},
               body: form,
             });
-            if (res.ok) {
-              const d = await res.json();
-              if (d?.url) {
-                patchAdvisoryField({ counsellorPhoto: d.url });
-                return;
-              }
+            const d = await res.json().catch(() => ({}));
+            if (res.ok && d?.url) {
+              patchAdvisoryField({ counsellorPhoto: d.url });
+              onNotify("Counsellor photo uploaded! Click 'Save & Publish Advisory Card' to publish.");
+              return;
             }
-            const reader = new FileReader();
-            reader.onload = () => patchAdvisoryField({ counsellorPhoto: String(reader.result || "") });
-            reader.readAsDataURL(file);
+            onNotify(d?.error || d?.detail || `Photo upload failed (${res.status}).`);
+          } catch {
+            onNotify("Photo upload failed. Please check your connection and try again.");
           } finally {
             setAdvisoryPhotoUploading(false);
           }
@@ -1941,7 +1940,7 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
                 {currentValues.counsellorPhoto ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={currentValues.counsellorPhoto}
+                    src={resolveMediaOriginUrl(currentValues.counsellorPhoto)}
                     alt={currentValues.counsellorName || "Advisor"}
                     className="w-full h-full object-cover"
                   />
@@ -1974,7 +1973,11 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => e.target.files?.[0] && handleAdvisoryPhotoUpload(e.target.files[0])}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) handleAdvisoryPhotoUpload(f);
+                      }}
                     />
                   </label>
                   {currentValues.counsellorPhoto && (
@@ -2113,6 +2116,36 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
                   }
                 />
               </div>
+            </div>
+
+            {/* Profile Page Disclaimer (Global across School & College Profiles) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+              <DefaultField
+                multiline
+                rows={3}
+                label="Profile Page Disclaimer (Shown at bottom of School & College Profile Pages)"
+                value={pa.profileDisclaimer ?? DEFAULT_PROFILE_ADVISORY.profileDisclaimer ?? ""}
+                defaultValue={DEFAULT_PROFILE_ADVISORY.profileDisclaimer ?? ""}
+                placeholder={DEFAULT_PROFILE_ADVISORY.profileDisclaimer ?? ""}
+                onChange={(v) =>
+                  setData({
+                    ...data,
+                    profileAdvisory: { ...pa, profileDisclaimer: v },
+                  })
+                }
+              />
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => saveAll(data, "Profile Advisory Card & Disclaimer")}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#430d6e] hover:bg-[#35115c] text-white font-bold px-4 py-2.5 text-xs shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? "Saving..." : "Save & Publish Advisory Card"}</span>
+              </button>
             </div>
           </div>
         );

@@ -484,6 +484,7 @@ export interface AdvisoryProfileConfig {
 
 export interface ProfileAdvisoryCms {
   enabled: boolean;
+  profileDisclaimer?: string;
   defaultProfile: AdvisoryProfileConfig;
   byCategory: {
     boarding: Partial<AdvisoryProfileConfig>;
@@ -495,6 +496,8 @@ export interface ProfileAdvisoryCms {
 
 export const DEFAULT_PROFILE_ADVISORY: ProfileAdvisoryCms = {
   enabled: true,
+  profileDisclaimer:
+    "Disclaimer: ProEduServ is an independent educational discovery and counselling platform. All rankings, seat matrices, fee structures, facilities, and admission timelines are indicative and sourced from institutional disclosures, public records, and statutory bodies (AISHE/NIRF/CBSE/ICSE/IB). Prospective students and parents are advised to verify final fees, eligibility, and seat availability directly with the institution's official admissions office.",
   defaultProfile: {
     brandTag: "ProEduServ | Advisory",
     counsellorName: "Ananya Sharma",

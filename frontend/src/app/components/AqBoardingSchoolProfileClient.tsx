@@ -39,6 +39,7 @@ import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
 // PES_UNIFIED_SCHOOL_PROFILE_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
+import { ProfileDisclaimer } from "./ProfileDisclaimer";
 import { ProfileSectionHeading } from "./ProfileSectionHeading";
 import { buildBoardingSchoolFaqs } from "../lib/richFaqHelpers";
 
@@ -1782,6 +1783,8 @@ export function AqBoardingSchoolProfileClient({
           </div>
         </aside>
       </div>
+
+      <ProfileDisclaimer />
 
       {/* SIMPLE MODAL WHEN CLICKING HERO ENQUIRY */}
       {enquiryOpen && (

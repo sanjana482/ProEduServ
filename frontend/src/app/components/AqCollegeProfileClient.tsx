@@ -40,6 +40,7 @@ import { DEFAULT_CATEGORY_HELPLINES } from "../lib/homepageCms";
 // PES_COLLEGE_COUNSELLOR_BANNER_V16
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { ProfileCounsellorBanner } from "./ProfileCounsellorBanner";
+import { ProfileDisclaimer } from "./ProfileDisclaimer";
 import { ProfileSectionHeading } from "./ProfileSectionHeading";
 import { buildCollegeFaqs } from "../lib/richFaqHelpers";
 
@@ -2636,6 +2637,8 @@ export function AqCollegeProfileClient({
           </section>
         )}
       </div>
+
+      <ProfileDisclaimer />
 
       {/* GALLERY LIGHTBOX */}
       {lightboxIdx !== null && data.images?.[lightboxIdx] && (() => {

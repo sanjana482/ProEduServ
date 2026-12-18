@@ -1564,6 +1564,42 @@ def superadmin_site_config(request):
     return Response({"ok": True})
 
 
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_upload_media(request):
+    """Upload a CMS/counsellor image to MEDIA_ROOT/cms/ and return its relative /media/ URL."""
+    import os
+    import uuid
+    from django.conf import settings
+
+    if "/superadmin/" in request.path:
+        denied = _require_admin_perm(request, "settings", "edit")
+        if denied:
+            return denied
+
+    uploaded = request.FILES.get("file")
+    if not uploaded:
+        return Response({"error": "No file provided."}, status=400)
+
+    ext = os.path.splitext(uploaded.name or "")[1].lower()
+    if ext not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"}:
+        return Response({"error": "Unsupported image format. Use JPG, PNG, WebP, GIF, or SVG."}, status=400)
+
+    if uploaded.size > 5 * 1024 * 1024:
+        return Response({"error": "Image size must be 5 MB or less."}, status=400)
+
+    cms_dir = os.path.join(settings.MEDIA_ROOT, "cms")
+    os.makedirs(cms_dir, exist_ok=True)
+    fname = f"{uuid.uuid4().hex[:16]}{ext}"
+    dest = os.path.join(cms_dir, fname)
+    with open(dest, "wb+") as out:
+        for chunk in uploaded.chunks():
+            out.write(chunk)
+
+    media_url = (settings.MEDIA_URL or "/media/").rstrip("/")
+    return Response({"url": f"{media_url}/cms/{fname}"}, status=201)
+
+
 @api_view(["GET", "POST", "DELETE"])
 @permission_classes([IsAuthenticated])
 def superadmin_master_data(request, item_id=None):
