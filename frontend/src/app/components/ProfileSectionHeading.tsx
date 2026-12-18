@@ -40,7 +40,9 @@ export function ProfileSectionHeading({
           <span>{title}</span>
           {!hideName && instituteName && (
             <>
-              <span className="text-[#1e1230] font-bold"> of {instituteName}</span>
+              <span className="text-[#1e1230] font-bold">
+                {title.trim().toLowerCase() === "about" ? ` ${instituteName}` : ` of ${instituteName}`}
+              </span>
               {locationText && (
                 <>
                   <span className="text-[#1e1230]">, </span>

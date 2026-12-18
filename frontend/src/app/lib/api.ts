@@ -10,8 +10,11 @@ export function resolveMediaOriginUrl(u?: string | null): string {
   if (!s || s === "null" || s === "undefined") return "";
   if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
   if (s.startsWith("//")) return `https:${s}`;
-  const origin = API_URL.replace(/\/api\/?$/, "");
-  return `${origin}${s.startsWith("/") ? s : `/${s}`}`;
+  const mediaBase =
+    process.env.NEXT_PUBLIC_MEDIA_URL !== undefined
+      ? process.env.NEXT_PUBLIC_MEDIA_URL.replace(/\/+$/, "")
+      : API_URL.replace(/\/api\/?$/, "");
+  return `${mediaBase}${s.startsWith("/") ? s : `/${s}`}`;
 }
 
 function normalizeOwnership(raw: string | undefined): Institution["ownership"] {

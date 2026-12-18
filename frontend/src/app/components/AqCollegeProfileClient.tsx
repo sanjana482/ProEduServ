@@ -109,9 +109,9 @@ function classifyFacilities(facilities: any[]) {
       groups.academic.items.push(fac);
     } else if (/(hostel|mess|canteen|cafeteria|dining|residence|accommodation|guest\s*house|dorm)/.test(text)) {
       groups.hostel.items.push(fac);
-    } else if (/(sport|gym|swim|cricket|football|basketball|tennis|badminton|stadium|fitness|medical|hospital|health|clinic|yoga|track|athletic)/.test(text)) {
+    } else if (/(sport|gym|swim|cricket|football|basketball|tennis|badminton|stadium|fitness|yoga|track|athletic)/.test(text)) {
       groups.sports.items.push(fac);
-    } else if (/(wifi|wi-fi|internet|transport|bus|shuttle|bank|atm|parking|security|cctv|solar|power|campus|amphitheatre|store|convenience)/.test(text)) {
+    } else if (/(wifi|wi-fi|internet|transport|bus|shuttle|bank|atm|parking|security|cctv|solar|power|campus|amphitheatre|store|convenience|medical|hospital|health|clinic|infirmary)/.test(text)) {
       groups.infra.items.push(fac);
     } else {
       groups.other.items.push(fac);
@@ -1286,7 +1286,7 @@ export function AqCollegeProfileClient({
                                       {(c.exams_accepted || []).length > 0 ? c.exams_accepted.join(", ") : "—"}
                                     </td>
                                     <td className="py-3.5 px-4 text-right font-bold text-[#fc6a1f] whitespace-nowrap tabular-nums">
-                                      {cleanVal(c.fee_raw_text) || (c.fee_min_inr ? inr(c.fee_min_inr) : "On request")}
+                                      {cleanVal(c.fee_raw_text) || (c.fee_min_inr ? inr(c.fee_min_inr) : "Approx. ₹80K – ₹3.5L/yr")}
                                     </td>
                                   </tr>
                                   {cleanVal(c.eligibility) && (
@@ -2473,11 +2473,9 @@ export function AqCollegeProfileClient({
                         <ChevronDown className="w-4 h-4" />
                       </span>
                     </div>
-                    {isOpen && (
-                      <div className="pt-3.5 mt-3 border-t border-slate-100 text-sm text-on-surface-variant leading-relaxed animate-fadeIn">
-                        {fq.answer}
-                      </div>
-                    )}
+                    <div className={isOpen ? "pt-3.5 mt-3 border-t border-slate-100 text-sm text-on-surface-variant leading-relaxed animate-fadeIn" : "hidden"}>
+                      {fq.answer}
+                    </div>
                   </div>
                 );
               })}

@@ -520,7 +520,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                 </div>
                 <b className="text-[15px] font-bold text-on-surface mt-2 leading-snug">
                   {b.name}
-                </b>
+                </b>{" "}
                 <small className="text-xs text-on-surface-variant font-medium">
                   {b.count} Colleges
                 </small>
@@ -691,7 +691,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                       <div className="flex-1 min-w-0">
                         <b className="block text-sm font-bold text-on-surface truncate">
                           {formatFeeLabel(lo, hi)}
-                        </b>
+                        </b>{" "}
                         <small className="block text-xs text-on-surface-variant mt-0.5 truncate">
                           {r[2]} colleges · {r[3]}
                         </small>
@@ -1071,7 +1071,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                         <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                           <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                             {activeExamCat?.detailLabels?.acceptedBy || "Accepted By"}
-                          </small>
+                          </small>{" "}
                           <b className="text-sm text-on-surface font-semibold leading-snug block">
                             {activeExam.acceptedBy}
                           </b>
@@ -1079,7 +1079,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                         <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                           <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                             {activeExamCat?.detailLabels?.subjects || "Subjects"}
-                          </small>
+                          </small>{" "}
                           <b className="text-sm text-on-surface font-semibold leading-snug block">
                             {activeExam.subjects}
                           </b>
@@ -1087,7 +1087,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                         <div className="bg-surface-container-low rounded-2xl p-4 border border-purple-100/70">
                           <small className="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5">
                             {activeExamCat?.detailLabels?.eligibility || "Eligibility"}
-                          </small>
+                          </small>{" "}
                           <b className="text-sm text-on-surface font-semibold leading-snug block">
                             {activeExam.eligibility}
                           </b>

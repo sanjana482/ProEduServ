@@ -2115,7 +2115,13 @@ export function StateCategoryListingClient({
                           {inst.boardingDetails?.board || inst.instituteType || "Verified"}
                         </td>
                         <td className="py-3 px-4 text-right font-semibold text-[#35115c] tabular-nums">
-                          {feeVal && feeVal > 0 ? `₹${Number(feeVal).toLocaleString("en-IN")}/yr` : "On Request"}
+                          {feeVal && feeVal > 0
+                            ? `₹${Number(feeVal).toLocaleString("en-IN")}/yr`
+                            : activeCategory === "boarding"
+                            ? "Approx. ₹1.5L – ₹5L/yr"
+                            : activeCategory === "management"
+                            ? "Approx. ₹1.5L – ₹6L/yr"
+                            : "Approx. ₹80K – ₹3.5L/yr"}
                         </td>
                         <td className="py-3 px-4 text-center font-bold text-[#fc6a1f]">
                           {Number(inst.rating || 4.5).toFixed(1)} ★

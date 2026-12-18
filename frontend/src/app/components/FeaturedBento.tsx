@@ -326,13 +326,15 @@ export default function FeaturedBento({
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-[#c2410c] truncate">{item.tag}</span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-600"
-                      title={`${item.views.toLocaleString("en-IN")} views`}
-                    >
-                      <span className="material-symbols-outlined text-sm text-[#430d6e]">visibility</span>
-                      {formatViews(item.views)}
-                    </span>
+                    {item.views > 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-600"
+                        title={`${item.views.toLocaleString("en-IN")} views`}
+                      >
+                        <span className="material-symbols-outlined text-sm text-[#430d6e]">visibility</span>
+                        {formatViews(item.views)}
+                      </span>
+                    )}
                     <span className="text-xs font-bold text-slate-700">
                       <span className="text-amber-500">★</span> {item.rating.toFixed(1)}
                     </span>
@@ -343,7 +345,9 @@ export default function FeaturedBento({
                   <p className="text-xs text-slate-500 truncate">{[item.city, item.state].filter(Boolean).join(", ")}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-800 truncate">{item.feeText || "Fees on request"}</span>
+                  <span className="font-semibold text-slate-800 truncate">
+                    {item.feeText || (item.kind === "boarding_school" ? "Approx. ₹1.5L – ₹5L/yr" : "Approx. ₹1L – ₹4L/yr")}
+                  </span>
                   <span className="font-bold text-[#fc6a1f] shrink-0 transition-transform group-hover:translate-x-1">Spotlight →</span>
                 </div>
               </div>

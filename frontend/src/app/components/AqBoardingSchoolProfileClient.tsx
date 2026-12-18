@@ -231,13 +231,21 @@ function classifyFacilities(facilities: any[]) {
 
   unique.forEach((fac: any) => {
     const label = String(fac.facility || fac.name || "").trim();
+    const lbl = label.toLowerCase();
     const cat = String(fac.category || "").toLowerCase();
-    const text = `${cat} ${label.toLowerCase()}`;
-    if (/(hostel|mess|dining|canteen|cafeteria|medical|hospital|health|dorm|infirmary|pastoral)/.test(text)) {
+    if (/(library|lab|laborator|smart|class|computer|auditorium|seminar|science|robotics|steam)/.test(lbl)) {
+      groups.academic.items.push({ ...fac, facility: label });
+    } else if (/(medical|hospital|health|clinic|infirmary|transport|bus|shuttle|cctv|security|wifi|wi-fi|internet|safety|solar|power)/.test(lbl)) {
+      groups.infra.items.push({ ...fac, facility: label });
+    } else if (/(hostel|mess|dining|canteen|cafeteria|dorm|pastoral)/.test(lbl)) {
       groups.hostel.items.push({ ...fac, facility: label });
-    } else if (/(sport|gym|cricket|football|basketball|swim|tennis|athletic|indoor|playground|horse|riding|music|art|dance)/.test(text)) {
+    } else if (/(sport|gym|cricket|football|basketball|swim|tennis|athletic|indoor|playground|horse|riding|music|art|dance)/.test(lbl)) {
       groups.sports.items.push({ ...fac, facility: label });
-    } else if (/(library|lab|laborator|smart|class|computer|auditorium|seminar|science|robotics|steam)/.test(text)) {
+    } else if (/(hostel|mess|dining|pastoral)/.test(cat)) {
+      groups.hostel.items.push({ ...fac, facility: label });
+    } else if (/(sport)/.test(cat)) {
+      groups.sports.items.push({ ...fac, facility: label });
+    } else if (/(academic)/.test(cat)) {
       groups.academic.items.push({ ...fac, facility: label });
     } else {
       groups.infra.items.push({ ...fac, facility: label });
@@ -949,8 +957,8 @@ export function AqBoardingSchoolProfileClient({
               const isLong = fullAbout.length > 360;
               return (
                 <>
-                  <p className="text-slate-700 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line">
-                    {showFullDesc || !isLong ? fullAbout : `${fullAbout.slice(0, 360).trim()}…`}
+                  <p className={`text-slate-700 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line ${!showFullDesc && isLong ? "line-clamp-5" : ""}`}>
+                    {fullAbout}
                   </p>
                   {isLong && (
                     <button
@@ -1063,16 +1071,16 @@ export function AqBoardingSchoolProfileClient({
               <div className="rounded-xl bg-gradient-to-br from-[#35115c] to-[#4b1a7a] text-white p-4 shadow-sm">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200 block">Starting Annual Fee</span>
                 <div className="text-xl font-extrabold mt-1">
-                  {effectiveMinFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) : "On Request"}
+                  {effectiveMinFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) : "Approx. ₹1.5L"}
                 </div>
                 <span className="text-[11px] text-purple-200 mt-0.5 block">
-                  {effectiveMinFee > 0 ? `≈ ${formatRupeeFull((feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) / 12)} / mo` : "Contact admissions"}
+                  {effectiveMinFee > 0 ? `≈ ${formatRupeeFull((feeSession === "2027-28" ? effectiveMinFee * 1.06 : effectiveMinFee) / 12)} / mo` : "Indicative junior wing"}
                 </span>
               </div>
               <div className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">Highest Annual Fee</span>
                 <div className="text-xl font-extrabold text-[#35115c] mt-1">
-                  {effectiveMaxFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMaxFee * 1.06 : effectiveMaxFee) : "On Request"}
+                  {effectiveMaxFee > 0 ? formatInr(feeSession === "2027-28" ? effectiveMaxFee * 1.06 : effectiveMaxFee) : "Approx. ₹5.0L"}
                 </div>
                 <span className="text-[11px] text-slate-500 mt-0.5 block">Senior boarding grades</span>
               </div>
@@ -1510,7 +1518,7 @@ export function AqBoardingSchoolProfileClient({
                     <span>{f.question}</span>
                     <ChevronDown className={`w-4 h-4 transition ${openFaqIdx === idx ? "rotate-180" : ""}`} />
                   </button>
-                  {openFaqIdx === idx && <div className="px-4 py-3 text-xs sm:text-sm text-slate-600 bg-white">{f.answer}</div>}
+                  <div className={openFaqIdx === idx ? "px-4 py-3 text-xs sm:text-sm text-slate-600 bg-white" : "hidden"}>{f.answer}</div>
                 </div>
               ))}
             </div>
