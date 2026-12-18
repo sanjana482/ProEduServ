@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, CheckCircle2, GraduationCap, Lock, Phone, ShieldCheck, Star } from "lucide-react";
-import { API_URL } from "../lib/api";
+import { API_URL, resolveMediaOriginUrl } from "../lib/api";
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { useHomepageCms } from "../lib/useHomepageCms";
 import { resolveProfileAdvisory } from "../lib/homepageCms";
@@ -178,6 +178,12 @@ function ProfileCounsellorBannerInner({
     }
   };
 
+  const resolvedPhoto = resolveMediaOriginUrl(advisory.counsellorPhoto);
+
+  useEffect(() => {
+    setPhotoError(false);
+  }, [resolvedPhoto]);
+
   return (
     <section
       id="sec-counsellor-expert"
@@ -198,10 +204,10 @@ function ProfileCounsellorBannerInner({
         {/* Circular Photo + Name + Role + Online Badge */}
         <div className="relative flex flex-col items-center text-center space-y-2.5">
           <div className="w-24 h-24 rounded-full p-1 bg-white/90 shadow-lg overflow-hidden flex items-center justify-center">
-            {advisory.counsellorPhoto && !photoError ? (
+            {resolvedPhoto && !photoError ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={advisory.counsellorPhoto}
+                src={resolvedPhoto}
                 alt={advisory.counsellorName}
                 onError={() => setPhotoError(true)}
                 className="w-full h-full rounded-full object-cover"

@@ -1772,7 +1772,7 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
           try {
             const token =
               typeof window !== "undefined"
-                ? localStorage.getItem("vv_portal_token") || localStorage.getItem("proeduserv_token") || ""
+                ? localStorage.getItem("aq_access_token") || localStorage.getItem("vv_portal_token") || localStorage.getItem("proeduserv_token") || ""
                 : "";
             const form = new FormData();
             form.append("file", file);

@@ -645,8 +645,29 @@ export function resolveProfileAdvisory(
   const baseDefault = DEFAULT_PROFILE_ADVISORY.defaultProfile;
   const baseCat = DEFAULT_PROFILE_ADVISORY.byCategory?.[category] || {};
   let res = mergePartialAdvisory(baseDefault, baseCat);
-  if (pa?.defaultProfile) res = mergePartialAdvisory(res, pa.defaultProfile);
-  if (pa?.byCategory?.[category]) res = mergePartialAdvisory(res, pa.byCategory[category]);
+
+  const pickDiff = (
+    obj: Partial<AdvisoryProfileConfig> | undefined,
+    ref: Partial<AdvisoryProfileConfig>
+  ): Partial<AdvisoryProfileConfig> => {
+    if (!obj || typeof obj !== "object") return {};
+    const diff: Partial<AdvisoryProfileConfig> = {};
+    (Object.keys(obj) as Array<keyof AdvisoryProfileConfig>).forEach((k) => {
+      const v = obj[k];
+      const r = ref[k];
+      if (JSON.stringify(v) !== JSON.stringify(r)) {
+        (diff as any)[k] = v;
+      }
+    });
+    return diff;
+  };
+
+  if (pa?.defaultProfile) {
+    res = mergePartialAdvisory(res, pickDiff(pa.defaultProfile, baseDefault));
+  }
+  if (pa?.byCategory?.[category]) {
+    res = mergePartialAdvisory(res, pickDiff(pa.byCategory[category], baseCat));
+  }
 
   const rawState = String(state || "").trim().toLowerCase();
   if (rawState && pa?.byState && typeof pa.byState === "object") {

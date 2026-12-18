@@ -218,39 +218,55 @@ export default function JsonLd({
 
   // Course Schemas (College Programmes Rich Results)
   if (courses && courses.length > 0) {
+    const courseBaseUrl = organization ? `${absUrl(organization.url)}#sec-courses` : `${SITE_ORIGIN}/#courses`;
+    const toIsoDuration = (raw?: string): string | undefined => {
+      if (!raw) return undefined;
+      const s = String(raw).trim();
+      if (/^P(\d+[YMWD])+$/i.test(s)) return s.toUpperCase();
+      const ym = s.match(/(\d+)\s*(year|yr|years|yrs)/i);
+      if (ym) return `P${ym[1]}Y`;
+      const mm = s.match(/(\d+)\s*(month|months|mo)/i);
+      if (mm) return `P${mm[1]}M`;
+      return undefined;
+    };
     schemas.push({
       "@context": "https://schema.org",
       "@type": "ItemList",
-      itemListElement: courses.slice(0, 15).map((course, idx) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        item: {
-          "@type": "Course",
-          name: course.name,
-          description:
-            course.description ||
-            `${course.name}${course.providerName ? ` offered by ${course.providerName}` : ""}`,
-          ...(course.providerName
-            ? {
-                provider: {
-                  "@type": "CollegeOrUniversity",
-                  name: course.providerName,
-                },
-              }
-            : {}),
-          ...(course.timeRequired ? { timeRequired: course.timeRequired } : {}),
-          ...(course.feeInr && course.feeInr > 0
-            ? {
-                offers: {
-                  "@type": "Offer",
-                  category: "Tuition",
-                  priceCurrency: "INR",
-                  price: course.feeInr,
-                },
-              }
-            : {}),
-        },
-      })),
+      itemListElement: courses.slice(0, 15).map((course, idx) => {
+        const isoDur = toIsoDuration(course.timeRequired);
+        return {
+          "@type": "ListItem",
+          position: idx + 1,
+          item: {
+            "@type": "Course",
+            name: course.name,
+            url: courseBaseUrl,
+            description:
+              course.description ||
+              `${course.name}${course.providerName ? ` offered by ${course.providerName}` : ""}`,
+            ...(course.providerName
+              ? {
+                  provider: {
+                    "@type": "CollegeOrUniversity",
+                    name: course.providerName,
+                    ...(organization ? { url: absUrl(organization.url) } : {}),
+                  },
+                }
+              : {}),
+            hasCourseInstance: {
+              "@type": "CourseInstance",
+              courseMode: "full-time",
+              ...(isoDur ? { courseWorkload: isoDur } : {}),
+            },
+            offers: {
+              "@type": "Offer",
+              category: "Tuition",
+              priceCurrency: "INR",
+              price: course.feeInr && course.feeInr > 0 ? course.feeInr : 0,
+            },
+          },
+        };
+      }),
     });
   }
 
