@@ -190,7 +190,9 @@ export default function Footer() {
           {/* Right Dynamic Column Navigation Grid */}
           {(() => {
             /* PES_FOOTER_BOARDING_EXPLORER_V13 */
-            const rawCols = Array.isArray(f.columns) ? f.columns : [];
+            const rawCols = (Array.isArray(f.columns) ? f.columns : []).filter(
+              (c) => (c?.title || "").trim().toLowerCase() !== "student tools"
+            );
             const hasBoardingExplore = rawCols.some(
               (c) => (c?.title || "").toLowerCase().includes("explore boarding")
             );

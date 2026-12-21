@@ -1152,55 +1152,48 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
     columns: [
       BOARDING_EXPLORER_FOOTER_COLUMN,
       {
-        title: "Boarding Schools",
+        title: "Boarding Schools (State & City)",
         links: [
           { label: "All Boarding Schools", url: "/boarding-schools" },
-          { label: "Dehradun Schools", url: "/city/dehradun" },
-          { label: "Mussoorie Boarding", url: "/city/mussoorie" },
-          { label: "Ooty & Nilgiris", url: "/city/ooty" },
-          { label: "Panchgani Academies", url: "/city/panchgani" },
-          { label: "Shimla & Kasauli", url: "/city/shimla" },
-          { label: "Bangalore Residential", url: "/city/bangalore" },
-          { label: "Nainital Heritage", url: "/city/nainital" },
+          { label: "Uttarakhand Boarding Schools", url: "/boarding-school-in-uttarakhand" },
+          { label: "Maharashtra Boarding Schools", url: "/boarding-school-in-maharashtra" },
+          { label: "Karnataka Boarding Schools", url: "/boarding-school-in-karnataka" },
+          { label: "Rajasthan Boarding Schools", url: "/boarding-school-in-rajasthan" },
+          { label: "Dehradun Boarding Schools", url: "/boarding-school-in-dehradun" },
+          { label: "Mussoorie Boarding Schools", url: "/boarding-school-in-mussoorie" },
+          { label: "Ooty Boarding Schools", url: "/boarding-school-in-ooty" },
+          { label: "Shimla Boarding Schools", url: "/boarding-school-in-shimla" },
+          { label: "Bangalore Boarding Schools", url: "/boarding-school-in-bangalore" },
         ],
       },
       {
-        title: "Management MBA",
+        title: "Engineering Colleges (State & City)",
         links: [
-          { label: "Top 50 B-Schools", url: "/management-colleges" },
-          { label: "NIRF Ranked Institutes", url: "/management-colleges?filter=nirf" },
-          { label: "Executive MBA", url: "/management-colleges?filter=executive" },
-          { label: "Average CTC Insights", url: "/management-colleges" },
-          { label: "AACSB Accredited", url: "/management-colleges?filter=aacsb" },
-          { label: "Pune Management Hub", url: "/city/pune" },
-          { label: "Mumbai Tier-1 B-Schools", url: "/city/mumbai" },
-          { label: "Delhi NCR Institutions", url: "/city/delhi" },
+          { label: "All Engineering Colleges", url: "/engineering-colleges" },
+          { label: "Maharashtra Engineering Colleges", url: "/engineering-college-available-in-maharashtra" },
+          { label: "Karnataka Engineering Colleges", url: "/engineering-college-available-in-karnataka" },
+          { label: "Tamil Nadu Engineering Colleges", url: "/engineering-college-available-in-tamil-nadu" },
+          { label: "Uttar Pradesh Engineering Colleges", url: "/engineering-college-available-in-uttar-pradesh" },
+          { label: "Delhi NCR Engineering Colleges", url: "/engineering-college-available-in-delhi-ncr" },
+          { label: "Pune Engineering Colleges", url: "/engineering-college-available-in-pune" },
+          { label: "Bangalore Engineering Colleges", url: "/engineering-college-available-in-bangalore" },
+          { label: "Chennai Engineering Colleges", url: "/engineering-college-available-in-chennai" },
+          { label: "Hyderabad Engineering Colleges", url: "/engineering-college-available-in-hyderabad" },
         ],
       },
       {
-        title: "State Portals",
+        title: "Management / MBA (State & City)",
         links: [
-          { label: "Maharashtra (MHT-CET)", url: "/states/maharashtra" },
-          { label: "Karnataka (KEA)", url: "/states/karnataka" },
-          { label: "Delhi NCR (JAC)", url: "/states/delhi-ncr" },
-          { label: "Tamil Nadu (TNEA)", url: "/states/tamil-nadu" },
-          { label: "Uttar Pradesh (UPTAC)", url: "/states/uttar-pradesh" },
-          { label: "Telangana (TS-EAMCET)", url: "/states/telangana" },
-          { label: "West Bengal (WBJEE)", url: "/states/west-bengal" },
-          { label: "Uttarakhand (UTU)", url: "/states/uttarakhand" },
-        ],
-      },
-      {
-        title: "Student Tools",
-        links: [
-          { label: `Cutoff Predictor ${currentYear}`, url: "/engineering-colleges" },
-          { label: "Fee & ROI Calculator", url: "/management-colleges" },
-          { label: "Hostel Quality Index", url: "/boarding-schools" },
-          { label: "Scholarship Finder", url: "/engineering-colleges" },
-          { label: "Syllabus & Exam Guides", url: "/blog" },
-          { label: "Multi-College Comparison", url: "/compare" },
-          { label: "Parent Admission Handbook", url: "/parent-handbook" },
-          { label: "Verified Alumni Network", url: "/alumni-network" },
+          { label: "All Management / MBA Colleges", url: "/management-colleges" },
+          { label: "Maharashtra MBA Colleges", url: "/management-college-in-maharashtra" },
+          { label: "Karnataka MBA Colleges", url: "/management-college-in-karnataka" },
+          { label: "Delhi NCR MBA Colleges", url: "/management-college-in-delhi-ncr" },
+          { label: "Tamil Nadu MBA Colleges", url: "/management-college-in-tamil-nadu" },
+          { label: "Uttar Pradesh MBA Colleges", url: "/management-college-in-uttar-pradesh" },
+          { label: "Mumbai MBA Colleges", url: "/management-college-in-mumbai" },
+          { label: "Pune MBA Colleges", url: "/management-college-in-pune" },
+          { label: "Bangalore MBA Colleges", url: "/management-college-in-bangalore" },
+          { label: "Delhi MBA Colleges", url: "/management-college-in-delhi" },
         ],
       },
       {
@@ -1853,11 +1846,22 @@ export function deepMergeCms<T>(base: T, override: any): T {
       }
     }
     if (out.footer && Array.isArray(out.footer.columns) && out.footer.columns.length > 0) {
-      const hasExploreBoarding = out.footer.columns.some(
-        (c: any) => typeof c?.title === "string" && c.title.toLowerCase().includes("explore boarding")
-      );
-      if (!hasExploreBoarding && out.footer.columns[0]?.title === "Boarding Schools") {
-        out.footer.columns = [BOARDING_EXPLORER_FOOTER_COLUMN, ...out.footer.columns];
+      const hasLegacyCols = out.footer.columns.some((c: any) => {
+        const t = typeof c?.title === "string" ? c.title.toLowerCase() : "";
+        return t === "student tools" || t === "state portals";
+      });
+      if (hasLegacyCols) {
+        out.footer.columns = (base as any).footer?.columns || out.footer.columns;
+      } else {
+        out.footer.columns = out.footer.columns.filter(
+          (c: any) => (c?.title || "").trim().toLowerCase() !== "student tools"
+        );
+        const hasExploreBoarding = out.footer.columns.some(
+          (c: any) => typeof c?.title === "string" && c.title.toLowerCase().includes("explore boarding")
+        );
+        if (!hasExploreBoarding && out.footer.columns[0]?.title?.toLowerCase().includes("boarding")) {
+          out.footer.columns = [BOARDING_EXPLORER_FOOTER_COLUMN, ...out.footer.columns];
+        }
       }
     }
     return out;
