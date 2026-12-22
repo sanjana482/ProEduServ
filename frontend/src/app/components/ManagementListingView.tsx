@@ -28,6 +28,21 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
   const [sortBy, setSortBy] = useState("recommended");
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const qParam = sp.get("q") || "";
+    const courseParam = sp.get("course") || "";
+    const examParam = sp.get("exam") || "";
+    const minF = sp.get("minFee") || "";
+    const maxF = sp.get("maxFee") || "";
+    if (qParam) setSearchQuery(qParam);
+    if (courseParam) setSelectedSpecializations([courseParam]);
+    if (examParam) setSelectedExams([examParam]);
+    if (minF) setMinFee(minF);
+    if (maxF) setMaxFee(maxF);
+  }, []);
   const PAGE_SIZE = 20;
 
   // Accordion Group state

@@ -28,6 +28,29 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
   const [page, setPage] = useState(1);
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const qParam = sp.get("q") || sp.get("course") || "";
+    const boardParam = sp.get("board") || "";
+    const genderParam = sp.get("gender") || "";
+    const minF = sp.get("minFee") || "";
+    const maxF = sp.get("maxFee") || "";
+    if (qParam) setSearchQuery(qParam);
+    if (genderParam) setSelectedGenders([genderParam]);
+    if (boardParam) {
+      const bNorm = boardParam.toLowerCase();
+      if (bNorm.includes("cbse")) setSelectedBoards(["CBSE"]);
+      else if (bNorm.includes("icse") || bNorm.includes("isc")) setSelectedBoards(["ICSE/ISC"]);
+      else if (bNorm.includes("ib")) setSelectedBoards(["IB"]);
+      else if (bNorm.includes("igcse") || bNorm.includes("cambridge")) setSelectedBoards(["Cambridge IGCSE"]);
+      else if (bNorm.includes("state")) setSelectedBoards(["State Board"]);
+      else setSearchQuery(boardParam);
+    }
+    if (minF) setMinFee(minF);
+    if (maxF) setMaxFee(maxF);
+  }, []);
+
   const PAGE_SIZE = 20;
 
   // Filter Group accordion states

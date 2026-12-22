@@ -20,6 +20,8 @@ export default function HomeClient() {
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState("All India");
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
+  const [statePickerTarget, setStatePickerTarget] = useState<{ name: string; slug: string } | null>(null);
+  const [featuredTab, setFeaturedTab] = useState<"boarding" | "engineering" | "management">("boarding");
   const [featuredItems, setFeaturedItems] = useState<BentoSource[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [homeHero, setHomeHero] = useState<{ badge?: string; title?: string; subtitle?: string }>({});
@@ -620,12 +622,13 @@ export default function HomeClient() {
               { name: "Telangana", slug: "telangana", count: "890+ Institutes", hubs: "Hyderabad, Warangal" },
               { name: "West Bengal", slug: "west-bengal", count: "760+ Institutes", hubs: "Kolkata, Durgapur, Siliguri" },
             ].map((st) => (
-              <Link
+              <button
                 key={st.slug}
-                href={`/states/${st.slug}`}
-                className="group bg-surface-container-lowest/10 hover:bg-surface-container-lowest/25 backdrop-blur-md p-6 rounded-[20px] transition-all duration-300 flex flex-col justify-between h-44 shadow-sm hover:shadow-2xl hover:-translate-y-2 border border-white/10 hover:border-secondary-fixed/40"
+                type="button"
+                onClick={() => setStatePickerTarget({ name: st.name, slug: st.slug })}
+                className="text-left group bg-surface-container-lowest/10 hover:bg-surface-container-lowest/25 backdrop-blur-md p-6 rounded-[20px] transition-all duration-300 flex flex-col justify-between h-44 shadow-sm hover:shadow-2xl hover:-translate-y-2 border border-white/10 hover:border-secondary-fixed/40 cursor-pointer"
               >
-                <div className="flex justify-between items-start">
+                <div className="flex justify-between items-start w-full">
                   <span className="font-semibold text-lg text-surface group-hover:text-secondary-fixed transition-colors">
                     {st.name}
                   </span>
@@ -639,9 +642,87 @@ export default function HomeClient() {
                   </span>
                   <p className="text-xs text-secondary-fixed/80 mt-2 font-medium">{st.hubs}</p>
                 </div>
-              </Link>
+              </button>
             ))}
           </div>
+
+          {statePickerTarget && (
+            <div
+              className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setStatePickerTarget(null)}
+            >
+              <div
+                className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-purple-100 space-y-5 text-on-surface"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-secondary block">
+                      Select Institute Category
+                    </span>
+                    <h3 className="font-serif text-2xl font-bold text-primary mt-0.5">
+                      Explore {statePickerTarget.name}
+                    </h3>
+                    <p className="text-xs text-on-surface-variant mt-1">
+                      Choose which category you want to browse in {statePickerTarget.name}:
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStatePickerTarget(null)}
+                    aria-label="Close category selector"
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="space-y-2.5">
+                  <Link
+                    href={`/boarding-school-available-in-${statePickerTarget.slug}`}
+                    onClick={() => setStatePickerTarget(null)}
+                    className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="material-symbols-outlined text-2xl text-[#fc6a1f]">school</span>
+                      <div>
+                        <div className="font-bold text-sm">Boarding Schools</div>
+                        <div className="text-xs opacity-75">CBSE, ICSE, IB &amp; Residential Schools in {statePickerTarget.name}</div>
+                      </div>
+                    </div>
+                    <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                  </Link>
+                  <Link
+                    href={`/engineering-college-available-in-${statePickerTarget.slug}`}
+                    onClick={() => setStatePickerTarget(null)}
+                    className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="material-symbols-outlined text-2xl text-[#fc6a1f]">memory</span>
+                      <div>
+                        <div className="font-bold text-sm">Engineering Colleges</div>
+                        <div className="text-xs opacity-75">B.Tech, B.E. &amp; M.Tech Institutes in {statePickerTarget.name}</div>
+                      </div>
+                    </div>
+                    <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                  </Link>
+                  <Link
+                    href={`/management-college-available-in-${statePickerTarget.slug}`}
+                    onClick={() => setStatePickerTarget(null)}
+                    className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="material-symbols-outlined text-2xl text-[#fc6a1f]">business_center</span>
+                      <div>
+                        <div className="font-bold text-sm">Management Colleges (MBA / PGDM)</div>
+                        <div className="text-xs opacity-75">Top B-Schools &amp; MBA Campuses in {statePickerTarget.name}</div>
+                      </div>
+                    </div>
+                    <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mt-12 text-center">
             <Link
@@ -660,7 +741,7 @@ export default function HomeClient() {
       {/* SECTION: Featured This Week (Institutional Showcase Horizontal Cards) */}
       <section className="w-full py-16 md:py-24 bg-surface">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-6">
             <div>
               <span className="text-xs font-bold text-secondary uppercase tracking-wider block mb-2">
                 {featuredCfg.label || "Editorial & Partner Selection"}
@@ -669,8 +750,28 @@ export default function HomeClient() {
                 {featuredCfg.heading || "Featured Institutions"}
               </h2>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant bg-surface-container px-3 py-1.5 rounded-full border border-primary-container/10">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(
+                [
+                  { key: "boarding", label: "Boarding Schools" },
+                  { key: "engineering", label: "Engineering Colleges" },
+                  { key: "management", label: "Management (MBA)" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setFeaturedTab(t.key)}
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                    featuredTab === t.key
+                      ? "bg-[#fc6a1f] text-white shadow-sm"
+                      : "bg-purple-50 text-primary border border-purple-200 hover:bg-purple-100"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <span className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant bg-surface-container px-3 py-1.5 rounded-full border border-primary-container/10">
                 <span className="w-2 h-2 rounded-full bg-secondary-container animate-ping" />
                 {featuredCfg.badge || "Live Featured Placement"}
               </span>
@@ -679,11 +780,35 @@ export default function HomeClient() {
 
           {/* Horizontal Cards Stack */}
           <div className="flex flex-col gap-6">
-            {bentoItems.length > 0 ? (
-              <FeaturedBento items={bentoItems} categoryLabel="Featured" />
-            ) : (
+            {(() => {
+              const filteredFeatured = bentoItems.filter((it: any) => {
+                const sec = String(it.section || it.category || it.badge || "").toLowerCase();
+                const lnk = String(it.link || "").toLowerCase();
+                if (it.kind === "boarding_school" || lnk.includes("/boarding-school") || sec.includes("boarding") || sec.includes("school")) {
+                  return featuredTab === "boarding";
+                }
+                if (sec.includes("management") || sec.includes("mba") || sec.includes("pgdm")) {
+                  return featuredTab === "management";
+                }
+                return featuredTab === "engineering";
+              });
+              if (filteredFeatured.length > 0) {
+                return (
+                  <FeaturedBento
+                    items={filteredFeatured}
+                    categoryLabel={
+                      featuredTab === "boarding"
+                        ? "Boarding School"
+                        : featuredTab === "management"
+                        ? "Management (MBA)"
+                        : "Engineering (B.Tech)"
+                    }
+                  />
+                );
+              }
+              return (
               <>
-                {(selectedCategory.toLowerCase().includes("management") || selectedCategory.toLowerCase().includes("mba")) && (
+                {featuredTab === "management" && (
                   <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -736,7 +861,7 @@ export default function HomeClient() {
                   </div>
                 )}
 
-                {(!selectedCategory.toLowerCase().includes("management") && !selectedCategory.toLowerCase().includes("boarding")) && (
+                {featuredTab === "engineering" && (
                   <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -789,7 +914,7 @@ export default function HomeClient() {
                   </div>
                 )}
 
-                {selectedCategory.toLowerCase().includes("boarding") && (
+                {featuredTab === "boarding" && (
                   <div className="hover-lift group bg-surface-container-lowest rounded-[20px] p-5 md:p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col lg:flex-row items-stretch lg:items-center gap-6 border border-primary-container/10 hover:border-primary-container/30">
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -842,7 +967,8 @@ export default function HomeClient() {
                   </div>
                 )}
               </>
-            )}
+              );
+            })()}
           </div>
         </div>
       </section>

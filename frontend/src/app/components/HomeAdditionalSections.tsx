@@ -45,6 +45,8 @@ export default function HomeAdditionalSections() {
   const { cms } = useHomepageCms();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
+  const [recTab, setRecTab] = useState<"boarding" | "engineering" | "management">("boarding");
+  const [ratedTab, setRatedTab] = useState<"boarding" | "engineering" | "management">("boarding");
   const [recommendedItems, setRecommendedItems] = useState<ShowcaseItem[]>([]);
   const [highestRatedLive, setHighestRatedLive] = useState<any[]>([]);
   const [liveBlogs, setLiveBlogs] = useState<BlogItem[]>([]);
@@ -115,20 +117,22 @@ export default function HomeAdditionalSections() {
       });
 
     Promise.all([
-      fetch(`${apiBase}/colleges/?ordering=-effective_rating,-extra_reviews&page_size=10`).then((r) => (r.ok ? r.json() : null)),
-      fetch(`${apiBase}/boarding-schools/?ordering=-effective_rating,-extra_reviews&page_size=10`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/colleges/?section=engineering&ordering=-effective_rating,-extra_reviews&page_size=8`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/colleges/?section=management&ordering=-effective_rating,-extra_reviews&page_size=8`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`${apiBase}/boarding-schools/?ordering=-effective_rating,-extra_reviews&page_size=8`).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([colJson, bsJson]) => {
+      .then(([engJson, mbaJson, bsJson]) => {
         if (!active) return;
-        const cols = (colJson?.results || []).map((c: any) => ({ ...c, _kind: "college" }));
-        const bss = (bsJson?.results || []).map((b: any) => ({ ...b, _kind: "boarding_school" }));
-        const combined = [...cols, ...bss].sort((a: any, b: any) => {
+        const engs = (engJson?.results || []).map((c: any) => ({ ...c, _kind: "college", _cat: "engineering" }));
+        const mbas = (mbaJson?.results || []).map((c: any) => ({ ...c, _kind: "college", _cat: "management" }));
+        const bss = (bsJson?.results || []).map((b: any) => ({ ...b, _kind: "boarding_school", _cat: "boarding" }));
+        const combined = [...bss, ...engs, ...mbas].sort((a: any, b: any) => {
           const ra = Number(a.effective_rating ?? a.manual_rating ?? a.rating ?? 0);
           const rb = Number(b.effective_rating ?? b.manual_rating ?? b.rating ?? 0);
           if (rb !== ra) return rb - ra;
           return Number(b.extra_reviews || 0) - Number(a.extra_reviews || 0);
         });
-        if (combined.length > 0) setHighestRatedLive(combined.slice(0, 12));
+        if (combined.length > 0) setHighestRatedLive(combined);
       })
       .catch(() => {});
 
@@ -346,7 +350,32 @@ export default function HomeAdditionalSections() {
                 Handpicked institutions vetted for academic rigour, verified placement disclosures, pastoral care standards, and premier campus infrastructure across India.
               </p>
             </div>
-            <div className="flex items-center justify-between md:justify-end gap-2.5 flex-shrink-0">
+            <div className="flex flex-wrap items-center justify-between md:justify-end gap-2.5 flex-shrink-0">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "boarding", label: "Boarding Schools" },
+                    { key: "engineering", label: "Engineering Colleges" },
+                    { key: "management", label: "Management (MBA)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => {
+                      setRecTab(t.key);
+                      if (recScrollRef.current) recScrollRef.current.scrollLeft = 0;
+                    }}
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      recTab === t.key
+                        ? "bg-[#fc6a1f] text-white shadow-sm"
+                        : "bg-white text-primary border border-purple-200 hover:bg-purple-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -377,11 +406,40 @@ export default function HomeAdditionalSections() {
 
           {/* Recommended Institutes Grid (Dynamic from Super Admin Showcase Manager or Homepage Control) */}
           {(() => {
-            const recList: any[] =
+            const rawRecList: any[] =
               cms.recommended?.mode === "manual"
                 ? (cms.recommended?.items?.length ? cms.recommended.items : recommendedItems)
                 : (recommendedItems.length > 0 ? recommendedItems : (cms.recommended?.items || []));
-            if (recList.length === 0) return null;
+            const recList = rawRecList.filter((it: any) => {
+              const sec = String(it.section || it.category || it.badge || "").toLowerCase();
+              const lnk = String(it.link || "").toLowerCase();
+              if (it.kind === "boarding_school" || lnk.includes("/boarding-school") || sec.includes("boarding") || sec.includes("school")) {
+                return recTab === "boarding";
+              }
+              if (sec.includes("management") || sec.includes("mba") || sec.includes("pgdm")) {
+                return recTab === "management";
+              }
+              return recTab === "engineering";
+            });
+            if (recList.length === 0) {
+              return (
+                <div className="rounded-2xl border border-purple-200/70 bg-white p-6 text-center text-sm text-on-surface-variant mb-6">
+                  No recommended{" "}
+                  {recTab === "boarding"
+                    ? "boarding schools"
+                    : recTab === "management"
+                    ? "management colleges"
+                    : "engineering colleges"}{" "}
+                  added yet.{" "}
+                  <Link
+                    href={recTab === "boarding" ? "/boarding-schools" : recTab === "management" ? "/management-colleges" : "/engineering-colleges"}
+                    className="font-bold text-primary underline ml-1"
+                  >
+                    Browse All →
+                  </Link>
+                </div>
+              );
+            }
             return (
             <div
               ref={recScrollRef}
@@ -714,6 +772,31 @@ export default function HomeAdditionalSections() {
               </h2>
             </div>
             <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "boarding", label: "Boarding Schools" },
+                    { key: "engineering", label: "Engineering Colleges" },
+                    { key: "management", label: "Management (MBA)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => {
+                      setRatedTab(t.key);
+                      if (ratedScrollRef.current) ratedScrollRef.current.scrollLeft = 0;
+                    }}
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      ratedTab === t.key
+                        ? "bg-[#fc6a1f] text-white shadow-sm"
+                        : "bg-white text-primary border border-purple-200 hover:bg-purple-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -929,6 +1012,31 @@ export default function HomeAdditionalSections() {
               </h2>
             </div>
             <div className="flex items-center justify-between md:justify-end gap-2.5 flex-wrap">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "boarding", label: "Boarding Schools" },
+                    { key: "engineering", label: "Engineering Colleges" },
+                    { key: "management", label: "Management (MBA)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => {
+                      setRatedTab(t.key);
+                      if (ratedScrollRef.current) ratedScrollRef.current.scrollLeft = 0;
+                    }}
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      ratedTab === t.key
+                        ? "bg-[#fc6a1f] text-white shadow-sm"
+                        : "bg-white text-primary border border-purple-200 hover:bg-purple-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -963,8 +1071,16 @@ export default function HomeAdditionalSections() {
             ref={ratedScrollRef}
             className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar"
           >
-            {highestRatedLive.length > 0 ? (
-              highestRatedLive.map((item: any, idx: number) => {
+            {(() => {
+              const filteredRated = highestRatedLive.filter((it: any) => {
+                if (it._cat) return it._cat === ratedTab;
+                if (it._kind === "boarding_school") return ratedTab === "boarding";
+                const secs = Array.isArray(it.sections) ? it.sections.map((s: any) => String(s).toLowerCase()) : [];
+                if (secs.includes("management")) return ratedTab === "management";
+                return ratedTab === "engineering";
+              });
+              return filteredRated.length > 0 ? (
+                filteredRated.slice(0, 12).map((item: any, idx: number) => {
                 const isSchool = item._kind === "boarding_school";
                 const effRating = Number(item.effective_rating ?? item.manual_rating ?? item.rating ?? 4.5).toFixed(1);
                 const revs = Number(item.effective_reviews_count ?? item.extra_reviews ?? 0);
@@ -1134,7 +1250,8 @@ export default function HomeAdditionalSections() {
               </div>
             </div>
             </>
-            )}
+            );
+            })()}
           </div>
         </div>
       </section>

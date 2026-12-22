@@ -215,16 +215,22 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
 
   const examCats = cms.examExplorer?.categories || [];
   const [selectedExamCatKey, setSelectedExamCatKey] = useState<string>(mode);
+  const [branchCat, setBranchCat] = useState<"boarding" | "engineering" | "management">(mode);
+  const [feeCat, setFeeCat] = useState<"boarding" | "engineering" | "management">(mode);
 
   useEffect(() => {
     setSelectedExamCatKey(mode);
+    setBranchCat(mode);
+    setFeeCat(mode);
   }, [mode]);
 
   const activeExamCat = examCats.find((c) => c.key === selectedExamCatKey) || examCats[0];
 
-  const activeBranches = mode === "boarding" ? SCHOOL_BOARDS : mode === "management" ? MBA_BRANCHES : BRANCHES;
-  const activeBranchTabs = mode === "boarding" ? BOARD_TABS : mode === "management" ? MBA_TABS : BRANCH_TABS;
+  const activeBranches = branchCat === "boarding" ? SCHOOL_BOARDS : branchCat === "management" ? MBA_BRANCHES : BRANCHES;
+  const activeBranchTabs = branchCat === "boarding" ? BOARD_TABS : branchCat === "management" ? MBA_TABS : BRANCH_TABS;
   const activeExamTabs = activeExamCat?.tabs?.length ? activeExamCat.tabs : ["All", "National", "State"];
+  const branchCategoryRoute = branchCat === "boarding" ? "/boarding-schools" : branchCat === "management" ? "/management-colleges" : "/engineering-colleges";
+  const feeCategoryRoute = feeCat === "boarding" ? "/boarding-schools" : feeCat === "management" ? "/management-colleges" : "/engineering-colleges";
   const categoryRoute = mode === "boarding" ? "/boarding-schools" : mode === "management" ? "/management-colleges" : "/engineering-colleges";
 
   const resolveExamCount = (code: string, fallbackCount: string, isAuto: boolean) => {
@@ -379,29 +385,57 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-6">
             <div>
               <span className="text-xs text-secondary font-bold uppercase tracking-wider block mb-2">
-                {mode === "boarding" ? "Curriculum & Boarding Explorer" : mode === "management" ? "MBA Specialization Explorer" : "Interactive Branch Explorer"}
+                {branchCat === "boarding" ? "Curriculum & Boarding Explorer" : branchCat === "management" ? "MBA Specialization Explorer" : "Interactive Branch Explorer"}
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                {mode === "boarding" ? "Explore Boarding Schools " : mode === "management" ? "Explore Management Colleges " : "Explore Engineering Colleges "}
+                {branchCat === "boarding" ? "Explore Boarding Schools " : branchCat === "management" ? "Explore Management Colleges " : "Explore Engineering Colleges "}
                 <span className="italic text-primary-container">
-                  {mode === "boarding" ? "By Board" : mode === "management" ? "By Specialization" : "By Branch"}
+                  {branchCat === "boarding" ? "By Board" : branchCat === "management" ? "By Specialization" : "By Branch"}
                 </span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                {mode === "boarding"
+                {branchCat === "boarding"
                   ? "Filter residential campuses across India by CBSE, ICSE, IB, Cambridge curricula and boarding formats."
-                  : mode === "management"
+                  : branchCat === "management"
                   ? "Instantly discover top B-Schools and PGDM institutes across Finance, Marketing, Analytics, HR, and Operations."
                   : "Instantly filter and view top-rated engineering colleges based on the branch that best suits your career."}
               </p>
             </div>
-            <Link
-              href={categoryRoute}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:text-secondary transition-colors self-start md:self-auto"
-            >
-              <span>{mode === "boarding" ? "View All Boards" : mode === "management" ? "View All Specializations" : "View All Branches"}</span>
-              <span className="material-symbols-outlined text-base">arrow_forward</span>
-            </Link>
+            <div className="flex flex-col items-start md:items-end gap-3">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "boarding", label: "Boarding Schools" },
+                    { key: "engineering", label: "Engineering Colleges" },
+                    { key: "management", label: "Management (MBA)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => {
+                      setBranchCat(t.key);
+                      setActiveTab("All");
+                      if (gridRef.current) gridRef.current.scrollLeft = 0;
+                    }}
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      branchCat === t.key
+                        ? "bg-[#fc6a1f] text-white shadow-sm"
+                        : "bg-purple-50 text-primary border border-purple-200 hover:bg-purple-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <Link
+                href={branchCategoryRoute}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:text-secondary transition-colors"
+              >
+                <span>{branchCat === "boarding" ? "View All Boards" : branchCat === "management" ? "View All Specializations" : "View All Branches"}</span>
+                <span className="material-symbols-outlined text-base">arrow_forward</span>
+              </Link>
+            </div>
           </div>
 
           {/* Filter Tabs & Carousel Arrows */}
@@ -472,8 +506,8 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
           >
             {filteredBranches.map((b) => {
               const bLower = b.name.toLowerCase();
-              let branchHref = categoryRoute;
-              if (mode === "boarding") {
+              let branchHref = branchCategoryRoute;
+              if (branchCat === "boarding") {
                 if (bLower.includes("cbse")) branchHref = "/boarding-schools?board=CBSE";
                 else if (bLower.includes("icse")) branchHref = "/boarding-schools?board=ICSE";
                 else if (bLower.includes("ib")) branchHref = "/boarding-schools?board=IB";
@@ -482,7 +516,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                 else if (bLower.includes("boys")) branchHref = "/boarding-schools?gender=Boys";
                 else if (bLower.includes("co-ed")) branchHref = "/boarding-schools?gender=Co-Ed";
               } else {
-                branchHref = `${categoryRoute}?course=${encodeURIComponent(b.name)}`;
+                branchHref = `${branchCategoryRoute}?course=${encodeURIComponent(b.name)}`;
               }
               return (
               <Link
@@ -560,36 +594,60 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                 Smart Tuition Budget Planner
               </span>
               <h2 className="font-serif text-3xl md:text-5xl text-primary font-bold leading-tight">
-                {mode === "boarding" ? "Boarding Schools " : mode === "management" ? "Management Colleges " : "Engineering Colleges "}
+                {feeCat === "boarding" ? "Boarding Schools " : feeCat === "management" ? "Management Colleges " : "Engineering Colleges "}
                 <span className="italic text-primary-container">By Fees</span>
               </h2>
               <p className="text-sm md:text-base text-on-surface-variant mt-3 max-w-2xl leading-relaxed">
-                {mode === "boarding"
+                {feeCat === "boarding"
                   ? "Discover residential schools in India that match your family's annual boarding & tuition budget."
-                  : mode === "management"
+                  : feeCat === "management"
                   ? "Discover MBA & PGDM colleges in India that match your yearly or total 2-year management budget."
                   : "Discover B.Tech colleges in India that match your family's yearly or total 4-year education budget."}
               </p>
             </div>
-            <div className="flex bg-white border border-purple-200/70 rounded-full p-1.5 shadow-sm self-start md:self-auto">
-              <button
-                type="button"
-                onClick={() => handleModeSwitch("t")}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                  feeMode === "t" ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant"
-                }`}
-              >
-                Total (4 yrs)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleModeSwitch("y")}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                  feeMode === "y" ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant"
-                }`}
-              >
-                Per year
-              </button>
+            <div className="flex flex-col items-start md:items-end gap-3">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    { key: "boarding", label: "Boarding Schools" },
+                    { key: "engineering", label: "Engineering Colleges" },
+                    { key: "management", label: "Management (MBA)" },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setFeeCat(t.key)}
+                    className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      feeCat === t.key
+                        ? "bg-[#fc6a1f] text-white shadow-sm"
+                        : "bg-white text-primary border border-purple-200 hover:bg-purple-100"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex bg-white border border-purple-200/70 rounded-full p-1.5 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => handleModeSwitch("t")}
+                  className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    feeMode === "t" ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant"
+                  }`}
+                >
+                  Total (4 yrs)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleModeSwitch("y")}
+                  className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                    feeMode === "y" ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant"
+                  }`}
+                >
+                  Per year
+                </button>
+              </div>
             </div>
           </div>
 
@@ -661,7 +719,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                   const hi = r[1] === null ? null : r[1] / divisor;
                   const annualMinInr = Math.round((r[0] / 4) * 100000);
                   const annualMaxInr = r[1] === null ? null : Math.round((r[1] / 4) * 100000);
-                  const feeHref = `${categoryRoute}?minFee=${annualMinInr}${annualMaxInr !== null ? `&maxFee=${annualMaxInr}` : ""}`;
+                  const feeHref = `${feeCategoryRoute}?minFee=${annualMinInr}${annualMaxInr !== null ? `&maxFee=${annualMaxInr}` : ""}`;
                   return (
                     <Link
                       key={i}
