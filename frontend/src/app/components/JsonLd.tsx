@@ -173,27 +173,29 @@ export default function JsonLd({
   // Single Institution Schema (Profile Pages — Rich Stars, Fee Range, Reviews)
   if (organization) {
     const orgUrl = absUrl(organization.url);
-    const orgImg = organization.image ? absUrl(organization.image) : undefined;
+    const orgImg = organization.image ? absUrl(organization.image) : `${SITE_ORIGIN}/logo.png`;
+    const locality = organization.addressLocality || organization.addressRegion || "India";
+    const region = organization.addressRegion || organization.addressLocality || "India";
     const addr: any = {
       "@type": "PostalAddress",
       streetAddress:
         organization.streetAddress ||
         [organization.addressLocality, organization.addressRegion, "India"].filter(Boolean).join(", ") ||
         "India",
+      addressLocality: locality,
+      addressRegion: region,
       postalCode: organization.postalCode || "000000",
       addressCountry: "IN",
     };
-    if (organization.addressLocality) addr.addressLocality = organization.addressLocality;
-    if (organization.addressRegion) addr.addressRegion = organization.addressRegion;
 
     const orgSchema: any = {
       "@context": "https://schema.org",
       "@type": organization.type || "EducationalOrganization",
       name: organization.name,
       url: orgUrl,
-      logo: orgImg || `${SITE_ORIGIN}/favicon.ico`,
+      logo: orgImg,
+      image: orgImg,
       ...(organization.description ? { description: organization.description } : {}),
-      ...(orgImg ? { image: orgImg } : {}),
       ...(organization.telephone ? { telephone: organization.telephone } : {}),
       ...(organization.email ? { email: organization.email } : {}),
       address: addr,
@@ -311,8 +313,8 @@ export default function JsonLd({
               item.streetAddress ||
               [item.addressLocality, item.addressRegion, "India"].filter(Boolean).join(", ") ||
               "India",
-            ...(item.addressLocality ? { addressLocality: item.addressLocality } : {}),
-            ...(item.addressRegion ? { addressRegion: item.addressRegion } : {}),
+            addressLocality: item.addressLocality || item.addressRegion || "India",
+            addressRegion: item.addressRegion || item.addressLocality || "India",
             postalCode: item.postalCode || "000000",
             addressCountry: "IN",
           },
