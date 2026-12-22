@@ -40,7 +40,7 @@ export function LegacyVendorFallback({
       <section className="rounded-3xl bg-gradient-to-br from-[#1b0836] via-[#341463] to-[#4b1a7a] text-white p-6 sm:p-10 shadow-xl">
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-            <ShieldCheck className="w-3.5 h-3.5" /> Verified Listing • 2026-27 Admissions
+            <ShieldCheck className="w-3.5 h-3.5" /> Verified Listing • 2027-28 Admissions
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fc6a1f] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
             {categoryLabel}
@@ -56,7 +56,7 @@ export function LegacyVendorFallback({
           </p>
         )}
         <p className="mt-4 max-w-3xl text-sm sm:text-base text-purple-100/90 leading-relaxed">
-          {name} offers a comprehensive academic curriculum paired with holistic campus development for the 2026-27 academic session. Connect with ProEduServ&apos;s free admissions desk for latest fee structure, scholarship criteria, seat availability, and direct application assistance.
+          {name} offers a comprehensive academic curriculum paired with holistic campus development for the 2027-28 academic session. Connect with ProEduServ&apos;s free admissions desk for latest fee structure, scholarship criteria, seat availability, and direct application assistance.
         </p>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -65,7 +65,7 @@ export function LegacyVendorFallback({
             onClick={() => window.dispatchEvent(new CustomEvent("proeduserv-counsellor"))}
             className="rounded-xl bg-[#fc6a1f] hover:bg-[#e55a12] px-6 py-3 text-sm font-bold text-white shadow-lg transition cursor-pointer"
           >
-            Apply Now / Request 2026-27 Fee Structure
+            Apply Now / Request 2027-28 Fee Structure
           </button>
           <Link
             href={isSchool ? "/boarding-schools" : "/engineering-colleges"}
@@ -81,7 +81,7 @@ export function LegacyVendorFallback({
           <GraduationCap className="w-6 h-6 text-[#4b1a7a]" />
           <h2 className="font-serif text-lg font-bold text-[#35115c]">Academic Programs</h2>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Structured curriculum focused on conceptual clarity, competitive readiness, labs, and mentor-guided learning for 2026-27 intake.
+            Structured curriculum focused on conceptual clarity, competitive readiness, labs, and mentor-guided learning for 2027-28 intake.
           </p>
         </div>
         <div className="rounded-2xl border border-purple-100 bg-white p-6 space-y-2 shadow-xs">

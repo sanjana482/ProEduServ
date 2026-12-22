@@ -303,7 +303,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
         "Government and state-aided institutions such as Jamnalal Bajaj Institute of Management Studies (JBIMS Mumbai) and FMS Delhi offer total course fees under ₹2 Lakh to ₹6 Lakhs while providing average placement packages of ₹28+ LPA, delivering unmatched RoI.",
     },
     {
-      question: "What MBA specialisations have the highest corporate demand in 2026-27?",
+      question: "What MBA specialisations have the highest corporate demand in 2027-28?",
       answer:
         "Finance, Strategy & Consulting, Product Management, Business Analytics, and Supply Chain Operations command strong corporate hiring across tier-1 and tier-2 B-Schools.",
     },
@@ -934,7 +934,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
             {/* SEO Content & FAQ Section */}
             <section className="mt-12 bg-surface-container-low rounded-3xl p-6 sm:p-8 border border-primary-container/10">
               <h2 className="font-serif text-2xl font-bold text-primary mb-3">
-                Top B-Schools in India: Selection, Placements &amp; RoI Analysis (2026-27)
+                Top B-Schools in India: Selection, Placements &amp; RoI Analysis (2027-28)
               </h2>
               <div className="text-xs sm:text-sm text-on-surface-variant space-y-3 leading-relaxed">
                 <p>
@@ -948,7 +948,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
               {/* FAQs Accordion */}
               <div className="mt-6 pt-6 border-t border-primary-container/10">
                 <h3 className="font-serif text-lg font-bold text-primary mb-4">
-                  Frequently Asked Questions (Management Admissions 2026-27)
+                  Frequently Asked Questions (Management Admissions 2027-28)
                 </h3>
                 <div className="space-y-3">
                   {faqs.map((faq, idx) => (

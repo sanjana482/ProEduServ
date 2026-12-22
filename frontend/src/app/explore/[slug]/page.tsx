@@ -162,7 +162,7 @@ export default async function ExploreGuidePage({ params }: { params: { slug: str
 
       <div className="rounded-3xl bg-gradient-to-r from-[#2a0f6b] to-[#4b1a7a] p-7 text-white flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="font-serif text-2xl font-bold">Need Personalized 2026-27 Shortlisting?</h3>
+          <h3 className="font-serif text-2xl font-bold">Need Personalized 2027-28 Shortlisting?</h3>
           <p className="text-xs sm:text-sm text-purple-100 mt-1">Speak with ProEduServ&apos;s academic counselors for free fee comparisons &amp; admission guidance.</p>
         </div>
         <CounsellorCtaButton />

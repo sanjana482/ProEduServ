@@ -322,7 +322,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
               </span>
               <span className="flex items-center gap-1 text-xs font-semibold text-primary">
                 <span className="material-symbols-outlined text-sm text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
-                Verified 2026-27 Cutoffs
+                Verified 2027-28 Cutoffs
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tight leading-tight">
@@ -908,7 +908,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
               {/* FAQs Accordion */}
               <div className="mt-6 pt-6 border-t border-primary-container/10">
                 <h3 className="font-serif text-lg font-bold text-primary mb-4">
-                  Frequently Asked Questions (Boarding Admissions 2026-27)
+                  Frequently Asked Questions (Boarding Admissions 2027-28)
                 </h3>
                 <div className="space-y-3">
                   {faqs.map((faq, idx) => (

@@ -317,7 +317,7 @@ export const OneShotAndCommStudio: React.FC<{
       .replace(/\{state\}/g, ovState || 'Maharashtra')
       .replace(/\{city\}/g, ovCity || 'Pune')
       .replace(/\{count\}/g, '450')
-      .replace(/\{year\}/g, '2026-27')
+      .replace(/\{year\}/g, '2027-28')
       .replace(/\{name\}/g, 'Sample Campus');
 
   if (mode === 'one-shot-seo') {

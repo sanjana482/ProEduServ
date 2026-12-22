@@ -115,25 +115,25 @@ export const ALL_LEGACY_SITEMAP_PATHS: string[] = ["/", "/management-college-in-
 export function renderLegacyPatternSeo(code: LegacyPatternCode, label: string): ExactSeoEntry {
   if (code === "bc" || code === "bs") {
     return {
-      title: `Best Boarding Schools in ${label} for 2026-27 Session | ProEduServ.com | Latest Update`,
-      description: `Explore ${label}'s Best Boarding Schools offering diverse curriculum, strong academics, and a guide to choosing the right fit for your child for 2026-27 Session.`,
+      title: `Best Boarding Schools in ${label} for 2027-28 Session | ProEduServ.com | Latest Update`,
+      description: `Explore ${label}'s Best Boarding Schools offering diverse curriculum, strong academics, and a guide to choosing the right fit for your child for 2027-28 Session.`,
     };
   }
   if (code === "ec" || code === "es") {
     return {
-      title: `Top Engineering Colleges in ${label} for 2026-27: Rankings, Fees and Stress-Free Admission at B.Tech in ${label}`,
-      description: `A human, empathetic guide for parents on selecting the best Engineering Colleges in ${label} for 2026-27 Session. Learn to decode NBA/NIRF rankings, create a smart financial plan and prepare for confident admissions.`,
+      title: `Top Engineering Colleges in ${label} for 2027-28: Rankings, Fees and Stress-Free Admission at B.Tech in ${label}`,
+      description: `A human, empathetic guide for parents on selecting the best Engineering Colleges in ${label} for 2027-28 Session. Learn to decode NBA/NIRF rankings, create a smart financial plan and prepare for confident admissions.`,
     };
   }
   if (code === "mc" || code === "ms") {
     return {
-      title: `MBA/PGDM in ${label} for 2026-27 Session: Inside Life, Location & Tech at Management Colleges in ${label}`,
-      description: `Worried about your child's MBA journey? A senior consultant explains daily campus life, how to choose the right city in ${label} for 2026-27 Session, why tech is core to learning and how to navigate admissions confidently.`,
+      title: `MBA/PGDM in ${label} for 2027-28 Session: Inside Life, Location & Tech at Management Colleges in ${label}`,
+      description: `Worried about your child's MBA journey? A senior consultant explains daily campus life, how to choose the right city in ${label} for 2027-28 Session, why tech is core to learning and how to navigate admissions confidently.`,
     };
   }
   return {
-    title: `Apply Now for a Well-Rounded Education at ${label} (For 2026-27) | ProEduServ.com | Latest Update`,
-    description: `${label} offers a comprehensive education that goes beyond academics. We nurture creativity, critical thinking, and social-emotional well-being. Apply now for the 2026-27 academic year and experience the difference.`,
+    title: `Apply Now for a Well-Rounded Education at ${label} (For 2027-28) | ProEduServ.com | Latest Update`,
+    description: `${label} offers a comprehensive education that goes beyond academics. We nurture creativity, critical thinking, and social-emotional well-being. Apply now for the 2027-28 academic year and experience the difference.`,
   };
 }
 

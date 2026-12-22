@@ -786,10 +786,10 @@ export function StateCategoryListingClient({
     if (lockSeoMeta || isLegacySeoPath(window.location.pathname)) return;
     const catSlug = activeCategory === "boarding" ? "Boarding Schools" : activeCategory === "engineering" ? "Engineering Colleges" : "Management Colleges";
     document.title = activeCategory === "boarding"
-      ? `Best ${catSlug} in ${locationTitle} for 2026-27 Session | ProEduServ.com | Latest Update`
+      ? `Best ${catSlug} in ${locationTitle} for 2027-28 Session | ProEduServ.com | Latest Update`
       : activeCategory === "engineering"
-      ? `Top Engineering Colleges in ${locationTitle} for 2026-27: Rankings, Fees and Stress-Free Admission at B.Tech in ${locationTitle}`
-      : `MBA/PGDM in ${locationTitle} for 2026-27 Session: Inside Life, Location & Tech at Management Colleges in ${locationTitle}`;
+      ? `Top Engineering Colleges in ${locationTitle} for 2027-28: Rankings, Fees and Stress-Free Admission at B.Tech in ${locationTitle}`
+      : `MBA/PGDM in ${locationTitle} for 2027-28 Session: Inside Life, Location & Tech at Management Colleges in ${locationTitle}`;
   }, [activeCategory, locationTitle, lockSeoMeta]);
 
   return (
@@ -1011,7 +1011,7 @@ export function StateCategoryListingClient({
 
           <div className="inline-flex items-center gap-2.5 border border-white/20 bg-white/5 backdrop-blur-sm px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[#ffa66b]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#ff7a2f] animate-ping" />
-            <span>{isAllIndia ? `${locationTitle} • Admissions 2026-27` : stateMeta.regionTag}</span>
+            <span>{isAllIndia ? `${locationTitle} • Admissions 2027-28` : stateMeta.regionTag}</span>
           </div>
 
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[68px] text-white font-extrabold tracking-tight leading-[1.04] mt-2 animate-fade-in-up">
@@ -2062,7 +2062,7 @@ export function StateCategoryListingClient({
                   },
                   {
                     label: "Admissions Cycle",
-                    value: "2026–27 Open",
+                    value: "2027–28 Open",
                     icon: "calendar_month",
                   },
                 ]

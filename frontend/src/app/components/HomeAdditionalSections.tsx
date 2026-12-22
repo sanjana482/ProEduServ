@@ -909,7 +909,7 @@ export default function HomeAdditionalSections() {
                   </div>
                   <div>
                     <h4 className="text-sm font-bold text-white">Residential Advisory</h4>
-                    <p className="text-xs text-purple-200">Updated for 2026–27</p>
+                    <p className="text-xs text-purple-200">Updated for 2027–28</p>
                   </div>
                 </div>
                 <Link

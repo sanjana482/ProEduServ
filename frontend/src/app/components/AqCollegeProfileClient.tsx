@@ -2117,7 +2117,7 @@ export function AqCollegeProfileClient({
 
                 {[
                   {
-                    title: `${displayName} Admission Brochure 2026–27`,
+                    title: `${displayName} Admission Brochure 2027–28`,
                     subtitle: "Complete campus overview, programmes & admission process",
                     cta: brochureUrl ? "Open Brochure ↗" : "Get Brochure →",
                   },

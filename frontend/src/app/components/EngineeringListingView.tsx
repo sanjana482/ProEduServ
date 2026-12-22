@@ -344,7 +344,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
               </span>
               <span className="flex items-center gap-1 text-xs font-semibold text-primary">
                 <span className="material-symbols-outlined text-sm text-secondary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
-                Verified Placement &amp; Cutoff Data (2026-27)
+                Verified Placement &amp; Cutoff Data (2027-28)
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tight leading-tight">
@@ -910,7 +910,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
               {/* FAQs Accordion */}
               <div className="mt-6 pt-6 border-t border-primary-container/10">
                 <h3 className="font-serif text-lg font-bold text-primary mb-4">
-                  Frequently Asked Questions (Engineering 2026-27)
+                  Frequently Asked Questions (Engineering 2027-28)
                 </h3>
                 <div className="space-y-3">
                   {faqs.map((faq, idx) => (
