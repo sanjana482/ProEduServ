@@ -283,6 +283,26 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
       answer:
         "Filter by state, exam (JEE Main / MHT-CET / KCET), fee range, and ownership on ProEduServ to compare verified B.Tech fees and placement packages free.",
     },
+    {
+      question: "What is the typical annual tuition fee for B.Tech colleges in India?",
+      answer:
+        "Government colleges like NITs and state universities charge ₹80,000 to ₹2.2 Lakhs/year, while private and deemed engineering universities range from ₹1.5 Lakhs to ₹5+ Lakhs/year.",
+    },
+    {
+      question: "How important are NAAC and NBA accreditations for engineering colleges?",
+      answer:
+        "NBA accreditation validates the quality of specific B.Tech branches (labs, faculty, outcomes), while NAAC grades evaluate overall institutional governance and infrastructure.",
+    },
+    {
+      question: "Are hostel, mess, and central library facilities available in B.Tech campuses?",
+      answer:
+        "Yes, most residential and autonomous engineering campuses provide separate boys' and girls' hostels, high-speed Wi-Fi, 24/7 digital libraries, and innovation labs.",
+    },
+    {
+      question: "What scholarships or fee waivers are available for B.Tech students?",
+      answer:
+        "Students can avail AICTE Tuition Fee Waiver (TFW), state government EBC/OBC/SC/ST scholarships, and institutional merit scholarships based on JEE/CET ranks.",
+    },
   ];
 
   return (

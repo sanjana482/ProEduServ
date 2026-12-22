@@ -1136,6 +1136,30 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         question: "Can schools or colleges claim and update their official profile?",
         answer: "Yes, authorized registrars and principals can register via Institution Login and submit profile updates for approval.",
       },
+      {
+        question: "What categories of institutions are listed on ProEduServ?",
+        answer: "ProEduServ covers residential Boarding Schools (CBSE, ICSE, IB, IGCSE, State Board), Engineering Colleges (B.Tech/B.E./M.Tech), and Management B-Schools (MBA/PGDM) across India.",
+      },
+      {
+        question: "How can I compare multiple schools or colleges side by side?",
+        answer: "Use our Multi-College & School Comparison tool to evaluate annual fees, rankings, boards/exams accepted, placement CTC, and campus facilities side by side.",
+      },
+      {
+        question: "Does ProEduServ charge any brokerage or hidden admission fee?",
+        answer: "No. ProEduServ is a zero-brokerage platform—parents and students pay tuition and hostel fees directly to the institution's official account.",
+      },
+      {
+        question: "How do I find boarding schools or colleges in my preferred city or state?",
+        answer: "Use the Hero Search bar or State & City Explorer sections to filter verified campuses by state, city, annual fee bracket, board, or entrance exam.",
+      },
+      {
+        question: "Can parents schedule guided campus visits through ProEduServ?",
+        answer: "Yes, our admissions advisors coordinate directly with school and college offices to arrange verified campus tours and headmaster or counsellor meetings.",
+      },
+      {
+        question: "How often are fee structures, cutoffs, and rankings updated?",
+        answer: "Our editorial and data verification team updates fee schedules, NIRF ranks, entrance exam cutoffs, and placement statistics ahead of every admission cycle.",
+      },
     ],
     style: { ...DEFAULT_STYLE },
   },
@@ -1863,6 +1887,18 @@ export function deepMergeCms<T>(base: T, override: any): T {
           out.footer.columns = [BOARDING_EXPLORER_FOOTER_COLUMN, ...out.footer.columns];
         }
       }
+    }
+    if (out.faq && Array.isArray(out.faq.items) && out.faq.items.length < 10) {
+      const baseFaqs = ((base as any).faq?.items || []) as { question: string; answer: string }[];
+      const mergedFaqs = [...out.faq.items];
+      for (const bf of baseFaqs) {
+        if (mergedFaqs.length >= 10) break;
+        const key = String(bf.question || "").slice(0, 28).toLowerCase();
+        if (!mergedFaqs.some((x: any) => String(x?.question || "").toLowerCase().includes(key))) {
+          mergedFaqs.push(bf);
+        }
+      }
+      out.faq.items = mergedFaqs;
     }
     return out;
   }

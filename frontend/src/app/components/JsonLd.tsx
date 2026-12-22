@@ -66,9 +66,23 @@ interface PageSchema {
   description?: string;
 }
 
+interface PlaceSchema {
+  name: string;
+  url: string;
+  description?: string;
+  image?: string;
+  telephone?: string;
+  streetAddress?: string;
+  addressLocality?: string;
+  addressRegion?: string;
+  postalCode?: string;
+  hasMap?: string;
+}
+
 interface JsonLdProps {
   website?: WebsiteSchema;
   pageSchema?: PageSchema;
+  place?: PlaceSchema;
   breadcrumbs?: BreadcrumbItem[];
   organization?: OrganizationSchema;
   courses?: CourseSchemaItem[];
@@ -99,6 +113,7 @@ function absUrl(u: string): string {
 export default function JsonLd({
   website,
   pageSchema,
+  place,
   breadcrumbs,
   organization,
   courses,
@@ -144,7 +159,7 @@ export default function JsonLd({
     });
   }
 
-  // Page Schema (CollectionPage / AboutPage / ContactPage / Blog)
+  // Page Schema (CollectionPage / AboutPage / ContactPage / Blog / WebPage)
   if (pageSchema) {
     schemas.push({
       "@context": "https://schema.org",
@@ -153,6 +168,34 @@ export default function JsonLd({
       url: absUrl(pageSchema.url),
       ...(pageSchema.description ? { description: pageSchema.description } : {}),
       isPartOf: { "@type": "WebSite", name: "ProEduServ", url: SITE_ORIGIN },
+      ...(organization ? { mainEntity: { "@type": organization.type || "EducationalOrganization", name: organization.name, url: absUrl(organization.url) } } : {}),
+    });
+  }
+
+  // Place Schema (Campus Location Details)
+  if (place) {
+    const placeLocality = place.addressLocality || place.addressRegion || "India";
+    const placeRegion = place.addressRegion || place.addressLocality || "India";
+    schemas.push({
+      "@context": "https://schema.org",
+      "@type": "Place",
+      name: place.name,
+      url: absUrl(place.url),
+      ...(place.description ? { description: place.description } : {}),
+      image: place.image ? absUrl(place.image) : `${SITE_ORIGIN}/logo.png`,
+      ...(place.telephone ? { telephone: place.telephone } : {}),
+      ...(place.hasMap ? { hasMap: place.hasMap } : {}),
+      address: {
+        "@type": "PostalAddress",
+        streetAddress:
+          place.streetAddress ||
+          [place.addressLocality, place.addressRegion, "India"].filter(Boolean).join(", ") ||
+          "India",
+        addressLocality: placeLocality,
+        addressRegion: placeRegion,
+        postalCode: place.postalCode || "000000",
+        addressCountry: "IN",
+      },
     });
   }
 
@@ -203,7 +246,10 @@ export default function JsonLd({
     if (organization.lowPrice || organization.highPrice) {
       orgSchema.makesOffer = {
         "@type": "Offer",
+        name: "Annual Tuition & Residential Fee",
+        url: orgUrl,
         priceCurrency: "INR",
+        availability: "https://schema.org/InStock",
         priceSpecification: {
           "@type": "PriceSpecification",
           priceCurrency: "INR",

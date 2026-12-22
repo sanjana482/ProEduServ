@@ -240,6 +240,30 @@ export default function HomeClient() {
             question: "Is the 1-on-1 counselling service completely free for students and parents?",
             answer: "Yes. Shortlisting, institutional comparisons, and admissions advisory are 100% free across all 28 states and union territories.",
           },
+          {
+            question: "What categories of institutions are listed on ProEduServ?",
+            answer: "ProEduServ covers residential Boarding Schools (CBSE, ICSE, IB, IGCSE, State Board), Engineering Colleges (B.Tech/B.E./M.Tech), and Management B-Schools (MBA/PGDM) across India.",
+          },
+          {
+            question: "How can I compare multiple schools or colleges side by side?",
+            answer: "Use our Multi-College & School Comparison tool to evaluate annual fees, rankings, boards/exams accepted, placement CTC, and campus facilities side by side.",
+          },
+          {
+            question: "Does ProEduServ charge any brokerage or hidden admission fee?",
+            answer: "No. ProEduServ is a zero-brokerage platform—parents and students pay tuition and hostel fees directly to the institution's official account.",
+          },
+          {
+            question: "Are parent and student reviews moderated before publishing?",
+            answer: "Yes. Every review is verified and moderated by our editorial team to ensure authentic, helpful campus feedback.",
+          },
+          {
+            question: "Can schools or colleges claim and update their official profile?",
+            answer: "Yes, authorized registrars and principals can register via Institution Login and submit official profile, fee, and facility updates for approval.",
+          },
+          {
+            question: "How often are fee structures, cutoffs, and rankings updated?",
+            answer: "Our data verification team updates fee schedules, NIRF ranks, entrance exam cutoffs, and placement statistics ahead of every admission cycle.",
+          },
         ]
   );
 

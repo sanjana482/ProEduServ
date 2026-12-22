@@ -66,6 +66,22 @@ export function buildBoardingSchoolFaqs(school: any): RichFaqItem[] {
       question: `How can parents connect with an admission counsellor for ${fullName}?`,
       answer: `Parents can request a free callback using the ProEduServ Advisory Desk on this page to compare fees, seat availability, and admission dates for ${fullName}.`,
     },
+    {
+      question: `What safety, security, and pastoral care measures are in place at ${fullName}?`,
+      answer: `${fullName} maintains 24/7 campus security, CCTV surveillance in common zones, dedicated housemasters/wardens, and structured student wellness support.`,
+    },
+    {
+      question: `Does ${fullName} offer scholarships, sibling concessions, or financial aid?`,
+      answer: `Select merit scholarships, academic excellence waivers, or sibling fee concessions may be available at ${fullName} subject to annual management policy.`,
+    },
+    {
+      question: `What is the daily routine, weekend schedule, and parent visit policy at ${fullName}?`,
+      answer: `Boarders at ${fullName} follow a balanced schedule of morning PT, classes, afternoon sports, evening supervised prep, and scheduled parent visitation or weekend exeats.`,
+    },
+    {
+      question: `Which documents are required during admission at ${fullName}?`,
+      answer: `Parents typically submit the student's birth certificate, previous 2 years' academic transcripts, transfer certificate (TC), passport-size photos, and medical fitness certificate.`,
+    },
   ];
 
   const existing: RichFaqItem[] = Array.isArray(school?.faqs)
@@ -86,7 +102,7 @@ export function buildBoardingSchoolFaqs(school: any): RichFaqItem[] {
   if (existing.length === 0) return defaults;
   const merged = [...existing];
   for (const d of defaults) {
-    if (merged.length >= 6) break;
+    if (merged.length >= 10) break;
     const key = d.question.slice(0, 28).toLowerCase();
     if (!merged.some((x) => x.question.toLowerCase().includes(key))) {
       merged.push(d);
@@ -157,6 +173,22 @@ export function buildCollegeFaqs(college: any): RichFaqItem[] {
       question: `How can students apply and get free counselling for ${fullName}?`,
       answer: `Use the ProEduServ Advisory Desk or Enquire form on this page to verify eligibility, updated fee schedule, and admission timelines for ${fullName}.`,
     },
+    {
+      question: `Is ${fullName} approved by AICTE, UGC, or accredited by NAAC/NBA?`,
+      answer: `${fullName} adheres to applicable statutory regulatory norms (AICTE/UGC/State University affiliation) with programme-level quality benchmarks and academic audits.`,
+    },
+    {
+      question: `What documents are required for admission and counselling at ${fullName}?`,
+      answer: `Applicants typically need Class 10 & 12 mark sheets, entrance exam scorecard/admit card, transfer/migration certificate, ID proof, and category certificates if applicable.`,
+    },
+    {
+      question: `Are internships, industry projects, and skill certifications part of the curriculum at ${fullName}?`,
+      answer: `Yes, students at ${fullName} participate in mandatory summer internships, live industry projects, hackathons, and career-readiness workshops.`,
+    },
+    {
+      question: `How is campus connectivity and student life at ${fullName}?`,
+      answer: `Located in ${[city, state].filter(Boolean).join(", ") || "a well-connected academic hub"}, ${fullName} offers technical clubs, cultural fests, sports facilities, and convenient transport links.`,
+    },
   ];
 
   const existing: RichFaqItem[] = Array.isArray(college?.faqs)
@@ -177,7 +209,7 @@ export function buildCollegeFaqs(college: any): RichFaqItem[] {
   if (existing.length === 0) return defaults;
   const merged = [...existing];
   for (const d of defaults) {
-    if (merged.length >= 6) break;
+    if (merged.length >= 10) break;
     const key = d.question.slice(0, 28).toLowerCase();
     if (!merged.some((x) => x.question.toLowerCase().includes(key))) {
       merged.push(d);

@@ -297,6 +297,26 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
       answer:
         "Use ProEduServ's free MBA Advisory Desk to match your CAT, XAT, SNAP, or MAH-CET percentile with verified B-Schools and scholarship options.",
     },
+    {
+      question: "What is the average fee range for top MBA and PGDM colleges in India?",
+      answer:
+        "State university B-Schools cost ₹1.5 Lakhs to ₹6 Lakhs total, while premier private PGDM institutes and IIMs range from ₹12 Lakhs to ₹26 Lakhs for the full 2-year programme.",
+    },
+    {
+      question: "What is the typical selection process after CAT/XAT/CMAT scores?",
+      answer:
+        "Shortlisted candidates go through Written Ability Test (WAT) or Group Discussion (GD) followed by Personal Interview (PI) rounds evaluating communication and work experience.",
+    },
+    {
+      question: "Is work experience mandatory for MBA or PGDM admissions?",
+      answer:
+        "No, fresh graduates are eligible for almost all 2-year full-time MBA/PGDM programmes, though 1–3 years of work experience is required for Executive MBA programmes.",
+    },
+    {
+      question: "Are education loans and merit scholarships available at top B-Schools?",
+      answer:
+        "Yes, AICTE/UGC-approved B-Schools offer collateral-free bank education loans and merit-cum-means scholarships for high-percentile entrance scorers.",
+    },
   ];
 
   return (

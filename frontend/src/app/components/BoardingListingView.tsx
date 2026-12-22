@@ -253,6 +253,26 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
       answer:
         "ProEduServ offers zero-brokerage 1-on-1 counselling, transparent fee comparisons across 1,300+ schools, and assistance scheduling verified campus visits.",
     },
+    {
+      question: "Which curricula are available in Indian boarding schools?",
+      answer:
+        "Parents can choose from CBSE, ICSE/ISC, International Baccalaureate (IB), Cambridge IGCSE, and State Board residential curricula depending on university goals.",
+    },
+    {
+      question: "Are medical care, wardens, and 24/7 security provided on boarding campuses?",
+      answer:
+        "Yes, verified boarding schools maintain on-campus infirmaries with qualified nurses/doctors, housemasters/wardens per dormitory, and 24/7 CCTV and gated security.",
+    },
+    {
+      question: "Do boarding schools offer scholarships or sibling fee concessions?",
+      answer:
+        "Many residential schools offer merit-cum-means scholarships, sports scholarships, and sibling concessions ranging from 10% to 50% of annual tuition.",
+    },
+    {
+      question: "What documents are required for boarding school admission?",
+      answer:
+        "Typical documents include the student's birth certificate, last 2 years' report cards, transfer certificate (TC), passport photos, and a medical fitness certificate.",
+    },
   ];
 
   return (

@@ -55,14 +55,35 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
   const { school, approvedReviews } = await fetchSchoolAndReviews(params.slug);
 
   const faqs = school?.name ? buildBoardingSchoolFaqs(school) : [];
-  const lowFee = Number(school?.annual_fee_min_inr || 0) || undefined;
-  const highFee = Number(school?.annual_fee_max_inr || 0) || undefined;
+  const lowFee = Number(school?.annual_fee_min_inr || 0) || 150000;
+  const highFee = Number(school?.annual_fee_max_inr || 0) || Math.max(lowFee, 500000);
   const schoolRating = Number(school?.effective_rating ?? school?.manual_rating ?? school?.rating ?? 4.5) || 4.5;
+  const loc = [school?.city, school?.state].filter(Boolean).join(", ");
+  const schoolDesc = school?.description
+    ? String(school.description).slice(0, 250)
+    : `Explore ${school?.name || "this boarding school"}${loc ? ` in ${loc}` : ""}: curriculum boards, grades, hostel facilities, annual boarding fees, and admissions.`;
 
   return (
     <>
       {school?.name && (
         <JsonLd
+          pageSchema={{
+            type: "WebPage",
+            name: `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities`,
+            url: `/boarding-school/${params.slug}`,
+            description: schoolDesc,
+          }}
+          place={{
+            name: `${school.name}${loc ? `, ${loc}` : ""} Campus`,
+            url: `/boarding-school/${params.slug}`,
+            description: schoolDesc,
+            image: school.cover_image_url || school.logo_url || undefined,
+            streetAddress: school.address || [school.city, school.state, "India"].filter(Boolean).join(", "),
+            addressLocality: school.city || "",
+            addressRegion: school.state || "",
+            postalCode: school.pincode || undefined,
+            hasMap: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([school.name, school.city, school.state].filter(Boolean).join(", "))}`,
+          }}
           breadcrumbs={[
             { name: "Home", url: "/" },
             { name: "Boarding Schools", url: "/boarding-schools" },
@@ -73,16 +94,15 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
             type: "School",
             name: school.name,
             url: `/boarding-school/${params.slug}`,
-            description: school.description ? String(school.description).slice(0, 250) : undefined,
+            description: schoolDesc,
             image: school.cover_image_url || school.logo_url || undefined,
+            streetAddress: school.address || undefined,
             addressLocality: school.city || "",
             addressRegion: school.state || "",
             postalCode: school.pincode || undefined,
             lowPrice: lowFee,
             highPrice: highFee,
-            priceRange: lowFee
-              ? `₹${lowFee.toLocaleString("en-IN")}${highFee && highFee !== lowFee ? ` - ₹${highFee.toLocaleString("en-IN")}` : ""}`
-              : undefined,
+            priceRange: `₹${lowFee.toLocaleString("en-IN")}${highFee !== lowFee ? ` - ₹${highFee.toLocaleString("en-IN")}` : ""}`,
             rating: schoolRating,
             reviewCount: Math.max(Number(school?.reviews_count || 0), approvedReviews.length, 1),
             reviews: approvedReviews.map((r: any) => ({

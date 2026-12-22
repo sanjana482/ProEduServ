@@ -866,6 +866,22 @@ export function StateCategoryListingClient({
             question: `Can parents or students get free admission counselling in ${locationTitle}?`,
             answer: `Yes, ProEduServ Advisors provide free 1-on-1 shortlisting, verified fee breakdowns, and application support in ${locationTitle}.`,
           },
+          {
+            question: `Are scholarships or fee concessions available at ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`,
+            answer: `Yes, many verified institutions in ${locationTitle} offer merit scholarships, government category waivers, or sibling concessions based on eligibility.`,
+          },
+          {
+            question: `How can I compare multiple ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle} side by side?`,
+            answer: `Use ProEduServ's Compare tool to evaluate annual fees, rankings, facilities, and reviews for top ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}.`,
+          },
+          {
+            question: `When do admissions open for ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${stateTitle}?`,
+            answer: `Admissions in ${stateTitle} generally run ahead of each academic cycle; submit an enquiry on any profile to get exact registration deadlines and seat availability.`,
+          },
+          {
+            question: `Are campus visits and parent/student reviews verified on ProEduServ?`,
+            answer: `Yes, ProEduServ coordinates verified campus visits and moderates parent, student, and alumni reviews before publishing.`,
+          },
         ]}
       />
 
@@ -2354,6 +2370,30 @@ export function StateCategoryListingClient({
               {
                 q: `Can I ask a counsellor for help with admissions in ${locationTitle}?`,
                 a: `Yes! Fill out the free counselling form below and our admissions advisors will help you with shortlisting, eligibility checks, and application timelines.`,
+              },
+              {
+                q: `Which top cities in ${stateTitle} have the best ${CAT_TITLE_MAP[activeCategory].toLowerCase()}?`,
+                a: `Major education hubs across ${stateTitle} offer verified residential and day campuses with transparent fee brackets and strong academic outcomes.`,
+              },
+              {
+                q: `Are hostel and residential facilities available in ${locationTitle}?`,
+                a: `Yes, leading institutes in ${locationTitle} provide student hostels, dining halls, medical care, libraries, and sports facilities.`,
+              },
+              {
+                q: `Are scholarships or fee waivers available in ${locationTitle}?`,
+                a: `Yes, many institutes in ${locationTitle} offer merit-based scholarships, government fee waivers, and financial aid subject to eligibility.`,
+              },
+              {
+                q: `How can I compare multiple ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${locationTitle}?`,
+                a: `Use the ProEduServ Compare feature to evaluate tuition fees, rankings, facilities, and verified reviews side by side.`,
+              },
+              {
+                q: `When do admissions open for ${CAT_TITLE_MAP[activeCategory].toLowerCase()} in ${stateTitle}?`,
+                a: `Admissions in ${stateTitle} open ahead of each academic session; enquire on any institute profile to receive exact deadlines and seat status.`,
+              },
+              {
+                q: `Are reviews and fee details on ProEduServ verified?`,
+                a: `Yes, our editorial team cross-checks fee structures against official disclosures and moderates parent and student reviews before publishing.`,
               },
             ].map((fq, idx) => {
               const isOpen = openFaqIdx === idx;

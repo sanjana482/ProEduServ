@@ -189,6 +189,36 @@ export default function HomeAdditionalSections() {
       a: "Initial discovery counseling, category quota guidance, and institutional comparison reports are 100% free for students and parents across all 28 states and union territories.",
       accent: "secondary",
     },
+    {
+      q: "What categories of institutions are listed on ProEduServ?",
+      a: "ProEduServ covers residential Boarding Schools (CBSE, ICSE, IB, IGCSE, State Board), Engineering Colleges (B.Tech/B.E./M.Tech), and Management B-Schools (MBA/PGDM) across India.",
+      accent: "primary",
+    },
+    {
+      q: "How can I compare multiple schools or colleges side by side?",
+      a: "Use our Multi-College & School Comparison tool to evaluate annual fees, rankings, boards/exams accepted, placement CTC, and campus facilities side by side.",
+      accent: "secondary",
+    },
+    {
+      q: "Does ProEduServ charge any brokerage or hidden admission fee?",
+      a: "No. ProEduServ is a zero-brokerage platform—parents and students pay tuition and hostel fees directly to the institution's official account.",
+      accent: "primary",
+    },
+    {
+      q: "Are parent and student reviews moderated before publishing?",
+      a: "Yes. Every review is verified and moderated by our editorial team to ensure authentic, helpful campus feedback.",
+      accent: "secondary",
+    },
+    {
+      q: "Can schools or colleges claim and update their official profile?",
+      a: "Yes, authorized registrars and principals can register via Institution Login and submit official profile, fee, and facility updates for approval.",
+      accent: "primary",
+    },
+    {
+      q: "How often are fee structures, cutoffs, and rankings updated?",
+      a: "Our data verification team updates fee schedules, NIRF ranks, entrance exam cutoffs, and placement statistics ahead of every admission cycle.",
+      accent: "secondary",
+    },
   ];
 
   return (
