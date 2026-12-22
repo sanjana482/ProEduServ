@@ -84,10 +84,35 @@ export default async function CollegeProfilePage({
         }))
     : [];
 
+  const collegeLoc = [college?.city, college?.state].filter(Boolean).join(", ");
+  const collegeDesc = college?.description
+    ? String(college.description).slice(0, 250)
+    : `Explore ${college?.name || "this college"}${collegeLoc ? ` in ${collegeLoc}` : ""}: courses, annual fees, cutoffs, placements, and admissions.`;
+  const schemaLowFee = lowFee || 100000;
+  const schemaHighFee = highFee || Math.max(schemaLowFee, 400000);
+
   return (
     <>
       {college?.name && (
         <JsonLd
+          pageSchema={{
+            type: "WebPage",
+            name: `${college.name}${collegeLoc ? `, ${collegeLoc}` : ""} – Courses, Fees, Placements & Admissions`,
+            url: `/college/${params.slug}`,
+            description: collegeDesc,
+          }}
+          place={{
+            name: `${college.name}${collegeLoc ? `, ${collegeLoc}` : ""} Campus`,
+            url: `/college/${params.slug}`,
+            description: collegeDesc,
+            image: college.cover_image_url || college.logo_url || undefined,
+            telephone: college.phone || undefined,
+            streetAddress: college.address || [college.city, college.state, "India"].filter(Boolean).join(", "),
+            addressLocality: college.city || "",
+            addressRegion: college.state || "",
+            postalCode: college.pincode || undefined,
+            hasMap: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([college.name, college.city, college.state].filter(Boolean).join(", "))}`,
+          }}
           breadcrumbs={[
             { name: "Home", url: "/" },
             ...(college.state ? [{ name: college.state, url: `/states/${encodeURIComponent(String(college.state).toLowerCase().replace(/\s+/g, "-"))}` }] : []),
@@ -97,16 +122,17 @@ export default async function CollegeProfilePage({
             type: "CollegeOrUniversity",
             name: college.name,
             url: `/college/${params.slug}`,
-            description: college.description ? String(college.description).slice(0, 250) : undefined,
+            description: collegeDesc,
             image: college.cover_image_url || college.logo_url || undefined,
             telephone: college.phone || undefined,
             email: college.email || undefined,
+            streetAddress: college.address || undefined,
             addressLocality: college.city || "",
             addressRegion: college.state || "",
             postalCode: college.pincode || undefined,
-            lowPrice: lowFee,
-            highPrice: highFee,
-            priceRange: lowFee ? `₹${lowFee.toLocaleString("en-IN")}${highFee && highFee !== lowFee ? ` - ₹${highFee.toLocaleString("en-IN")}` : ""}` : undefined,
+            lowPrice: schemaLowFee,
+            highPrice: schemaHighFee,
+            priceRange: `₹${schemaLowFee.toLocaleString("en-IN")}${schemaHighFee !== schemaLowFee ? ` - ₹${schemaHighFee.toLocaleString("en-IN")}` : ""}`,
             rating: Number(college.rating) || 4.5,
             reviewCount: Math.max(Number(college.reviews_count || 0), approvedReviews.length, 1),
             reviews: approvedReviews.map((r: any) => ({

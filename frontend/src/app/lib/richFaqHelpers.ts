@@ -11,10 +11,12 @@ export function formatInstituteWithLocation(name: string, city?: any, state?: an
   const n = cleanStr(name) || "Institute";
   const c = cleanStr(city);
   const s = cleanStr(state);
-  const loc = [c, s].filter(Boolean).join(", ");
-  if (!loc) return n;
-  if (n.toLowerCase().includes(loc.toLowerCase())) return n;
-  return `${n}, ${loc}`;
+  const parts = [
+    c && !n.toLowerCase().includes(c.toLowerCase()) ? c : "",
+    s && !n.toLowerCase().includes(s.toLowerCase()) ? s : "",
+  ].filter(Boolean);
+  if (parts.length === 0) return n;
+  return `${n}, ${parts.join(", ")}`;
 }
 
 export function buildBoardingSchoolFaqs(school: any): RichFaqItem[] {

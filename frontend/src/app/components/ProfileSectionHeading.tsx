@@ -25,7 +25,19 @@ export function ProfileSectionHeading({
   rightSlot,
   className = "",
 }: ProfileSectionHeadingProps) {
-  const locationParts = [String(city || "").trim(), String(state || "").trim()].filter(Boolean);
+  const cleanCity = String(city || "").trim();
+  const cleanState = String(state || "").trim();
+  let cleanInstituteName = String(instituteName || "").trim();
+  if (cleanCity) {
+    const escapedCity = cleanCity.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    cleanInstituteName = cleanInstituteName.replace(new RegExp(`[,\\-–\\s]+${escapedCity}\\s*$`, "i"), "").trim();
+  }
+  const hasCityInName = cleanCity ? cleanInstituteName.toLowerCase().includes(cleanCity.toLowerCase()) : false;
+  const hasStateInName = cleanState ? cleanInstituteName.toLowerCase().includes(cleanState.toLowerCase()) : false;
+  const locationParts = [
+    hasCityInName ? "" : cleanCity,
+    hasStateInName ? "" : cleanState,
+  ].filter(Boolean);
   const locationText = locationParts.join(", ");
 
   return (
@@ -38,10 +50,10 @@ export function ProfileSectionHeading({
         )}
         <h2 className="border-l-4 border-[#fc6a1f] pl-3.5 font-serif text-2xl sm:text-[28px] lg:text-[30px] font-bold leading-snug tracking-tight text-[#35115c]">
           <span>{title}</span>
-          {!hideName && instituteName && (
+          {!hideName && cleanInstituteName && (
             <>
               <span className="text-[#1e1230] font-bold">
-                {title.trim().toLowerCase() === "about" ? ` ${instituteName}` : ` of ${instituteName}`}
+                {title.trim().toLowerCase() === "about" ? ` ${cleanInstituteName}` : ` of ${cleanInstituteName}`}
               </span>
               {locationText && (
                 <>

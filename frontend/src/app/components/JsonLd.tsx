@@ -244,12 +244,13 @@ export default function JsonLd({
       address: addr,
     };
     if (organization.lowPrice || organization.highPrice) {
-      orgSchema.makesOffer = {
+      const feeOffer = {
         "@type": "Offer",
-        name: "Annual Tuition & Residential Fee",
+        name: `${organization.name} — Annual Fee Structure`,
         url: orgUrl,
         priceCurrency: "INR",
         availability: "https://schema.org/InStock",
+        price: organization.lowPrice || organization.highPrice,
         priceSpecification: {
           "@type": "PriceSpecification",
           priceCurrency: "INR",
@@ -257,6 +258,16 @@ export default function JsonLd({
           ...(organization.highPrice ? { maxPrice: organization.highPrice } : {}),
         },
       };
+      orgSchema.makesOffer = feeOffer;
+      schemas.push({
+        "@context": "https://schema.org",
+        ...feeOffer,
+        offeredBy: {
+          "@type": organization.type || "EducationalOrganization",
+          name: organization.name,
+          url: orgUrl,
+        },
+      });
     }
     if (organization.rating) {
       orgSchema.aggregateRating = {
@@ -364,6 +375,16 @@ export default function JsonLd({
             postalCode: item.postalCode || "000000",
             addressCountry: "IN",
           },
+          ...(item.priceRange
+            ? {
+                makesOffer: {
+                  "@type": "Offer",
+                  name: "Annual Fee",
+                  priceCurrency: "INR",
+                  description: item.priceRange,
+                },
+              }
+            : {}),
           ...(item.rating
             ? {
                 aggregateRating: {
