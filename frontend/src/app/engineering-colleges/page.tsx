@@ -5,7 +5,7 @@ import { fetchInitialListingData } from "../lib/api";
 import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
-  title: "Top Engineering Colleges in India (2026–2027) - B.Tech Cutoffs, NIRF & Placements",
+  title: "Top Engineering Colleges in India (2027–2028) - B.Tech Cutoffs, NIRF & Placements",
   description:
     "Compare top engineering colleges in India including IITs, NITs, and premier Autonomous institutions. Filter by CSE, AI & Data Science branches, JEE Main cutoffs, and verified placement packages.",
   keywords: [

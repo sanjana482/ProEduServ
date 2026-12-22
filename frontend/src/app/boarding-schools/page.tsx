@@ -5,7 +5,7 @@ import { fetchInitialListingData } from "../lib/api";
 import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
-  title: "Top Boarding Schools in India (2026–2027) - Fees, Rankings & Admissions",
+  title: "Top Boarding Schools in India (2027–2028) - Fees, Rankings & Admissions",
   description:
     "Explore premier boarding schools in India across Dehradun, Mussoorie, Ajmer, Ooty, Pune, and Shimla. Compare CBSE, ICSE, IB, Cambridge boards, fees, and entrance cutoffs.",
   keywords: [
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     canonical: "https://www.proeduserv.com/boarding-schools",
   },
   openGraph: {
-    title: "Top Boarding Schools in India (2026–2027) | ProEduServ",
+    title: "Top Boarding Schools in India (2027–2028) | ProEduServ",
     description:
       "Curated list of premier residential academies in India. Compare fees, verified reviews, pastoral care, and sports infrastructure.",
     url: "https://www.proeduserv.com/boarding-schools",

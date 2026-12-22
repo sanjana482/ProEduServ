@@ -896,7 +896,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
             {/* SEO Content & FAQ Section */}
             <section className="mt-12 bg-surface-container-low rounded-3xl p-6 sm:p-8 border border-primary-container/10">
               <h2 className="font-serif text-2xl font-bold text-primary mb-3">
-                Engineering Admissions Guide 2026-2027: Branches, Exams &amp; Cutoffs
+                Engineering Admissions Guide 2027-2028: Branches, Exams &amp; Cutoffs
               </h2>
               <div className="text-xs sm:text-sm text-on-surface-variant space-y-3 leading-relaxed">
                 <p>

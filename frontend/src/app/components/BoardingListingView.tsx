@@ -247,7 +247,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
 
   const faqs = [
     {
-      question: "Which are the best boarding schools in India for 2026-2027 admissions?",
+      question: "Which are the best boarding schools in India for 2027-2028 admissions?",
       answer:
         "India's top boarding schools include The Doon School (Dehradun), Mayo College (Ajmer), Woodstock School (Mussoorie), Welham Girls' School (Dehradun), and The Lawrence School (Sanawar). They offer world-class IB, Cambridge IGCSE, and CBSE curricula with extensive sports and pastoral care.",
     },
@@ -326,7 +326,7 @@ export default function BoardingListingView({ initialInstitutions }: BoardingLis
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-primary tracking-tight leading-tight">
-              Top Boarding Schools in India (2026–2027)
+              Top Boarding Schools in India (2027–2028)
             </h1>
             <p className="mt-3 text-sm sm:text-base text-on-surface-variant leading-relaxed">
               Discover and compare accredited premier residential academies across Dehradun, Mussoorie, Ajmer, Ooty, Pune, and Shimla. Filter by CBSE, ICSE, IB, Cambridge boards, gender exclusivity, and verified boarding fee structures.

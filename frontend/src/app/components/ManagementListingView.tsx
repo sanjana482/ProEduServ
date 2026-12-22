@@ -283,7 +283,7 @@ export default function ManagementListingView({ initialInstitutions }: Managemen
 
   const faqs = [
     {
-      question: "Which are the best MBA / PGDM colleges in India for 2026-2027?",
+      question: "Which are the best MBA / PGDM colleges in India for 2027-2028?",
       answer:
         "India's premier management colleges include IIM Ahmedabad, IIM Bangalore, SIBM Pune, SPJIMR Mumbai, and JBIMS Mumbai. They are renowned for audited average placement packages surpassing ₹25 LPA to ₹33 LPA and stellar corporate alumni networks.",
     },

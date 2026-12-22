@@ -5,7 +5,7 @@ import { fetchInitialListingData } from "../lib/api";
 import { StateCategoryListingClient } from "../components/StateCategoryListingClient";
 
 export const metadata: Metadata = {
-  title: "Top Management Colleges in India (2026–2027) - MBA / PGDM Fees & Placements",
+  title: "Top Management Colleges in India (2027–2028) - MBA / PGDM Fees & Placements",
   description:
     "Explore top MBA & PGDM colleges in India. Compare IIMs, premier Autonomous B-Schools, CAT/SNAP cutoffs, Finance & Marketing specializations, and audited placement CTC reports.",
   keywords: [
