@@ -1,6 +1,17 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+const INDIAN_STATE_SLUGS = new Set([
+  "andhra-pradesh", "arunachal-pradesh", "assam", "bihar", "chandigarh",
+  "chhattisgarh", "dadra-and-nagar-haveli", "daman-and-diu", "delhi", "delhi-ncr",
+  "goa", "gujarat", "haryana", "himachal-pradesh", "jammu-and-kashmir",
+  "jharkhand", "karnataka", "kerala", "ladakh", "lakshadweep",
+  "madhya-pradesh", "maharashtra", "manipur", "meghalaya", "mizoram",
+  "nagaland", "odisha", "puducherry", "punjab", "rajasthan",
+  "sikkim", "tamil-nadu", "telangana", "tripura", "uttar-pradesh",
+  "uttarakhand", "west-bengal",
+]);
+
 const LEGACY_PREFIXES: Array<[string, "boarding" | "engineering" | "management", "city" | "state"]> = [
   ["/boarding-school-in-", "boarding", "city"],
   ["/engineering-college-in-", "engineering", "city"],
@@ -31,9 +42,14 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  for (const [prefix, category, scope] of LEGACY_PREFIXES) {
+  for (const [prefix, category, defaultScope] of LEGACY_PREFIXES) {
     if (pl.startsWith(prefix) && p.length > prefix.length) {
       const slugPart = p.slice(prefix.length);
+      const slugLower = slugPart.toLowerCase();
+      const scope =
+        defaultScope === "city" && INDIAN_STATE_SLUGS.has(slugLower)
+          ? "state"
+          : defaultScope;
       const url = req.nextUrl.clone();
       url.pathname = `/legacy-listing/${category}/${scope}/${encodeURIComponent(slugPart)}`;
       url.searchParams.set("legacyPath", p);
