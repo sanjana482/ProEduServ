@@ -285,7 +285,7 @@ export function AqBoardingSchoolProfileClient({
   const [showFullDesc, setShowFullDesc] = useState(false);
   const [viewCount, setViewCount] = useState<number>(initialSchool?.effective_views || initialSchool?.view_count || 0);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [feeSession, setFeeSession] = useState<"2026-27" | "2027-28">("2026-27");
+  const [feeSession, setFeeSession] = useState<"2026-27" | "2027-28">("2027-28");
   const [showAllClasses, setShowAllClasses] = useState(false);
   const [expandedClass, setExpandedClass] = useState<string | null>(null);
   const [lightboxImg, setLightboxImg] = useState<{ src: string; caption?: string } | null>(null);
@@ -1306,7 +1306,7 @@ export function AqBoardingSchoolProfileClient({
 
           <section id="sec-admissions" className="scroll-mt-36 bg-white rounded-3xl border border-purple-100 p-6 sm:p-9 shadow-sm">
             <ProfileSectionHeading
-              eyebrow="Session 2026-27 & 2027-28"
+              eyebrow="Session 2027-28"
               title="Admission Process & Required Documents"
               instituteName={displayName}
               city={cleanVal(data.city)}

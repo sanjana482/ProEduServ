@@ -1900,6 +1900,19 @@ export function deepMergeCms<T>(base: T, override: any): T {
       }
       out.faq.items = mergedFaqs;
     }
+    for (const htmlKey of ["listingIntroHtml", "listingHighlightsBelowHtml"] as const) {
+      if (out[htmlKey] && typeof out[htmlKey] === "object") {
+        for (const catKey of ["boarding", "engineering", "management"] as const) {
+          if (typeof out[htmlKey][catKey] === "string") {
+            out[htmlKey][catKey] = out[htmlKey][catKey]
+              .replace(/2026-2027/g, "2027-2028")
+              .replace(/2026–2027/g, "2027–2028")
+              .replace(/2026-27/g, "2027-28")
+              .replace(/2026–27/g, "2027–28");
+          }
+        }
+      }
+    }
     return out;
   }
   return override as T;
