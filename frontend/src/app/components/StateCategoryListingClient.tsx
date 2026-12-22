@@ -1700,9 +1700,17 @@ export function StateCategoryListingClient({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-primary-container/10">
               <div>
                 <h2 className="font-serif text-xl sm:text-2xl text-primary font-bold">
-                  {loading && displayTotalCount === 0
-                    ? `Loading Verified Institutes in ${locationTitle}...`
-                    : `${displayTotalCount.toLocaleString("en-IN")} Verified Institutes in ${locationTitle}`}
+                  {(() => {
+                    const catLabel =
+                      activeCategory === "boarding"
+                        ? "Boarding Schools"
+                        : activeCategory === "management"
+                        ? "Management Colleges"
+                        : "Engineering Colleges";
+                    return loading && displayTotalCount === 0
+                      ? `Loading Verified ${catLabel} in ${locationTitle}...`
+                      : `${displayTotalCount.toLocaleString("en-IN")} Verified ${catLabel} in ${locationTitle}`;
+                  })()}
                 </h2>
                 <p className="text-xs text-on-surface-variant mt-0.5">
                   {selectedCities.length > 0 ? `Filtered by: ${selectedCities.join(", ")}` : `All cities across ${stateTitle}`}

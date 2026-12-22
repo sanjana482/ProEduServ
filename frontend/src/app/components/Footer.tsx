@@ -7,10 +7,34 @@ import { useHomepageCms } from "../lib/useHomepageCms";
 import { BOARDING_EXPLORER_FOOTER_COLUMN, DEFAULT_CATEGORY_HELPLINES, styleToCss } from "../lib/homepageCms";
 import { toTelHref } from "../lib/editorialPlaceholders";
 
+const FOOTER_ALL_STATES = [
+  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chandigarh",
+  "Chhattisgarh", "Delhi NCR", "Goa", "Gujarat", "Haryana",
+  "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka", "Kerala",
+  "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram",
+  "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan",
+  "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh",
+  "Uttarakhand", "West Bengal",
+];
+
+const FOOTER_TOP_CITIES = [
+  "Dehradun", "Mussoorie", "Ooty", "Shimla", "Ajmer", "Panchgani", "Nainital", "Mount Abu",
+  "Mumbai", "Pune", "Bangalore", "Delhi", "Chennai", "Hyderabad", "Kolkata", "Ahmedabad",
+  "Jaipur", "Chandigarh", "Lucknow", "Indore", "Bhopal", "Nagpur", "Coimbatore", "Kochi",
+  "Noida", "Gurugram", "Patna", "Bhubaneswar", "Guwahati", "Visakhapatnam",
+];
+
+function slugifyLoc(v: string) {
+  return v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
 export default function Footer() {
   const { cms, contact } = useHomepageCms();
   const f = cms.footer;
   const [openRows, setOpenRows] = useState<Record<number, boolean>>({});
+  const [moreModalCat, setMoreModalCat] = useState<null | { key: "boarding" | "engineering" | "management"; title: string }>(null);
+  const [moreScope, setMoreScope] = useState<"state" | "city">("state");
+  const [moreSearch, setMoreSearch] = useState("");
 
   if (f?.style?.visible === false) return null;
 
@@ -202,7 +226,17 @@ export default function Footer() {
             const lgColsClass = displayCols.length >= 6 ? "lg:grid-cols-6" : "lg:grid-cols-5";
             return (
           <div className={`lg:col-span-8 grid grid-cols-2 sm:grid-cols-3 ${lgColsClass} gap-5 pt-2`}>
-            {displayCols.map((col, cIdx) => (
+            {displayCols.map((col, cIdx) => {
+              const tLow = (col.title || "").toLowerCase();
+              const moreCat: null | { key: "boarding" | "engineering" | "management"; title: string } =
+                tLow.includes("state & city")
+                  ? tLow.includes("management") || tLow.includes("mba")
+                    ? { key: "management", title: col.title }
+                    : tLow.includes("engineering")
+                    ? { key: "engineering", title: col.title }
+                    : { key: "boarding", title: col.title }
+                  : null;
+              return (
               <div key={cIdx} className="flex flex-col gap-2.5">
                 <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-2 border-b border-purple-900/60 pb-2">
                   {col.title}
@@ -213,9 +247,25 @@ export default function Footer() {
                       <Link href={lk.url || "/"} className="block">{lk.label}</Link>
                     </li>
                   ))}
+                  {moreCat && (
+                    <li className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreModalCat(moreCat);
+                          setMoreScope("state");
+                          setMoreSearch("");
+                        }}
+                        className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-bold text-xs cursor-pointer transition"
+                      >
+                        <span>+ More States &amp; Cities</span>
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </div>
-            ))}
+              );
+            })}
           </div>
             );
           })()}
@@ -250,6 +300,102 @@ export default function Footer() {
           </div>
         </div>
       </div>
+
+      {moreModalCat && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setMoreModalCat(null)}
+        >
+          <div
+            className="bg-white text-slate-900 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-purple-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 bg-[#2b0952] text-white flex items-center justify-between gap-3">
+              <div>
+                <h3 className="font-serif text-lg sm:text-xl font-bold">{moreModalCat.title}</h3>
+                <p className="text-xs text-purple-200 mt-0.5">Select any State or City to explore verified listings</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMoreModalCat(null)}
+                aria-label="Close directory"
+                className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="px-6 pt-4 pb-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMoreScope("state")}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                    moreScope === "state"
+                      ? "bg-[#fc6a1f] text-white shadow-xs"
+                      : "bg-white text-[#2b0952] border border-purple-200 hover:bg-purple-50"
+                  }`}
+                >
+                  All States ({FOOTER_ALL_STATES.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMoreScope("city")}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                    moreScope === "city"
+                      ? "bg-[#fc6a1f] text-white shadow-xs"
+                      : "bg-white text-[#2b0952] border border-purple-200 hover:bg-purple-50"
+                  }`}
+                >
+                  Major Cities ({FOOTER_TOP_CITIES.length})
+                </button>
+              </div>
+              <input
+                type="text"
+                value={moreSearch}
+                onChange={(e) => setMoreSearch(e.target.value)}
+                placeholder={`Search ${moreScope}...`}
+                className="rounded-xl border border-purple-200 bg-white px-3 py-1.5 text-xs w-full sm:w-56 outline-none focus:border-[#430d6e]"
+              />
+            </div>
+            <div className="p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              {(moreScope === "state" ? FOOTER_ALL_STATES : FOOTER_TOP_CITIES)
+                .filter((name) => name.toLowerCase().includes(moreSearch.trim().toLowerCase()))
+                .map((name) => {
+                  const slug = slugifyLoc(name);
+                  const prefix =
+                    moreModalCat.key === "boarding"
+                      ? moreScope === "state"
+                        ? "/boarding-school-available-in-"
+                        : "/boarding-school-in-"
+                      : moreModalCat.key === "management"
+                      ? moreScope === "state"
+                        ? "/management-college-available-in-"
+                        : "/management-college-in-"
+                      : moreScope === "state"
+                      ? "/engineering-college-available-in-"
+                      : "/engineering-college-in-";
+                  const suffix =
+                    moreModalCat.key === "boarding"
+                      ? "Boarding Schools"
+                      : moreModalCat.key === "management"
+                      ? "MBA Colleges"
+                      : "Engineering";
+                  return (
+                    <Link
+                      key={name}
+                      href={`${prefix}${slug}`}
+                      onClick={() => setMoreModalCat(null)}
+                      className="rounded-xl border border-purple-100 bg-purple-50/40 hover:bg-[#430d6e] hover:text-white px-3 py-2.5 font-semibold text-[#2b0952] transition truncate"
+                      title={`${name} ${suffix}`}
+                    >
+                      {name} {suffix}
+                    </Link>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 }

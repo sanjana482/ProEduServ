@@ -213,13 +213,16 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
     ? "management"
     : "engineering";
 
-  const examCats = cms.examExplorer?.categories || [];
-  const [selectedExamCatKey, setSelectedExamCatKey] = useState<string>(mode);
+  const rawExamCats = cms.examExplorer?.categories || [];
+  const examOrder: Record<string, number> = { boarding: 0, engineering: 1, management: 2 };
+  const examCats = [...rawExamCats].sort(
+    (a, b) => (examOrder[a.key] ?? 9) - (examOrder[b.key] ?? 9)
+  );
+  const [selectedExamCatKey, setSelectedExamCatKey] = useState<string>("boarding");
   const [branchCat, setBranchCat] = useState<"boarding" | "engineering" | "management">(mode);
   const [feeCat, setFeeCat] = useState<"boarding" | "engineering" | "management">(mode);
 
   useEffect(() => {
-    setSelectedExamCatKey(mode);
     setBranchCat(mode);
     setFeeCat(mode);
   }, [mode]);

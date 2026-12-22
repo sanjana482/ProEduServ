@@ -1,5 +1,5 @@
-import Link from "next/link";
 import JsonLd from "../components/JsonLd";
+import { StatesDirectoryClient } from "../components/StatesDirectoryClient";
 
 export default function StatesDirectoryPage() {
   const states = [
@@ -49,30 +49,7 @@ export default function StatesDirectoryPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-        {states.map((st) => (
-          <Link
-            key={st.slug}
-            href={`/states/${st.slug}`}
-            className="group bg-surface-container-lowest p-6 rounded-[22px] shadow-sm hover:shadow-lg transition-all border border-primary-container/10 flex flex-col justify-between h-48 hover:-translate-y-1"
-          >
-            <div className="flex justify-between items-start">
-              <h2 className="font-serif text-xl font-bold text-primary group-hover:text-secondary transition-colors">
-                {st.name}
-              </h2>
-              <span className="material-symbols-outlined text-secondary text-lg group-hover:translate-x-1 transition-transform">
-                arrow_forward
-              </span>
-            </div>
-            <div>
-              <span className="inline-block px-3 py-1 bg-surface-container rounded-lg text-primary text-xs font-bold">
-                {st.count}
-              </span>
-              <p className="text-xs text-on-surface-variant mt-2 font-medium">{st.hubs}</p>
-            </div>
-          </Link>
-        ))}
-      </div>
+      <StatesDirectoryClient states={states} />
     </div>
   );
 }
