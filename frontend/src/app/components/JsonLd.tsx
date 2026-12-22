@@ -35,6 +35,7 @@ interface OrganizationSchema {
   email?: string;
   addressLocality?: string;
   addressRegion?: string;
+  streetAddress?: string;
   postalCode?: string;
   priceRange?: string;
   lowPrice?: number;
@@ -52,6 +53,10 @@ interface WebsiteSchema {
   logo?: string;
   telephone?: string;
   email?: string;
+  streetAddress?: string;
+  addressLocality?: string;
+  addressRegion?: string;
+  postalCode?: string;
 }
 
 interface PageSchema {
@@ -77,6 +82,8 @@ interface JsonLdProps {
     priceRange?: string;
     addressLocality?: string;
     addressRegion?: string;
+    streetAddress?: string;
+    postalCode?: string;
   }[];
   faqs?: FaqItem[];
 }
@@ -121,9 +128,18 @@ export default function JsonLd({
       name: website.name || "ProEduServ",
       url: siteUrl,
       ...(website.description ? { description: website.description } : {}),
-      ...(website.logo ? { logo: absUrl(website.logo) } : {}),
+      logo: absUrl(website.logo || "/logo.png"),
+      image: absUrl(website.logo || "/logo.png"),
       ...(website.telephone ? { telephone: website.telephone } : {}),
       ...(website.email ? { email: website.email } : {}),
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: website.streetAddress || "ProEduServ Education Network, India",
+        addressLocality: website.addressLocality || "Mumbai",
+        addressRegion: website.addressRegion || "Maharashtra",
+        postalCode: website.postalCode || "400001",
+        addressCountry: "IN",
+      },
       areaServed: "IN",
     });
   }
@@ -160,11 +176,15 @@ export default function JsonLd({
     const orgImg = organization.image ? absUrl(organization.image) : undefined;
     const addr: any = {
       "@type": "PostalAddress",
+      streetAddress:
+        organization.streetAddress ||
+        [organization.addressLocality, organization.addressRegion, "India"].filter(Boolean).join(", ") ||
+        "India",
+      postalCode: organization.postalCode || "000000",
       addressCountry: "IN",
     };
     if (organization.addressLocality) addr.addressLocality = organization.addressLocality;
     if (organization.addressRegion) addr.addressRegion = organization.addressRegion;
-    if (organization.postalCode) addr.postalCode = organization.postalCode;
 
     const orgSchema: any = {
       "@context": "https://schema.org",
@@ -284,11 +304,16 @@ export default function JsonLd({
           name: item.name,
           url: absUrl(item.url),
           description: item.description,
-          ...(item.image ? { image: absUrl(item.image) } : {}),
+          image: item.image ? absUrl(item.image) : absUrl("/logo.png"),
           address: {
             "@type": "PostalAddress",
+            streetAddress:
+              item.streetAddress ||
+              [item.addressLocality, item.addressRegion, "India"].filter(Boolean).join(", ") ||
+              "India",
             ...(item.addressLocality ? { addressLocality: item.addressLocality } : {}),
             ...(item.addressRegion ? { addressRegion: item.addressRegion } : {}),
+            postalCode: item.postalCode || "000000",
             addressCountry: "IN",
           },
           ...(item.rating
