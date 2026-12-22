@@ -1011,7 +1011,7 @@ export function StateCategoryListingClient({
 
           <div className="inline-flex items-center gap-2.5 border border-white/20 bg-white/5 backdrop-blur-sm px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.1em] text-[#ffa66b]">
             <span className="w-1.5 h-1.5 rounded-full bg-[#ff7a2f] animate-ping" />
-            <span>{isAllIndia ? `${locationTitle} • Verified Institutions & Admissions 2026-27` : stateMeta.regionTag}</span>
+            <span>{isAllIndia ? `${locationTitle} • Admissions 2026-27` : stateMeta.regionTag}</span>
           </div>
 
           <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl lg:text-[68px] text-white font-extrabold tracking-tight leading-[1.04] mt-2 animate-fade-in-up">
@@ -1708,8 +1708,8 @@ export function StateCategoryListingClient({
                         ? "Management Colleges"
                         : "Engineering Colleges";
                     return loading && displayTotalCount === 0
-                      ? `Loading Verified ${catLabel} in ${locationTitle}...`
-                      : `${displayTotalCount.toLocaleString("en-IN")} Verified ${catLabel} in ${locationTitle}`;
+                      ? `Loading ${catLabel} in ${locationTitle}...`
+                      : `${displayTotalCount.toLocaleString("en-IN")} ${catLabel} in ${locationTitle}`;
                   })()}
                 </h2>
                 <p className="text-xs text-on-surface-variant mt-0.5">
@@ -2041,7 +2041,7 @@ export function StateCategoryListingClient({
                   })
               : [
                   {
-                    label: `Verified ${CAT_TITLE_MAP[activeCategory]}`,
+                    label: CAT_TITLE_MAP[activeCategory],
                     value: `${displayTotalCount.toLocaleString("en-IN")} Campuses`,
                     icon: "verified",
                   },
@@ -2136,7 +2136,7 @@ export function StateCategoryListingClient({
                           {[inst.city, inst.state].filter(Boolean).join(", ")}
                         </td>
                         <td className="py-3 px-4 text-slate-700">
-                          {inst.boardingDetails?.board || inst.instituteType || "Verified"}
+                          {inst.boardingDetails?.board || inst.instituteType || "Institute"}
                         </td>
                         <td className="py-3 px-4 text-right font-semibold text-[#35115c] tabular-nums">
                           {feeVal && feeVal > 0
