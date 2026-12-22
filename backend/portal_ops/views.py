@@ -1355,6 +1355,17 @@ def superadmin_redirects(request, rule_id=None):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def public_redirects(request):
+    rules = list(
+        RedirectRule.objects.filter(is_active=True).values(
+            "source_path", "target_url", "status_code"
+        )
+    )
+    return Response({"results": rules})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def public_site_config(request):
     ensure_defaults()
     # PES_UNIFIED_CATEGORY_CONTACTS_V15

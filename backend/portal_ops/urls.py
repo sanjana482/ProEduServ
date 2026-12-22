@@ -70,6 +70,7 @@ urlpatterns = [
     path("notifications/<int:notif_id>/", views.notifications_api),
     path("popup/", views.entry_popup_api),
     path("site-config/", views.public_site_config),
+    path("redirects/", views.public_redirects),
     path("recommendations/", views.recommendations_api),
     path("portal/enquiries/", views.portal_enquiries_create),
     path("portal/cookie-consent/", views.portal_cookie_consent),

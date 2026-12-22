@@ -21,10 +21,52 @@ const LEGACY_PREFIXES: Array<[string, "boarding" | "engineering" | "management",
   ["/management-college-available-in-", "management", "state"],
 ];
 
-export function middleware(req: NextRequest) {
+const REDIRECT_CACHE_TTL_MS = 30_000;
+let cachedRedirects: { rules: Array<{ source_path: string; target_url: string; status_code?: number }>; ts: number } | null = null;
+
+async function getDynamicRedirects() {
+  const now = Date.now();
+  if (cachedRedirects && now - cachedRedirects.ts < REDIRECT_CACHE_TTL_MS) {
+    return cachedRedirects.rules;
+  }
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8003/api").replace(/\/+$/, "");
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1500);
+    const res = await fetch(`${apiBase}/redirects/`, { cache: "no-store", signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      const rules = Array.isArray(data?.results) ? data.results : [];
+      cachedRedirects = { rules, ts: now };
+      return rules;
+    }
+  } catch {
+    // ignore timeout/network error and keep serving site
+  }
+  return cachedRedirects?.rules || [];
+}
+
+export async function middleware(req: NextRequest) {
   const rawPathname = req.nextUrl.pathname || "/";
   const p = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname;
   const pl = p.toLowerCase();
+  const fullWithQuery = `${pl}${req.nextUrl.search || ""}`.toLowerCase();
+
+  // Execute Super Admin 301/302 Redirect Rules (excluding admin/login pages)
+  if (!pl.startsWith("/super-admin") && !pl.startsWith("/login")) {
+    const rules = await getDynamicRedirects();
+    for (const r of rules) {
+      const src = String(r.source_path || "").trim().toLowerCase();
+      if (!src) continue;
+      const srcNoTrail = src.length > 1 ? src.replace(/\/+$/, "") : src;
+      if (fullWithQuery === src || fullWithQuery === srcNoTrail || pl === srcNoTrail) {
+        const dest = String(r.target_url || "/").trim() || "/";
+        const code = r.status_code === 302 ? 302 : 301;
+        return NextResponse.redirect(new URL(dest, req.url), code);
+      }
+    }
+  }
 
   // Board x State / City boarding school listings (e.g. /cbse/boarding-school-available-in-arunachal-pradesh)
   const boardMatch = pl.match(/^\/(cbse|ib|icse|igcse|state-board)\/(boarding-school-available-in-|boarding-school-in-)(.+)$/);
