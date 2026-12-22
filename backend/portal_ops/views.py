@@ -1600,6 +1600,34 @@ def superadmin_upload_media(request):
     return Response({"url": f"{media_url}/cms/{fname}"}, status=201)
 
 
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_showcase_clear(request):
+    """Bulk remove or clear all items from Featured, Top Ranked, or Recommended showcase."""
+    from sections.models import FeaturedInstitution, RecommendedInstitution, TransparentRanking
+
+    denied = _require_admin_perm(request, "cms", "edit")
+    if denied:
+        return denied
+
+    target = str((request.data or {}).get("target") or request.GET.get("target") or "featured").strip().lower()
+    ids = (request.data or {}).get("ids")
+    model_map = {
+        "featured": FeaturedInstitution,
+        "rankings": TransparentRanking,
+        "recommended": RecommendedInstitution,
+    }
+    model = model_map.get(target)
+    if not model:
+        return Response({"error": "Invalid showcase target."}, status=400)
+
+    qs = model.objects.all()
+    if isinstance(ids, list) and len(ids) > 0:
+        qs = qs.filter(id__in=ids)
+    deleted_count, _ = qs.delete()
+    return Response({"ok": True, "target": target, "deleted": deleted_count})
+
+
 @api_view(["GET", "POST", "DELETE"])
 @permission_classes([IsAuthenticated])
 def superadmin_master_data(request, item_id=None):

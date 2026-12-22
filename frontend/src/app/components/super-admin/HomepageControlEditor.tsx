@@ -405,16 +405,32 @@ const InstitutionPickerBlock: React.FC<{
               />
               <span>Select All ({items.length})</span>
             </label>
-            {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleRemoveSelected}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Selected ({selectedIds.length})</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleRemoveSelected}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-700 px-3 py-1.5 text-[11px] font-bold text-white cursor-pointer"
+                onClick={() => {
+                  if (window.confirm(`Clear all ${items.length} picked institutions?`)) {
+                    onChange([]);
+                    setSelectedIds([]);
+                    setExpandedIdx(null);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white hover:bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-700 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>Remove Selected ({selectedIds.length})</span>
+                <span>Clear All ({items.length})</span>
               </button>
-            )}
+            </div>
           </div>
           {items.map((item, idx) => (
             <div
@@ -895,6 +911,17 @@ export const HomepageControlEditor: React.FC<{ onNotify: (msg: string) => void }
             </select>
           </div>
           <InstitutionPickerBlock items={data.featured.items} onChange={(items) => setData({ ...data, featured: { ...data.featured, mode: items.length > 0 ? ("manual" as const) : data.featured.mode, items } })} />
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveAll(data, "Featured Institutions")}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#430d6e] hover:bg-[#35115c] text-white font-bold px-4 py-2 text-xs shadow-sm cursor-pointer disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{saving ? "Saving..." : "Save & Publish Featured"}</span>
+            </button>
+          </div>
         </div>
       )}
 

@@ -159,6 +159,7 @@ export const SuperAdminDashboard: React.FC = () => {
   const [showcaseOptions, setShowcaseOptions] = useState<any[]>([]);
   const [showcaseOptionsLoading, setShowcaseOptionsLoading] = useState(false);
   const [showcaseItems, setShowcaseItems] = useState<any[]>([]);
+  const [selectedShowcaseIds, setSelectedShowcaseIds] = useState<number[]>([]);
   const [showcaseSaving, setShowcaseSaving] = useState(false);
 
   // Per-institution SEO editor
@@ -513,8 +514,10 @@ export const SuperAdminDashboard: React.FC = () => {
     try {
       const res = await api.get(`/sections/${target}/?page_size=200`);
       setShowcaseItems(res.data?.results || res.data || []);
+      setSelectedShowcaseIds([]);
     } catch {
       setShowcaseItems([]);
+      setSelectedShowcaseIds([]);
     }
   };
 
@@ -565,6 +568,26 @@ export const SuperAdminDashboard: React.FC = () => {
       await Promise.all([loadShowcaseItems(), loadAll()]);
     } catch (err: any) {
       setMsg(`⚠️ Could not remove: ${apiErrorText(err)}`);
+    }
+  };
+
+  const handleBulkClearShowcase = async (ids?: number[]) => {
+    const label = showcaseTarget === 'rankings' ? 'Top Ranked' : showcaseTarget;
+    if (!ids?.length && !window.confirm(`Remove ALL items from ${label}? You can re-add your chosen institutions anytime.`)) {
+      return;
+    }
+    setShowcaseSaving(true);
+    try {
+      const res = await api.post('/superadmin/showcase-clear/', {
+        target: showcaseTarget,
+        ...(ids && ids.length > 0 ? { ids } : {}),
+      });
+      setMsg(`✅ Removed ${res.data?.deleted ?? ''} item(s) from ${label}.`);
+      await Promise.all([loadShowcaseItems(), loadAll()]);
+    } catch (err: any) {
+      setMsg(`⚠️ Could not clear ${label}: ${apiErrorText(err)}`);
+    } finally {
+      setShowcaseSaving(false);
     }
   };
 
@@ -1023,19 +1046,69 @@ export const SuperAdminDashboard: React.FC = () => {
             </form>
 
             <div className="space-y-2">
-              {showcaseItems.length === 0 && (
+              {showcaseItems.length === 0 ? (
                 <p className="text-sm text-slate-500">Nothing added to this showcase yet.</p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/50 px-3 py-2 text-xs">
+                  <label className="inline-flex items-center gap-2 font-bold text-primary cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showcaseItems.length > 0 && selectedShowcaseIds.length === showcaseItems.length}
+                      onChange={() =>
+                        setSelectedShowcaseIds(
+                          selectedShowcaseIds.length === showcaseItems.length
+                            ? []
+                            : showcaseItems.map((it: any) => it.id)
+                        )
+                      }
+                      className="h-4 w-4 accent-primary cursor-pointer"
+                    />
+                    <span>Select All ({showcaseItems.length})</span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedShowcaseIds.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={showcaseSaving}
+                        onClick={() => handleBulkClearShowcase(selectedShowcaseIds)}
+                        className="rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        Remove Selected ({selectedShowcaseIds.length})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={showcaseSaving}
+                      onClick={() => handleBulkClearShowcase()}
+                      className="rounded-lg border border-red-300 bg-white hover:bg-red-50 text-red-700 font-bold px-3 py-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      Clear All ({showcaseItems.length})
+                    </button>
+                  </div>
+                </div>
               )}
               {showcaseItems.map((item: any) => (
                 <div key={item.id} className="flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200 text-sm">
-                  <div>
-                    <strong>{item.college_data?.name || item.boarding_school_data?.name}</strong>{' '}
-                    <span className="text-xs text-primary">({item.section} · {item.rank_display || item.badge})</span>
-                  </div>
+                  <label className="flex items-center gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={selectedShowcaseIds.includes(item.id)}
+                      onChange={() =>
+                        setSelectedShowcaseIds((prev) =>
+                          prev.includes(item.id) ? prev.filter((x) => x !== item.id) : [...prev, item.id]
+                        )
+                      }
+                      className="h-4 w-4 accent-primary cursor-pointer"
+                    />
+                    <div>
+                      <strong>{item.college_data?.name || item.boarding_school_data?.name}</strong>{' '}
+                      <span className="text-xs text-primary">({item.section} · {item.rank_display || item.badge})</span>
+                    </div>
+                  </label>
                   <button
                     type="button"
                     onClick={() => handleRemoveShowcase(item.id)}
-                    className="text-xs text-red-600 hover:underline"
+                    className="text-xs text-red-600 hover:underline cursor-pointer"
                   >
                     Remove
                   </button>

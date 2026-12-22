@@ -46,6 +46,7 @@ urlpatterns = [
     path("superadmin/redirects/<int:rule_id>/", views.superadmin_redirects),
     path("superadmin/site-config/", views.superadmin_site_config),
     path("superadmin/upload-media/", views.superadmin_upload_media),
+    path("superadmin/showcase-clear/", views.superadmin_showcase_clear),
     path("portal/school/upload", views.superadmin_upload_media),
     path("portal/school/upload/", views.superadmin_upload_media),
     path("superadmin/view-count-settings/", pv.superadmin_view_count_settings),
