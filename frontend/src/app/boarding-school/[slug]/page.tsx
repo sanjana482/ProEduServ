@@ -8,8 +8,8 @@ import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacy
 async function fetchSchoolAndReviews(slug: string) {
   try {
     const [bsRes, revRes] = await Promise.all([
-      fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { cache: "no-store" }),
-      fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(slug)}`, { cache: "no-store" }),
+      fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { next: { revalidate: 60 } }),
+      fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(slug)}`, { next: { revalidate: 60 } }),
     ]);
     const school = bsRes.ok ? await bsRes.json() : null;
     const revJson = revRes.ok ? await revRes.json() : null;
