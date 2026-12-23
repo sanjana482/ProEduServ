@@ -381,6 +381,10 @@ export default function HomeClient() {
               <div className="relative z-10 w-52 sm:w-72 md:w-80 h-[280px] sm:h-[400px] rounded-t-[110px] sm:rounded-t-[150px] rounded-b-2xl overflow-hidden shadow-2xl bg-surface-container-lowest group hover:shadow-2xl transition-all duration-500">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
+                  width={320}
+                  height={400}
+                  fetchPriority="high"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   alt="Student on collegiate campus"
                   src={heroCfg.image && heroCfg.image !== "/hero-campus.jpg" ? heroCfg.image : "https://lh3.googleusercontent.com/aida-public/AB6AXuCcTWdDBkW5neKYtw2PANyUFUeQ_P1S4MCqibrC9Ow7YyiSrCAgkCGTPUaDYXV_3h3_a6jvemmU7SRTLTsJCGhrnVqfGRtpd-uWLwi-D8nlCnX8lk5sbjNS6sCfBc3Oklni0W5mS86TZZ8sL64bCVkUozpdScK1qZ_AUZLAtwGZ09keflxfXrY82J_WeUluk0_kzEOzNfIuDdLFsgROiZ7OCsDKCN_KjqJk6wgrs58X"}
@@ -813,6 +817,10 @@ export default function HomeClient() {
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        loading="lazy"
+                        decoding="async"
+                        width={288}
+                        height={176}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
                         alt="SIBM Pune"
                         src="https://lh3.googleusercontent.com/aida-public/AB6AXuAtQ2zwHD9efiWiP0iLRBa7F-plLFyUgwzofg2Slf3L8cAI9gLgc3N3no88UHTuXQ7r3bEhRy7MkcmeBX0cD_IHjFVBrpZMPCTtYvKo1zfPK3ddOCMxKwfAT20uKpCxyBRSm-odXoxugqInNVd6SH2Tpy0uwcS4dPp3pBgizhcGzjVLWLDsNFvb_ctL01G58L4BplbfqA7xE2oNkq4i8pevctPuguHTZXsZQKUq0rP3"
@@ -866,6 +874,10 @@ export default function HomeClient() {
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        loading="lazy"
+                        decoding="async"
+                        width={288}
+                        height={176}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
                         alt="COEP Tech"
                         src="https://lh3.googleusercontent.com/aida-public/AB6AXuCuNwq1L0KGNCP6iFErrW3nESIrlCdpctljHYuTOI-sAhoZjDEEANStmzIObp64N2ga6eHfMQQ8T2jLzznz11Q0Gr07EO8SKKmh2AUUymBxa0uf7yYjWPvAyougndyE6ofb316VIrICoqLiQUoaMsNf0q3fZZTvoZQ1nLorChuDumd1IAxRbLv2OnnHhxNKzYpS0GmybaDOk-KBDKHGChsU3Bv9VOCAQlYmeBKfbq_P"
@@ -919,6 +931,10 @@ export default function HomeClient() {
                     <div className="w-full lg:w-72 h-48 lg:h-44 rounded-xl overflow-hidden flex-shrink-0 relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
+                        loading="lazy"
+                        decoding="async"
+                        width={288}
+                        height={176}
                         className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700 ease-out"
                         alt="Doon Valley"
                         src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0QgfnG45NF_C4POJJg-bXAKX7UDnUI7cSObjNAduZiaANQJ7esHcf8qODahncZ4w0G7WDyyy0ydjoP4lQ1HNTYXiCdPmWEcH4XpskUWROzvTt2KVJBnVO5j3s-m9FvKSTN2F-grPg7lJCwCuvVE3Mj-4leiHd4E8T1vHYnQMpOAUzfvGE75XPUMRYB-bN7YOYKgDzVUTTSscsyTNUoqmU-1JkBsp88PNbxCttgAaN"

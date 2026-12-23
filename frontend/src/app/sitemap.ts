@@ -11,8 +11,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [];
 
   const pushUrl = (path: string, priority: number, changeFrequency: "daily" | "weekly" | "monthly") => {
-    const clean = path === "/" ? "/" : `/${path.replace(/^\/+|\/+$/g, "")}`;
-    const full = clean === "/" ? `${baseUrl}/` : `${baseUrl}${clean}`;
+    const raw = path === "/" ? "/" : `/${path.replace(/^\/+|\/+$/g, "")}`;
+    const [rawPath, rawQuery] = raw.split("?");
+    const safePath =
+      rawPath === "/"
+        ? "/"
+        : rawPath
+            .split("/")
+            .map((seg) => {
+              if (!seg) return "";
+              try {
+                return encodeURIComponent(decodeURIComponent(seg));
+              } catch {
+                return encodeURIComponent(seg);
+              }
+            })
+            .join("/");
+    const safeQuery = rawQuery ? `?${rawQuery.replace(/&/g, "&amp;")}` : "";
+    const full = safePath === "/" ? `${baseUrl}/${safeQuery}` : `${baseUrl}${safePath}${safeQuery}`;
     if (seen.has(full)) return;
     seen.add(full);
     entries.push({ url: full, lastModified: now, changeFrequency, priority });

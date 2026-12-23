@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import HomeClient from "./HomeClient";
 import { getLegacySeoByPath } from "./data/legacySeoData";
 
+export const revalidate = 120;
+
 const seo = getLegacySeoByPath("/");
 
 export const metadata: Metadata = {
