@@ -635,9 +635,6 @@ export default function HomeClient() {
                   <span className="font-semibold text-lg text-white group-hover:text-amber-200 transition-colors">
                     {st.name}
                   </span>
-                  <span className="material-symbols-outlined text-amber-200 text-lg group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform duration-300">
-                    north_east
-                  </span>
                 </div>
                 <div>
                   <span className="inline-block px-3 py-1 bg-white/15 group-hover:bg-white/25 rounded-lg text-amber-100 text-xs font-semibold transition-colors">

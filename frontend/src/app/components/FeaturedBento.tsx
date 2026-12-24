@@ -217,7 +217,7 @@ export default function FeaturedBento({
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <style>{BENTO_CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: BENTO_CSS }} />
 
       {/* ───────── Spotlight card (stays in view while the list scrolls) ───────── */}
       <div className="lg:sticky lg:top-24 relative rounded-[28px] overflow-hidden min-h-[460px] lg:min-h-[530px] shadow-xl bg-gradient-to-br from-[#430d6e] via-[#2b1450] to-[#0f172a] text-white flex">

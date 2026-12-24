@@ -23,7 +23,9 @@ export default function AboveFooterContent() {
       className="w-full bg-gradient-to-b from-[#fdf9ff] via-[#faf5ff] to-[#f3ecff] border-t border-purple-200/60 py-14 md:py-20"
       style={styleToCss(af.style)}
     >
-      <style>{`
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
         .pes-af-scope .af-wrap {
           max-width: 1140px;
           margin: 0 auto;
@@ -205,7 +207,9 @@ export default function AboveFooterContent() {
           border-radius: 14px;
           margin: 12px 0;
         }
-      `}</style>
+      `
+        }}
+      />
       <div
         className="pes-af-scope"
         dangerouslySetInnerHTML={{ __html: html }}

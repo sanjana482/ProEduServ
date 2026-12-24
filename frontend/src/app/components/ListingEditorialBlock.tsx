@@ -61,7 +61,9 @@ export default function ListingEditorialBlock({
           : "w-full"
       }
     >
-      <style>{`
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
         .pes-ed-scope h1 {
           font-family: var(--font-eb-garamond), Georgia, serif;
           font-size: clamp(22px, 3vw, 32px);
@@ -198,7 +200,9 @@ export default function ListingEditorialBlock({
           padding: 8px 12px;
           font-size: 13.5px;
         }
-      `}</style>
+      `
+        }}
+      />
 
       <section
         className={
