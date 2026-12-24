@@ -20,7 +20,7 @@ export interface DbStats {
 
 let cachedData: { cms: HomepageCmsData; dbStats: DbStats | null; contact: any; homeSeo: any; ts: number } | null = null;
 let inflight: Promise<any> | null = null;
-const CACHE_TTL_MS = 5000;
+const CACHE_TTL_MS = 60000;
 
 export function invalidateHomepageCmsCache() {
   cachedData = null;

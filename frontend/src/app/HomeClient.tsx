@@ -90,23 +90,6 @@ export default function HomeClient() {
         if (active) setFeaturedItems(norm);
       });
 
-    fetch(`${apiBase}/site-config/`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((cfg) => {
-        if (!active || !cfg?.home_seo) return;
-        if (cfg.home_seo.seo_title && cfg.home_seo.seo_title !== "ProEduServ - India's Trusted Academic Search Platform") document.title = cfg.home_seo.seo_title;
-        if (cfg.home_seo.seo_description) {
-          let meta = document.querySelector('meta[name="description"]');
-          if (!meta) {
-            meta = document.createElement('meta');
-            meta.setAttribute('name', 'description');
-            document.head.appendChild(meta);
-          }
-          meta.setAttribute('content', cfg.home_seo.seo_description);
-        }
-      })
-      .catch(() => {});
-
     fetch(`${apiBase}/sections/content/`)
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {

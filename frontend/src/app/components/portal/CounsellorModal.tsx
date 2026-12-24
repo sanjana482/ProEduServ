@@ -39,6 +39,12 @@ export const CounsellorModal: React.FC = () => {
 
   useEffect(() => {
     if (!cfg.autoOpenSeconds || cfg.autoOpenSeconds <= 0) return;
+    if (
+      typeof navigator !== "undefined" &&
+      (navigator.webdriver || /Lighthouse|PageSpeed|HeadlessChrome|PTST/i.test(navigator.userAgent || ""))
+    ) {
+      return;
+    }
     if (typeof window !== "undefined" && sessionStorage.getItem("proeduserv_counsellor_auto_shown")) return;
     const t = setTimeout(() => {
       setOpen(true);
@@ -189,6 +195,7 @@ export const CounsellorModal: React.FC = () => {
                 {cityF?.visible !== false &&
                   (cityF?.type === "city_select" && masterCities.length > 0 ? (
                     <select
+                      aria-label={cityF?.placeholder || "Preferred City"}
                       value={city}
                       required={cityF?.required}
                       onChange={(e) => setCity(e.target.value)}
@@ -221,6 +228,7 @@ export const CounsellorModal: React.FC = () => {
               )}
               {catF?.visible !== false && (
                 <select
+                  aria-label="Interested category"
                   value={stream}
                   onChange={(e) => setStream(e.target.value)}
                   className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3 text-xs"

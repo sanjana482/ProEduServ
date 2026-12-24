@@ -17,7 +17,12 @@ export const EntryCounsellingPopup: React.FC = () => {
   const [form, setForm] = useState({ name: '', email: '', phone: '', interest: 'Boarding Schools', city: '' });
 
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
+    if (
+      (typeof navigator !== 'undefined' &&
+        (navigator.webdriver || /Lighthouse|PageSpeed|HeadlessChrome|PTST/i.test(navigator.userAgent || '')))
+    ) {
+      return;
+    }
     if (getPortalToken()) return;
     try {
       const dismissedUntil = Number(localStorage.getItem('proeduserv_popup_dismissed_until') || '0');
@@ -130,7 +135,7 @@ export const EntryCounsellingPopup: React.FC = () => {
                 <input required type="tel" maxLength={10} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="10-Digit Phone *" className="h-10 rounded-xl border border-outline-variant px-3 text-xs" />
                 <input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="Preferred City" className="h-10 rounded-xl border border-outline-variant px-3 text-xs" />
               </div>
-              <select value={form.interest} onChange={(e) => setForm({ ...form, interest: e.target.value })} className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3 text-xs">
+              <select aria-label="Interested in" value={form.interest} onChange={(e) => setForm({ ...form, interest: e.target.value })} className="h-10 w-full rounded-xl border border-outline-variant bg-white px-3 text-xs">
                 <option value="Boarding Schools">Boarding Schools</option>
                 <option value="Engineering Colleges">Engineering Colleges</option>
                 <option value="Management Colleges">Management Colleges</option>

@@ -34,6 +34,10 @@
   word-wrap: normal;
   direction: ltr;
   -webkit-font-feature-settings: 'liga';
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  flex-shrink: 0;
   -webkit-font-smoothing: antialiased;
 }
 
