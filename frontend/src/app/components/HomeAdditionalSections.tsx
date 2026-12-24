@@ -523,7 +523,7 @@ export default function HomeAdditionalSections() {
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80"
+                    src={resolveMediaOriginUrl("https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=600&q=80")}
                     alt="Mayo College, Ajmer"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -645,7 +645,7 @@ export default function HomeAdditionalSections() {
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80"
+                    src={resolveMediaOriginUrl("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=600&q=80")}
                     alt="COEP Tech University"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -704,7 +704,7 @@ export default function HomeAdditionalSections() {
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80"
+                    src={resolveMediaOriginUrl("https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80")}
                     alt="Woodstock School, Mussoorie"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
@@ -845,7 +845,7 @@ export default function HomeAdditionalSections() {
                   {blog.image_url && (
                     <div className="h-40 w-full overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={blog.image_url} alt={blog.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img src={resolveMediaOriginUrl(blog.image_url)} alt={blog.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     </div>
                   )}
                   <div className="p-7 pb-0 mb-6">
