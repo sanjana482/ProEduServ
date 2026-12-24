@@ -660,6 +660,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
                 <div className="flex items-center gap-2 text-xs text-on-surface-variant">
                   <span className="font-semibold">Sort:</span>
                   <select
+                    aria-label="Sort engineering colleges"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     className="bg-surface-container-low px-3 py-1.5 rounded-xl border border-primary-container/15 font-semibold text-primary focus:outline-none"

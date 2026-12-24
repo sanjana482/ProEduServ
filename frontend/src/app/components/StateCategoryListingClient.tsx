@@ -1727,6 +1727,7 @@ export function StateCategoryListingClient({
                 </button>
                 <span>Sort by:</span>
                 <select
+                  aria-label="Sort institutes"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value)}
                   className="bg-surface-container-lowest border border-primary-container/15 rounded-xl px-3 py-1.5 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20"

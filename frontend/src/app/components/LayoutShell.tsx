@@ -35,7 +35,7 @@ export default function LayoutShell({ children }: { children: React.ReactNode })
   return (
     <div className="min-h-screen flex flex-col pb-[66px] lg:pb-0">
       <Header />
-      <main className="w-full pt-16 md:pt-20 bg-background flex-1">{children}</main>
+      <main className="w-full pt-16 md:pt-20 bg-background flex-1 min-h-screen">{children}</main>
       <AboveFooterContent />
       <Footer />
       <EntryCounsellingPopup />
