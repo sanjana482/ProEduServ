@@ -812,7 +812,7 @@ _DEFAULT_PROEDUSERV_BLOGS = [
         "category": "Management",
         "author_name": "Career Strategy Team, ProEduServ",
         "days_ago": 9,
-        "image_url": "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80",
+        "image_url": "/images/location-2.jpg",
         "excerpt": "Compare B.Tech vs MBA/PGDM investment, JEE Main & CAT/SNAP cutoffs, median CTC packages, and 5-year career ROI across India's top autonomous institutions.",
         "tags": "engineering, management, MBA, BTech, JEE Main, CAT, ROI",
         "body": "<h2>Understanding Median vs Highest CTC</h2><p>Headline packages often reflect a handful of international offers. Always evaluate the median CTC, batch size, and verified recruiter diversity before locking your college preference.</p><h2>Entrance Exams &amp; Timelines</h2><p>Engineering aspirants should track JEE Main, MHT-CET, COMEDK, and BITSAT counselling rounds, while MBA/PGDM candidates must map CAT, XAT, SNAP, and NMAT cutoffs alongside GD-PI preparation.</p><h2>Evaluating 5-Year ROI</h2><p>Divide total 2-year or 4-year programme fees (including hostel) by realistic first-year median package to benchmark true return on education.</p>",

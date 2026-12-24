@@ -582,8 +582,12 @@ export default function HomeAdditionalSections() {
                 <div className="relative h-48 w-full overflow-hidden bg-slate-200">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80"
+                    src="/images/location-2.jpg"
                     alt="SIBM Pune"
+                    loading="lazy"
+                    decoding="async"
+                    width={300}
+                    height={192}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>

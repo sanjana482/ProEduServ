@@ -1,54 +1,43 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { API_URL } from '../lib/api';
 
-const DEFAULT_PALETTE = {
-  primary: '#4F1D85',
-  secondary: '#0A5C91',
-  accent: '#EC0E58',
-  navbarBg: '#FFFFFF',
-  footerBg: '#0B2A47',
-  buttonBg: '#4F1D85',
-  buttonText: '#FFFFFF',
-  pageBg: '#FFFFFF',
-};
-
 export default function DynamicThemeVars() {
-  const [pal, setPal] = useState(DEFAULT_PALETTE);
-
   useEffect(() => {
     let active = true;
+
+    // Load Material Symbols font non-blocking after initial paint
+    if (typeof document !== 'undefined' && !document.getElementById('pro-material-symbols')) {
+      const link = document.createElement('link');
+      link.id = 'pro-material-symbols';
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap';
+      document.head.appendChild(link);
+    }
+
     fetch(`${API_URL}/site-config/`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!active || !j?.color_palette) return;
-        setPal((p) => ({ ...p, ...j.color_palette }));
+        if (!active || !j?.color_palette || typeof document === 'undefined') return;
+        const p = j.color_palette;
+        const root = document.documentElement.style;
+        if (p.primary) root.setProperty('--color-primary', p.primary);
+        if (p.secondary) root.setProperty('--color-secondary', p.secondary);
+        if (p.accent) root.setProperty('--color-accent', p.accent);
+        if (p.navbarBg) root.setProperty('--vv-navbar-bg', p.navbarBg);
+        if (p.footerBg) root.setProperty('--vv-footer-bg', p.footerBg);
+        if (p.buttonBg) root.setProperty('--vv-btn-bg', p.buttonBg);
+        if (p.buttonText) root.setProperty('--vv-btn-text', p.buttonText);
+        if (p.pageBg) root.setProperty('--vv-page-bg', p.pageBg);
       })
       .catch(() => {});
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  return (
-    <style
-      id="pro-dynamic-palette"
-      dangerouslySetInnerHTML={{
-        __html: `
-          :root {
-            --color-primary: ${pal.primary};
-            --color-secondary: ${pal.secondary};
-            --color-accent: ${pal.accent};
-            --vv-navbar-bg: ${pal.navbarBg};
-            --vv-footer-bg: ${pal.footerBg};
-            --vv-btn-bg: ${pal.buttonBg};
-            --vv-btn-text: ${pal.buttonText};
-            --vv-page-bg: ${pal.pageBg};
-          }
-          body { background-color: ${pal.pageBg}; }
-          header { background-color: ${pal.navbarBg}; }
-          footer { background-color: ${pal.footerBg}; }
-        `,
-      }}
-    />
-  );
+  return null;
 }

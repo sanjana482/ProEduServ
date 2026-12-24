@@ -292,7 +292,7 @@ export default function HomeClient() {
             {/* Left Hero Content */}
             <div className="lg:col-span-7 flex flex-col items-start">
               {/* Institutional Verified Tag */}
-              <div className="animate-fade-in-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-high text-primary font-label-sm text-xs font-semibold shadow-sm mb-6 border border-primary-container/10" style={heroCfg.style?.badgeColor ? { backgroundColor: heroCfg.style.badgeColor, color: "#fff" } : undefined}>
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-high text-primary font-label-sm text-xs font-semibold shadow-sm mb-6 border border-primary-container/10" style={heroCfg.style?.badgeColor ? { backgroundColor: heroCfg.style.badgeColor, color: "#fff" } : undefined}>
                 <span className="material-symbols-outlined text-secondary-container text-base">
                   verified
                 </span>
@@ -315,7 +315,7 @@ export default function HomeClient() {
               </p>
 
               {/* Search Bar Box with Live College & School Autocomplete + Location Trigger */}
-              <div className="animate-fade-in-up w-full max-w-2xl mb-12 relative z-30" style={{ animationDelay: "350ms" }}>
+              <div className="w-full max-w-2xl mb-12 relative z-30">
                 <InstantSearchBar
                   value={searchQuery}
                   onChange={setSearchQuery}
@@ -341,8 +341,7 @@ export default function HomeClient() {
               {/* 3 Stat Metrics */}
               {heroStatsCfg.visible !== false && (
               <div
-                className="animate-fade-in-up grid grid-cols-3 gap-2 sm:gap-3 md:gap-6 w-full max-w-xl"
-                style={{ animationDelay: "450ms" }}
+                className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-6 w-full max-w-xl"
               >
                 {heroStatsCfg.items.slice(0, 3).map((st, idx) => (
                   <div key={idx} className="bg-surface-container-lowest p-3 sm:p-4 md:p-5 rounded-2xl shadow-sm hover:-translate-y-1 hover:shadow-md transition-all duration-300 flex flex-col border border-primary-container/10 group cursor-default">
