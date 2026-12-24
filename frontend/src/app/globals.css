@@ -206,7 +206,6 @@
 .pro-au {
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
   will-change: transform;
   transition: translate 0.8s ease-out;
 }

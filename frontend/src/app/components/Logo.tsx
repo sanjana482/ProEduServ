@@ -29,172 +29,102 @@ export default function Logo({
         aria-label="ProEduServ.com – Your Trusted Education Partner"
       >
         <title>ProEduServ.com</title>
-        <style>{`
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
           /* STATIC STATE: Clean, fully formed, 100% visible, zero movement */
           .logo-static { opacity: 1; transform: none; }
 
-          /* ACTIVE CONTINUOUS ANIMATION: NEVER disappearing, always visible */
-
-          /* 1. Purple crescent subtle breathing & glow */
+          /* GPU-composited animations only (transform & opacity) to avoid main-thread repaints */
           .logo-crescent-body {
             transform-origin: 123px 118px;
             animation: logo-crescent-breathe 3.5s ease-in-out infinite alternate;
           }
           @keyframes logo-crescent-breathe {
-            0%, 100% {
-              transform: scale(1);
-              filter: drop-shadow(0 0 0px rgba(91, 42, 134, 0));
-            }
-            50% {
-              transform: scale(1.025);
-              filter: drop-shadow(0 0 5px rgba(91, 42, 134, 0.45));
-            }
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.025); }
           }
 
-          /* 2. Circle outer line tracer beam */
           .logo-circle-trace {
+            transform-origin: 123px 118px;
             stroke-dasharray: 60 200;
-            animation: logo-circle-spin 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            animation: logo-circle-spin 4s linear infinite;
           }
           @keyframes logo-circle-spin {
-            0% {
-              stroke-dashoffset: 260;
-              opacity: 0.35;
-            }
-            50% {
-              stroke-dashoffset: 0;
-              opacity: 1;
-              filter: drop-shadow(0 0 5px rgba(252, 113, 41, 0.95));
-            }
-            100% {
-              stroke-dashoffset: -260;
-              opacity: 0.35;
-            }
+            0% { transform: rotate(0deg); opacity: 0.45; }
+            50% { transform: rotate(180deg); opacity: 0.95; }
+            100% { transform: rotate(360deg); opacity: 0.45; }
           }
 
-          /* 3. Orange orbit arc traveling trace */
           .logo-arc-trace {
+            transform-origin: 123px 118px;
             stroke-dasharray: 60 40;
             animation: logo-arc-travel 2.4s ease-in-out infinite alternate;
           }
           @keyframes logo-arc-travel {
-            0% {
-              stroke-dashoffset: 40;
-              stroke-width: 5px;
-              opacity: 0.8;
-            }
-            50% {
-              stroke-dashoffset: -20;
-              stroke-width: 7.5px;
-              opacity: 1;
-              filter: drop-shadow(0 0 6px rgba(252, 113, 41, 0.95));
-            }
-            100% {
-              stroke-dashoffset: 40;
-              stroke-width: 5px;
-              opacity: 0.8;
-            }
+            0% { opacity: 0.8; transform: scale(0.99); }
+            50% { opacity: 1; transform: scale(1.015); }
+            100% { opacity: 0.8; transform: scale(0.99); }
           }
 
-          /* 4. Book Left Page Fluttering */
           .logo-book-left {
             transform-origin: 114px 130px;
             animation: logo-book-flap-l 2.8s ease-in-out infinite alternate;
           }
           @keyframes logo-book-flap-l {
-            0%, 100% {
-              transform: rotate(0deg) scaleX(1);
-            }
-            50% {
-              transform: rotate(-8deg) scaleX(0.92);
-              filter: drop-shadow(2px 2px 4px rgba(67, 13, 110, 0.4));
-            }
+            0%, 100% { transform: rotate(0deg) scaleX(1); }
+            50% { transform: rotate(-6deg) scaleX(0.94); }
           }
 
-          /* 5. Book Right Page Fluttering */
           .logo-book-right {
             transform-origin: 114px 130px;
             animation: logo-book-flap-r 2.8s ease-in-out infinite alternate;
             animation-delay: 0.15s;
           }
           @keyframes logo-book-flap-r {
-            0%, 100% {
-              transform: rotate(0deg) scaleX(1);
-            }
-            50% {
-              transform: rotate(8deg) scaleX(0.92);
-              filter: drop-shadow(-2px 2px 4px rgba(252, 113, 41, 0.45));
-            }
+            0%, 100% { transform: rotate(0deg) scaleX(1); }
+            50% { transform: rotate(6deg) scaleX(0.94); }
           }
 
-          /* 6. Book bottom lines wave */
           .logo-lines-wave {
             animation: logo-lines-bounce 2.6s ease-in-out infinite alternate;
           }
           @keyframes logo-lines-bounce {
-            0%, 100% {
-              transform: translateY(0);
-              opacity: 0.85;
-            }
-            50% {
-              transform: translateY(-3px);
-              opacity: 1;
-              filter: drop-shadow(0 1px 3px rgba(252, 113, 41, 0.6));
-            }
+            0%, 100% { transform: translateY(0); opacity: 0.85; }
+            50% { transform: translateY(-3px); opacity: 1; }
           }
 
-          /* 7. Graduation Cap floating / bobbing */
           .logo-cap-group {
             transform-origin: 114px 66px;
             animation: logo-cap-float 3s ease-in-out infinite alternate;
           }
           @keyframes logo-cap-float {
-            0%, 100% {
-              transform: translateY(0) rotate(0deg);
-            }
-            50% {
-              transform: translateY(-7px) rotate(-3deg);
-              filter: drop-shadow(0 4px 6px rgba(43, 8, 72, 0.4));
-            }
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(-3deg); }
           }
 
-          /* 8. Cap Tassel swinging */
           .logo-tassel-pendulum {
             transform-origin: 151px 67px;
             animation: logo-tassel-swing 2.2s ease-in-out infinite;
           }
           @keyframes logo-tassel-swing {
-            0%, 100% {
-              transform: rotate(0deg);
-            }
-            25% {
-              transform: rotate(24deg);
-            }
-            50% {
-              transform: rotate(-18deg);
-            }
-            75% {
-              transform: rotate(10deg);
-            }
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(24deg); }
+            50% { transform: rotate(-18deg); }
+            75% { transform: rotate(10deg); }
           }
 
-          /* 9. Accent divider bar expanding and pulsing */
           .logo-bar-anim {
             transform-origin: 240px 130px;
             animation: logo-bar-expand 2.8s ease-in-out infinite alternate;
           }
           @keyframes logo-bar-expand {
-            0%, 100% {
-              transform: scaleX(0.88);
-              opacity: 0.75;
-            }
-            50% {
-              transform: scaleX(1.02);
-              opacity: 1;
-              filter: drop-shadow(0 0 3px rgba(252, 113, 41, 0.85));
-            }
+            0%, 100% { transform: scaleX(0.88); opacity: 0.75; }
+            50% { transform: scaleX(1.02); opacity: 1; }
           }
-        `}</style>
+        `
+          }}
+        />
 
         <defs>
           <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1">

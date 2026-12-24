@@ -888,7 +888,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                     <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-base text-outline">search</span>
                   </div>
                   <div className="flex lg:flex-col gap-2.5 sm:gap-3 overflow-x-auto lg:overflow-y-auto lg:max-h-[440px] pt-1 pb-3 px-1 lg:pr-2 snap-x no-scrollbar">
-                  {filteredBoardingCities.map((cityHub, i) => {
+                  {(boardingCitySearch.trim() ? filteredBoardingCities : filteredBoardingCities.slice(0, 32)).map((cityHub, i) => {
                     const isSelected = i === selectedCityIdx;
                     const cnt = resolveBoardingCityCount(cityHub);
                     return (
