@@ -6,17 +6,6 @@ import { API_URL } from '../lib/api';
 export default function DynamicThemeVars() {
   useEffect(() => {
     let active = true;
-
-    // Load Material Symbols font non-blocking after initial paint
-    if (typeof document !== 'undefined' && !document.getElementById('pro-material-symbols')) {
-      const link = document.createElement('link');
-      link.id = 'pro-material-symbols';
-      link.rel = 'stylesheet';
-      link.href =
-        'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap';
-      document.head.appendChild(link);
-    }
-
     fetch(`${API_URL}/site-config/`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {

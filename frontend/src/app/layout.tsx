@@ -50,6 +50,10 @@ export default function RootLayout({
         <link rel="icon" type="image/png" sizes="256x256" href="/icon.png?v=3" />
         <link rel="shortcut icon" href="/favicon.ico?v=3" />
         <link rel="apple-touch-icon" href="/icon.png?v=3" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=account_balance,account_circle,add,add_business,apartment,arrow_back,arrow_forward,article,auto_stories,bolt,bookmark_added,business_center,call,check,chevron_left,chevron_right,close,cloud_sync,code,compare_arrows,contact_support,corporate_fare,currency_rupee,diversity_3,domain_add,domain_disabled,domain_verification,emoji_events,engineering,expand_more,fact_check,flag,groups,handshake,home,insights,keyboard_arrow_down,library_books,location_city,location_on,login,mail,map,memory,menu,menu_book,military_tech,notifications,open_in_new,payments,person,phone_in_talk,precision_manufacturing,psychology,public,quiz,rate_review,restart_alt,rocket_launch,schedule,school,science,search,shield,sort,sports_cricket,star,support_agent,thumb_up,travel_explore,trending_up,tune,verified,verified_user,visibility,work,workspace_premium&display=swap"
+        />
       </head>
       <body className="bg-background font-sans text-on-surface antialiased min-h-screen">
         <DynamicThemeVars />

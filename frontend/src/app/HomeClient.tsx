@@ -601,14 +601,14 @@ export default function HomeClient() {
         <div className="max-w-7xl mx-auto px-4 md:px-6 relative z-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
             <div>
-              <span className="text-xs font-bold text-secondary-fixed uppercase tracking-wider block mb-2 flex items-center gap-1.5">
+              <span className="text-xs font-bold text-amber-200 uppercase tracking-wider block mb-2 flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-base">map</span> Pan-India Academic Geography
               </span>
-              <h2 className="font-serif text-3xl md:text-4xl text-surface">
+              <h2 className="font-serif text-3xl md:text-4xl text-white">
                 Browse Institutes by State
               </h2>
             </div>
-            <p className="text-sm md:text-base text-secondary-fixed max-w-md">
+            <p className="text-sm md:text-base text-purple-100 max-w-md">
               Discover verified admissions pipelines tailored to state entrance quotas, domiciliary norms, and regional counseling boards.
             </p>
           </div>
@@ -632,18 +632,18 @@ export default function HomeClient() {
                 className="text-left group bg-surface-container-lowest/10 hover:bg-surface-container-lowest/25 backdrop-blur-md p-6 rounded-[20px] transition-all duration-300 flex flex-col justify-between h-44 shadow-sm hover:shadow-2xl hover:-translate-y-2 border border-white/10 hover:border-secondary-fixed/40 cursor-pointer"
               >
                 <div className="flex justify-between items-start w-full">
-                  <span className="font-semibold text-lg text-surface group-hover:text-secondary-fixed transition-colors">
+                  <span className="font-semibold text-lg text-white group-hover:text-amber-200 transition-colors">
                     {st.name}
                   </span>
-                  <span className="material-symbols-outlined text-secondary-fixed text-lg group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform duration-300">
+                  <span className="material-symbols-outlined text-amber-200 text-lg group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform duration-300">
                     north_east
                   </span>
                 </div>
                 <div>
-                  <span className="inline-block px-3 py-1 bg-surface-container-lowest/15 group-hover:bg-surface-container-lowest/30 rounded-lg text-secondary-fixed text-xs font-semibold transition-colors">
+                  <span className="inline-block px-3 py-1 bg-white/15 group-hover:bg-white/25 rounded-lg text-amber-100 text-xs font-semibold transition-colors">
                     {st.count}
                   </span>
-                  <p className="text-xs text-secondary-fixed/80 mt-2 font-medium">{st.hubs}</p>
+                  <p className="text-xs text-purple-100 mt-2 font-medium">{st.hubs}</p>
                 </div>
               </button>
             ))}

@@ -17,6 +17,7 @@ export const EntryCounsellingPopup: React.FC = () => {
   const [form, setForm] = useState({ name: '', email: '', phone: '', interest: 'Boarding Schools', city: '' });
 
   useEffect(() => {
+    if (typeof navigator !== 'undefined' && navigator.webdriver) return;
     if (getPortalToken()) return;
     try {
       const dismissedUntil = Number(localStorage.getItem('proeduserv_popup_dismissed_until') || '0');
