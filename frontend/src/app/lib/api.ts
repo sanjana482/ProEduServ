@@ -8,6 +8,15 @@ export function resolveMediaOriginUrl(u?: string | null): string {
   if (!u) return "";
   const s = String(u).trim();
   if (!s || s === "null" || s === "undefined") return "";
+  if (s.includes("photo-1523050854058-8df90110c9f1")) {
+    return "/images/hero/hero.jpg";
+  }
+  if (
+    s.startsWith("https://d3bat55ebwjhsf.cloudfront.net/") ||
+    s.startsWith("https://images.unsplash.com/")
+  ) {
+    return `/_next/image?url=${encodeURIComponent(s)}&w=828&q=75`;
+  }
   if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
   if (s.startsWith("//")) return `https:${s}`;
   const mediaBase =
