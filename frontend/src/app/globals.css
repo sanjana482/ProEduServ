@@ -350,7 +350,7 @@
 }
 @keyframes pro-skyp {
   50% {
-    filter: drop-shadow(0 0 7px rgba(249, 122, 47, 0.4));
+    opacity: 0.85;
   }
 }
 .pro-waves {

@@ -31,7 +31,7 @@ export default function AnimatedBackground() {
       cv.width = W * d;
       cv.height = H * d;
       cx.setTransform(d, 0, 0, d, 0, 0);
-      const n = Math.min(70, Math.round((W * H) / 22000));
+      const n = Math.min(28, Math.round((W * H) / 36000));
       N = Array.from({ length: n }, () => ({
         x: Math.random() * W,
         y: Math.random() * H,
@@ -76,10 +76,13 @@ export default function AnimatedBackground() {
         cx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
         cx.fill();
       }
-      if (!RM) {
+      if (!RM && interacting) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
+
+    let interacting = false;
+    let stopTimer: number | null = null;
 
     const onPointerMove = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
@@ -97,16 +100,25 @@ export default function AnimatedBackground() {
           g.style.translate = `${x * -30 * (i + 1)}px ${y * -30 * (i + 1)}px`;
         }
       });
+      if (!interacting && window.innerWidth >= 1024) {
+        interacting = true;
+        rafId = window.requestAnimationFrame(tick);
+      }
+      if (stopTimer) window.clearTimeout(stopTimer);
+      stopTimer = window.setTimeout(() => {
+        interacting = false;
+      }, 1200);
     };
 
     size();
     tick();
     window.addEventListener("resize", size);
-    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     return () => {
       window.removeEventListener("resize", size);
       window.removeEventListener("pointermove", onPointerMove);
+      if (stopTimer) window.clearTimeout(stopTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, []);

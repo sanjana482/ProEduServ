@@ -301,15 +301,15 @@ export default function HomeClient() {
 
               {/* Main Serif Headline */}
               <h1
-                className="animate-fade-in-up font-serif text-4xl sm:text-5xl md:text-6xl text-on-surface mb-6 tracking-tight leading-[1.15]"
-                style={{ animationDelay: "150ms", ...(heroCfg.style?.headingColor ? { color: heroCfg.style.headingColor } : {}) }}
+                className="font-serif text-4xl sm:text-5xl md:text-6xl text-on-surface mb-6 tracking-tight leading-[1.15]"
+                style={heroCfg.style?.headingColor ? { color: heroCfg.style.headingColor } : undefined}
               >
                 {heroCfg.title || homeHero.title}
               </h1>
 
               <p
-                className="animate-fade-in-up font-sans text-base md:text-lg text-on-surface-variant max-w-xl mb-10 leading-relaxed"
-                style={{ animationDelay: "250ms", ...(heroCfg.style?.subtextColor ? { color: heroCfg.style.subtextColor } : {}) }}
+                className="font-sans text-base md:text-lg text-on-surface-variant max-w-xl mb-10 leading-relaxed"
+                style={heroCfg.style?.subtextColor ? { color: heroCfg.style.subtextColor } : undefined}
               >
                 {heroCfg.subtitle || homeHero.subtitle}
               </p>
