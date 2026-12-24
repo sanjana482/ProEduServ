@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./Header";
 import Footer from "./Footer";
@@ -12,9 +12,13 @@ import { CookieConsentBanner } from "./CookieConsentBanner";
 
 export default function LayoutShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const prevPathRef = useRef<string | null>(null);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    if (prevPathRef.current !== null && prevPathRef.current !== pathname && window.scrollY > 0) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    }
+    prevPathRef.current = pathname;
   }, [pathname]);
   const isFullScreenRoute =
     pathname?.startsWith("/super-admin") ||
