@@ -110,12 +110,15 @@ export default function AnimatedBackground() {
       }, 1200);
     };
 
-    size();
-    tick();
+    const initTimer = window.setTimeout(() => {
+      size();
+      tick();
+    }, 1500);
     window.addEventListener("resize", size);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
 
     return () => {
+      window.clearTimeout(initTimer);
       window.removeEventListener("resize", size);
       window.removeEventListener("pointermove", onPointerMove);
       if (stopTimer) window.clearTimeout(stopTimer);

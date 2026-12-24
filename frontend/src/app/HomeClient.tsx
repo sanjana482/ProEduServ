@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import HomeAdditionalSections from "./components/HomeAdditionalSections";
 import FeaturedBento, { type BentoSource } from "./components/FeaturedBento";
@@ -361,16 +362,28 @@ export default function HomeClient() {
 
               {/* Primary Hero Photo Card Inside Arch Silhouette */}
               <div className="relative z-10 w-52 sm:w-72 md:w-80 h-[280px] sm:h-[400px] rounded-t-[110px] sm:rounded-t-[150px] rounded-b-2xl overflow-hidden shadow-2xl bg-surface-container-lowest group hover:shadow-2xl transition-all duration-500">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  width={320}
-                  height={400}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  alt="Student on collegiate campus"
-                  src={heroCfg.image && heroCfg.image !== "/hero-campus.jpg" && heroCfg.image !== "/images/hero/hero.jpg" && !heroCfg.image.includes("lh3.googleusercontent.com") ? resolveMediaOriginUrl(heroCfg.image) : "/_next/image?url=%2Fimages%2Fhero%2Fhero.jpg&w=640&q=75"}
-                />
+                {heroCfg.image && heroCfg.image !== "/hero-campus.jpg" && heroCfg.image !== "/images/hero/hero.jpg" && !heroCfg.image.includes("lh3.googleusercontent.com") ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    width={320}
+                    height={400}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    alt="Student on collegiate campus"
+                    src={resolveMediaOriginUrl(heroCfg.image)}
+                  />
+                ) : (
+                  <Image
+                    src="/images/hero/hero.jpg"
+                    alt="Student on collegiate campus"
+                    width={320}
+                    height={400}
+                    priority
+                    sizes="(max-width: 640px) 208px, 320px"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-on-background/70 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 text-on-primary">
                   <p className="font-bold text-sm">{heroCfg.tourCard?.title || "Campus Discovery Tour"}</p>

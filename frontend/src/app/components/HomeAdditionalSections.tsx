@@ -440,7 +440,7 @@ export default function HomeAdditionalSections() {
             return (
             <div
               ref={recScrollRef}
-              className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar mb-6"
+              className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar mb-6"
             >
               {recList.slice(0, 24).map((item: any) => {
                 const detailHref = item.link || (item.kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`);
@@ -513,7 +513,7 @@ export default function HomeAdditionalSections() {
               (cms.recommended?.items?.length || 0) > 0;
             return !hasRec;
           })() && (
-          <div ref={recScrollRef} className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar">
+          <div ref={recScrollRef} className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar">
             {/* Card 1: Mayo College, Ajmer */}
             <div className="flex-none w-[82vw] sm:w-[300px] md:w-[310px] lg:w-[292px] snap-start bg-white rounded-[24px] shadow-md hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-300 border border-purple-100 overflow-hidden flex flex-col justify-between group">
               <div>
@@ -825,7 +825,7 @@ export default function HomeAdditionalSections() {
 
           <div
             ref={blogScrollRef}
-            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar"
+            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar"
           >
             {(() => {
               const picked =
@@ -1070,7 +1070,7 @@ export default function HomeAdditionalSections() {
 
           <div
             ref={ratedScrollRef}
-            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4 pt-1 px-1 no-scrollbar"
+            className="flex gap-4 sm:gap-5 md:gap-6 overflow-x-auto scroll-smooth pb-4 pt-1 px-1 no-scrollbar"
           >
             {(() => {
               const filteredRated = highestRatedLive.filter((it: any) => {
