@@ -369,7 +369,7 @@ export default function HomeClient() {
                   decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   alt="Student on collegiate campus"
-                  src={heroCfg.image && heroCfg.image !== "/hero-campus.jpg" && !heroCfg.image.includes("lh3.googleusercontent.com") ? resolveMediaOriginUrl(heroCfg.image) : "/_next/image?url=%2Fimages%2Fhero%2Fhero.jpg&w=640&q=75"}
+                  src={heroCfg.image && heroCfg.image !== "/hero-campus.jpg" && heroCfg.image !== "/images/hero/hero.jpg" && !heroCfg.image.includes("lh3.googleusercontent.com") ? resolveMediaOriginUrl(heroCfg.image) : "/_next/image?url=%2Fimages%2Fhero%2Fhero.jpg&w=640&q=75"}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-on-background/70 via-transparent to-transparent" />
                 <div className="absolute bottom-4 left-4 right-4 text-on-primary">

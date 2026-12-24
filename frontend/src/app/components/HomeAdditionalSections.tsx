@@ -42,7 +42,7 @@ interface BlogItem {
 }
 
 export default function HomeAdditionalSections() {
-  const { cms } = useHomepageCms();
+  const { cms, homeSeo } = useHomepageCms();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState("Engineering");
   const [recTab, setRecTab] = useState<"boarding" | "engineering" | "management">("boarding");
@@ -147,26 +147,23 @@ export default function HomeAdditionalSections() {
       })
       .catch(() => {});
 
-    fetch(`${apiBase}/site-config/`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((cfg) => {
-        if (!active || !cfg?.home_seo?.faqs_text) return;
-        const parsed = String(cfg.home_seo.faqs_text)
-          .split(/\r?\n/)
-          .map((line: string) => line.trim())
-          .filter((line: string) => line.includes("|"))
-          .map((line: string, i: number) => {
-            const [q, ...rest] = line.split("|");
-            return { q: q.trim(), a: rest.join("|").trim(), accent: i % 2 === 0 ? "primary" : "secondary" };
-          });
-        if (parsed.length > 0) setCustomHomeFaqs(parsed);
-      })
-      .catch(() => {});
-
     return () => {
       active = false;
     };
   }, [selectedCategory]);
+
+  useEffect(() => {
+    if (!homeSeo?.faqs_text) return;
+    const parsed = String(homeSeo.faqs_text)
+      .split(/\r?\n/)
+      .map((line: string) => line.trim())
+      .filter((line: string) => line.includes("|"))
+      .map((line: string, i: number) => {
+        const [q, ...rest] = line.split("|");
+        return { q: q.trim(), a: rest.join("|").trim(), accent: i % 2 === 0 ? "primary" : "secondary" };
+      });
+    if (parsed.length > 0) setCustomHomeFaqs(parsed);
+  }, [homeSeo]);
 
   const toggleFaq = (index: number) => {
     setOpenFaq(openFaq === index ? null : index);

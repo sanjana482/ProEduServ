@@ -18,11 +18,34 @@ export interface DbStats {
   examCounts?: Record<string, number>;
 }
 
+let cachedRaw: { data: any; ts: number } | null = null;
+let rawInflight: Promise<any> | null = null;
 let cachedData: { cms: HomepageCmsData; dbStats: DbStats | null; contact: any; homeSeo: any; ts: number } | null = null;
 let inflight: Promise<any> | null = null;
 const CACHE_TTL_MS = 60000;
 
+export async function fetchSiteConfigOnce(force = false): Promise<any> {
+  if (!force && cachedRaw && Date.now() - cachedRaw.ts < CACHE_TTL_MS) {
+    return cachedRaw.data;
+  }
+  if (!rawInflight || force) {
+    rawInflight = fetch(`${API_URL}/site-config/`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) cachedRaw = { data, ts: Date.now() };
+        return data;
+      })
+      .catch(() => null)
+      .finally(() => {
+        rawInflight = null;
+      });
+  }
+  return rawInflight;
+}
+
 export function invalidateHomepageCmsCache() {
+  cachedRaw = null;
+  rawInflight = null;
   cachedData = null;
   inflight = null;
   if (typeof window !== "undefined") {
@@ -49,9 +72,7 @@ export function useHomepageCms() {
         return;
       }
       if (!inflight || force) {
-        inflight = fetch(`${API_URL}/site-config/`, { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null);
+        inflight = fetchSiteConfigOnce(force);
       }
       const data = await inflight;
       inflight = null;

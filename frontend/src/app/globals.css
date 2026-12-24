@@ -333,7 +333,6 @@
   width: 100%;
   height: 32%;
   min-height: 170px;
-  animation: pro-skyp 8s ease-in-out 5s infinite;
 }
 .pro-sky path {
   fill: none;
@@ -341,20 +340,6 @@
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: pro-draw 3.2s cubic-bezier(0.4, 0.1, 0.2, 1) forwards;
-  animation-delay: calc(var(--i) * 0.3s + 0.5s);
-}
-@keyframes pro-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes pro-skyp {
-  50% {
-    opacity: 0.85;
-  }
 }
 .pro-waves {
   position: absolute;

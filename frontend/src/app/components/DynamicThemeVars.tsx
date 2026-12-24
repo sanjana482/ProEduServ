@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { API_URL } from '../lib/api';
+import { fetchSiteConfigOnce } from '../lib/useHomepageCms';
 
 export default function DynamicThemeVars() {
   useEffect(() => {
     let active = true;
-    fetch(`${API_URL}/site-config/`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchSiteConfigOnce()
       .then((j) => {
         if (!active || !j?.color_palette || typeof document === 'undefined') return;
         const p = j.color_palette;
