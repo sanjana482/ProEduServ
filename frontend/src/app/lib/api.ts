@@ -15,7 +15,7 @@ export function resolveMediaOriginUrl(u?: string | null): string {
     s.startsWith("https://d3bat55ebwjhsf.cloudfront.net/") ||
     s.startsWith("https://images.unsplash.com/")
   ) {
-    return `/_next/image?url=${encodeURIComponent(s)}&w=828&q=75`;
+    return `/_next/image?url=${encodeURIComponent(s)}&w=640&q=75`;
   }
   if (s.startsWith("http://") || s.startsWith("https://") || s.startsWith("data:")) return s;
   if (s.startsWith("//")) return `https:${s}`;
