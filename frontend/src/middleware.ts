@@ -48,6 +48,12 @@ async function getDynamicRedirects() {
 }
 
 export async function middleware(req: NextRequest) {
+  const host = (req.headers.get("host") || "").toLowerCase().split(":")[0];
+  if (host === "proeduserv.com") {
+    const target = `https://www.proeduserv.com${req.nextUrl.pathname}${req.nextUrl.search}`;
+    return NextResponse.redirect(target, 301);
+  }
+
   const rawPathname = req.nextUrl.pathname || "/";
   const p = rawPathname.length > 1 ? rawPathname.replace(/\/+$/, "") : rawPathname;
   const pl = p.toLowerCase();
