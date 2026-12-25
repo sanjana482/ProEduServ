@@ -169,6 +169,11 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
         self.check_object_permissions(self.request, obj)
         return obj
 
+    @action(detail=False, methods=['get'], url_path='sitemap-items', permission_classes=[AllowAny])
+    def sitemap_items(self, request):
+        rows = list(College.objects.values('slug', 'name', 'city', 'state', 'sections'))
+        return Response(rows)
+
     def get_serializer_class(self):
         if self.action == 'list':
             return CollegeListSerializer
@@ -534,6 +539,11 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
             raise NotFound('Boarding school not found.')
         self.check_object_permissions(self.request, obj)
         return obj
+
+    @action(detail=False, methods=['get'], url_path='sitemap-items', permission_classes=[AllowAny])
+    def sitemap_items(self, request):
+        rows = list(BoardingSchool.objects.values('slug', 'name', 'city', 'state', 'boards'))
+        return Response(rows)
 
     def get_serializer_class(self):
         if self.action == 'list':

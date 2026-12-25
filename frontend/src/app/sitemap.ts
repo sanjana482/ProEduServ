@@ -1,8 +1,14 @@
 import { MetadataRoute } from "next";
 import { ALL_LEGACY_SITEMAP_PATHS, LEGACY_CSV_PATHS, LEGACY_SITE_URL } from "./data/legacySeoData";
 import { API_URL } from "./lib/api";
+import {
+  buildBoardingDetailPath,
+  buildCollegeDetailPath,
+  getCollegeCategoryPrefix,
+  slugifyUrlPart,
+} from "./lib/urlHelpers";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || LEGACY_SITE_URL).replace(/\/+$/, "");
@@ -56,15 +62,54 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     pushUrl(hub, 0.9, "daily");
   }
 
-  try {
-    const res = await fetch(`${API_URL}/blogs/`, { next: { revalidate: 300 } });
-    if (res.ok) {
-      const data = await res.json();
-      for (const b of data.results || []) {
+  // Dynamic colleges, boarding schools, and blogs from backend DB
+  const [colRes, bsRes, blogRes] = await Promise.allSettled([
+    fetch(`${API_URL}/colleges/sitemap-items/`, { cache: "no-store" }),
+    fetch(`${API_URL}/boarding-schools/sitemap-items/`, { cache: "no-store" }),
+    fetch(`${API_URL}/blogs/`, { cache: "no-store" }),
+  ]);
+
+  if (colRes.status === "fulfilled" && colRes.value.ok) {
+    try {
+      const colleges = await colRes.value.json();
+      if (Array.isArray(colleges)) {
+        for (const c of colleges) {
+          if (!c?.slug && !c?.name) continue;
+          pushUrl(buildCollegeDetailPath(c), 0.85, "weekly");
+          const prefix = getCollegeCategoryPrefix(c);
+          const stSlug = slugifyUrlPart(c.state);
+          const ctSlug = slugifyUrlPart(c.city);
+          if (stSlug) pushUrl(`/${prefix}-in-${stSlug}`, 0.9, "weekly");
+          if (ctSlug) pushUrl(`/${prefix}-in-${ctSlug}`, 0.85, "weekly");
+        }
+      }
+    } catch {}
+  }
+
+  if (bsRes.status === "fulfilled" && bsRes.value.ok) {
+    try {
+      const schools = await bsRes.value.json();
+      if (Array.isArray(schools)) {
+        for (const s of schools) {
+          if (!s?.slug && !s?.name) continue;
+          pushUrl(buildBoardingDetailPath(s), 0.85, "weekly");
+          const stSlug = slugifyUrlPart(s.state);
+          const ctSlug = slugifyUrlPart(s.city);
+          if (stSlug) pushUrl(`/boarding-school-in-${stSlug}`, 0.9, "weekly");
+          if (ctSlug) pushUrl(`/boarding-school-in-${ctSlug}`, 0.85, "weekly");
+        }
+      }
+    } catch {}
+  }
+
+  if (blogRes.status === "fulfilled" && blogRes.value.ok) {
+    try {
+      const data = await blogRes.value.json();
+      for (const b of data?.results || []) {
         if (b?.slug) pushUrl(`/blog/${b.slug}`, 0.75, "weekly");
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
   return entries;
 }
