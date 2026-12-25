@@ -261,7 +261,7 @@ export const SuperAdminEnterpriseTabs: React.FC<{
         const [scRes, emRes, vcRes] = await Promise.all([
           api.get('/superadmin/site-config/'),
           api.get('/superadmin/email-settings/'),
-          api.get('/superadmin/view-count-settings/').catch(() => ({ data: { ip_daily_limit: 20, updated_at: null, updated_by: '' } })),
+          api.get('/superadmin/view-count-settings/').catch(() => ({ data: { ip_daily_limit: 10, updated_at: null, updated_by: '' } })),
         ]);
         setSiteConfigs(scRes.data || {});
         setEmailState(emRes.data || { config: {}, templates: [] });

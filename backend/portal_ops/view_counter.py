@@ -22,7 +22,7 @@ from .models import ViewCountSettings, ViewIpDailyCount, ViewVisitorLog
 
 VID_COOKIE_NAME = "vid"
 VID_COOKIE_MAX_AGE = 365 * 24 * 60 * 60  # 1 year
-DEFAULT_IP_DAILY_LIMIT = 20
+DEFAULT_IP_DAILY_LIMIT = 10
 MIN_IP_DAILY_LIMIT = 1
 MAX_IP_DAILY_LIMIT = 1000
 _VID_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
