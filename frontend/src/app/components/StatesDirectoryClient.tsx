@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -73,7 +73,7 @@ export function StatesDirectoryClient({ states }: { states: StateDirItem[] }) {
             </div>
             <div className="space-y-2.5">
               <Link
-                href={`/boarding-school-available-in-${selectedState.slug}`}
+                href={`/boarding-school-in-${selectedState.slug}`}
                 onClick={() => setSelectedState(null)}
                 className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
               >
@@ -87,7 +87,7 @@ export function StatesDirectoryClient({ states }: { states: StateDirItem[] }) {
                 <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
               </Link>
               <Link
-                href={`/engineering-college-available-in-${selectedState.slug}`}
+                href={`/engineering-college-in-${selectedState.slug}`}
                 onClick={() => setSelectedState(null)}
                 className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
               >
@@ -101,7 +101,7 @@ export function StatesDirectoryClient({ states }: { states: StateDirItem[] }) {
                 <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
               </Link>
               <Link
-                href={`/management-college-available-in-${selectedState.slug}`}
+                href={`/management-college-in-${selectedState.slug}`}
                 onClick={() => setSelectedState(null)}
                 className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
               >

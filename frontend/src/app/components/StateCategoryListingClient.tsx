@@ -12,6 +12,7 @@ import ListingEditorialBlock from "./ListingEditorialBlock";
 import { DEFAULT_CATEGORY_HELPLINES, DEFAULT_LISTING_HIGHLIGHTS_BELOW_HTML, DEFAULT_LISTING_INTRO_HTML } from "../lib/homepageCms";
 import { toTelHref } from "../lib/editorialPlaceholders";
 import { INSTITUTIONS_DATA, type Institution } from "../data/institutions";
+import { buildBoardingDetailPath, buildCollegeDetailPath } from "../lib/urlHelpers";
 import {
   API_URL,
   fetchCategoryCounts,
@@ -47,7 +48,7 @@ function buildCategoryLocationUrl(
   const prefix = CAT_SINGULAR_MAP[cat];
   return scope === "city"
     ? `/${prefix}-in-${slug}`
-    : `/${prefix}-available-in-${slug}`;
+    : `/${prefix}-in-${slug}`;
 }
 
 const CAT_TITLE_MAP: Record<"boarding" | "management" | "engineering", string> = {
@@ -820,8 +821,8 @@ export function StateCategoryListingClient({
           name: inst.name,
           url: inst.slug
             ? inst.category === "boarding"
-              ? `/boarding-school/${inst.slug}`
-              : `/college/${inst.slug}`
+              ? buildBoardingDetailPath(inst)
+              : buildCollegeDetailPath(inst)
             : `/${CAT_ROUTE_MAP[activeCategory]}`,
           description: inst.shortDescription || `${inst.name}, ${inst.city}, ${inst.state}`,
           image: inst.image,
@@ -1870,7 +1871,7 @@ export function StateCategoryListingClient({
                               </div>
                             )}
                             <h3 className="font-serif text-xl sm:text-2xl text-primary font-bold group-hover:text-secondary transition-colors">
-                              <Link href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}>{inst.name}</Link>
+                              <Link href={inst.category === "boarding" ? buildBoardingDetailPath(inst) : buildCollegeDetailPath(inst)}>{inst.name}</Link>
                             </h3>
                           </div>
                           <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-1">
@@ -1916,13 +1917,13 @@ export function StateCategoryListingClient({
                           </div>
                           <div className="flex items-center gap-2.5">
                             <Link
-                              href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
+                              href={inst.category === "boarding" ? buildBoardingDetailPath(inst) : buildCollegeDetailPath(inst)}
                               className="px-4 py-2.5 rounded-xl text-xs font-semibold text-primary bg-surface-container-low hover:bg-surface-container transition-colors"
                             >
                               View Details
                             </Link>
                             <Link
-                              href={inst.category === "boarding" ? `/boarding-school/${inst.slug}#enquiry` : `/college/${inst.slug}#enquiry`}
+                              href={inst.category === "boarding" ? `${buildBoardingDetailPath(inst)}#enquiry` : `${buildCollegeDetailPath(inst)}#enquiry`}
                               className="px-5 py-2.5 rounded-xl text-xs font-semibold text-on-primary bg-primary-container hover:bg-primary transition-all shadow-sm"
                             >
                               Apply / Enquire
@@ -2127,7 +2128,7 @@ export function StateCategoryListingClient({
                       <tr key={`tbl-${inst.id}`} className="hover:bg-purple-50/40 transition-colors">
                         <td className="py-3 px-4 font-bold text-[#35115c]">
                           <Link
-                            href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
+                            href={inst.category === "boarding" ? buildBoardingDetailPath(inst) : buildCollegeDetailPath(inst)}
                             className="hover:text-[#fc6a1f] hover:underline"
                           >
                             {inst.name}
@@ -2180,7 +2181,7 @@ export function StateCategoryListingClient({
                 return (
                   <Link
                     key={`top-${inst.id}`}
-                    href={inst.category === "boarding" ? `/boarding-school/${inst.slug}` : `/college/${inst.slug}`}
+                    href={inst.category === "boarding" ? buildBoardingDetailPath(inst) : buildCollegeDetailPath(inst)}
                     className="group bg-white rounded-2xl p-4 sm:p-5 border border-primary-container/15 hover:border-primary hover:shadow-md transition-all duration-200 flex items-center gap-4"
                   >
                     <span className="w-9 h-9 rounded-full bg-purple-50 text-primary font-bold text-sm flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-white transition-colors">
@@ -2246,7 +2247,7 @@ export function StateCategoryListingClient({
                 },
               ].map((rev, idx) => {
                 const voted = Boolean(helpfulVotes[idx]);
-                const instHref = rev.inst.category === "boarding" ? `/institution/${rev.inst.slug}` : `/college/${rev.inst.slug}`;
+                const instHref = rev.inst.category === "boarding" ? `/institution/${rev.inst.slug}` : buildCollegeDetailPath(rev.inst);
                 return (
                   <div key={rev.author} className="py-5 first:pt-2 last:pb-2 space-y-2.5">
                     <div className="flex items-start justify-between gap-3">

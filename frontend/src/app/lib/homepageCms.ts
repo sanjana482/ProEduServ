@@ -1,4 +1,4 @@
-import type React from "react";
+﻿import type React from "react";
 
 export interface SectionStyle {
   visible?: boolean;
@@ -1179,10 +1179,10 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         title: "Boarding Schools (State & City)",
         links: [
           { label: "All Boarding Schools", url: "/boarding-schools" },
-          { label: "Uttarakhand Boarding Schools", url: "/boarding-school-available-in-uttarakhand" },
-          { label: "Maharashtra Boarding Schools", url: "/boarding-school-available-in-maharashtra" },
-          { label: "Karnataka Boarding Schools", url: "/boarding-school-available-in-karnataka" },
-          { label: "Rajasthan Boarding Schools", url: "/boarding-school-available-in-rajasthan" },
+          { label: "Uttarakhand Boarding Schools", url: "/boarding-school-in-uttarakhand" },
+          { label: "Maharashtra Boarding Schools", url: "/boarding-school-in-maharashtra" },
+          { label: "Karnataka Boarding Schools", url: "/boarding-school-in-karnataka" },
+          { label: "Rajasthan Boarding Schools", url: "/boarding-school-in-rajasthan" },
           { label: "Dehradun Boarding Schools", url: "/boarding-school-in-dehradun" },
           { label: "Mussoorie Boarding Schools", url: "/boarding-school-in-mussoorie" },
           { label: "Ooty Boarding Schools", url: "/boarding-school-in-ooty" },
@@ -1194,11 +1194,11 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         title: "Engineering Colleges (State & City)",
         links: [
           { label: "All Engineering Colleges", url: "/engineering-colleges" },
-          { label: "Maharashtra Engineering Colleges", url: "/engineering-college-available-in-maharashtra" },
-          { label: "Karnataka Engineering Colleges", url: "/engineering-college-available-in-karnataka" },
-          { label: "Tamil Nadu Engineering Colleges", url: "/engineering-college-available-in-tamil-nadu" },
-          { label: "Uttar Pradesh Engineering Colleges", url: "/engineering-college-available-in-uttar-pradesh" },
-          { label: "Delhi NCR Engineering Colleges", url: "/engineering-college-available-in-delhi-ncr" },
+          { label: "Maharashtra Engineering Colleges", url: "/engineering-college-in-maharashtra" },
+          { label: "Karnataka Engineering Colleges", url: "/engineering-college-in-karnataka" },
+          { label: "Tamil Nadu Engineering Colleges", url: "/engineering-college-in-tamil-nadu" },
+          { label: "Uttar Pradesh Engineering Colleges", url: "/engineering-college-in-uttar-pradesh" },
+          { label: "Delhi NCR Engineering Colleges", url: "/engineering-college-in-delhi-ncr" },
           { label: "Pune Engineering Colleges", url: "/engineering-college-in-pune" },
           { label: "Bangalore Engineering Colleges", url: "/engineering-college-in-bangalore" },
           { label: "Chennai Engineering Colleges", url: "/engineering-college-in-chennai" },
@@ -1209,11 +1209,11 @@ export const DEFAULT_HOMEPAGE_CMS: HomepageCmsData = {
         title: "Management / MBA (State & City)",
         links: [
           { label: "All Management / MBA Colleges", url: "/management-colleges" },
-          { label: "Maharashtra MBA Colleges", url: "/management-college-available-in-maharashtra" },
-          { label: "Karnataka MBA Colleges", url: "/management-college-available-in-karnataka" },
-          { label: "Delhi NCR MBA Colleges", url: "/management-college-available-in-delhi-ncr" },
-          { label: "Tamil Nadu MBA Colleges", url: "/management-college-available-in-tamil-nadu" },
-          { label: "Uttar Pradesh MBA Colleges", url: "/management-college-available-in-uttar-pradesh" },
+          { label: "Maharashtra MBA Colleges", url: "/management-college-in-maharashtra" },
+          { label: "Karnataka MBA Colleges", url: "/management-college-in-karnataka" },
+          { label: "Delhi NCR MBA Colleges", url: "/management-college-in-delhi-ncr" },
+          { label: "Tamil Nadu MBA Colleges", url: "/management-college-in-tamil-nadu" },
+          { label: "Uttar Pradesh MBA Colleges", url: "/management-college-in-uttar-pradesh" },
           { label: "Mumbai MBA Colleges", url: "/management-college-in-mumbai" },
           { label: "Pune MBA Colleges", url: "/management-college-in-pune" },
           { label: "Bangalore MBA Colleges", url: "/management-college-in-bangalore" },

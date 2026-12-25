@@ -6,6 +6,7 @@ import { ListingSeoAndTopBlock } from "./ListingSeoAndTopBlock";
 import { Institution } from "../data/institutions";
 import JsonLd from "./JsonLd";
 import { readPreference, savePreference } from "../lib/preferences";
+import { buildCollegeDetailPath } from "../lib/urlHelpers";
 
 interface EngineeringListingViewProps {
   initialInstitutions: Institution[];
@@ -258,7 +259,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
 
   const schemaItems = filteredColleges.map((i) => ({
     name: i.name,
-    url: `/college/${i.slug}`,
+    url: buildCollegeDetailPath({ ...i, category: "engineering" }),
     description: i.shortDescription,
     image: i.image,
     rating: i.rating,
@@ -747,7 +748,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
 
                           {/* Title & Location */}
                           <h2 className="font-serif text-xl sm:text-2xl font-bold text-primary hover:text-secondary transition-colors">
-                            <Link href={`/college/${college.slug}`}>{college.name}</Link>
+                            <Link href={buildCollegeDetailPath({ ...college, category: "engineering" })}>{college.name}</Link>
                           </h2>
                           <p className="text-xs text-on-surface-variant flex items-center gap-1 mt-1">
                             <span className="material-symbols-outlined text-xs text-secondary">location_on</span>
@@ -799,13 +800,13 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
                           </div>
                           <div className="flex items-center gap-2">
                             <Link
-                              href={`/college/${college.slug}`}
+                              href={buildCollegeDetailPath({ ...college, category: "engineering" })}
                               className="px-4 py-2 rounded-xl text-xs font-bold text-primary bg-primary-container/15 hover:bg-primary hover:text-on-primary transition-all"
                             >
                               Cutoffs &amp; Placements
                             </Link>
                             <Link
-                              href={`/college/${college.slug}#enquiry`}
+                              href={`${buildCollegeDetailPath({ ...college, category: "engineering" })}#enquiry`}
                               className="px-4 py-2 rounded-xl text-xs font-bold text-on-secondary bg-secondary hover:bg-secondary/90 transition-all shadow-sm"
                             >
                               Apply / Counselling
@@ -876,7 +877,7 @@ export default function EngineeringListingView({ initialInstitutions }: Engineer
                       {filteredColleges.slice(0, 6).map((inst) => (
                         <tr key={`etbl-${inst.id}`} className="hover:bg-purple-50/40">
                           <td className="py-3 px-4 font-bold text-[#35115c]">
-                            <Link href={inst.slug ? `/college/${inst.slug}` : "/engineering-colleges"} className="hover:text-[#fc6a1f] hover:underline">
+                            <Link href={inst.slug ? buildCollegeDetailPath({ ...inst, category: "engineering" }) : "/engineering-colleges"} className="hover:text-[#fc6a1f] hover:underline">
                               {inst.name}
                             </Link>
                           </td>

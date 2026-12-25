@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { buildCollegeDetailPath } from "../lib/urlHelpers";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -2609,7 +2610,7 @@ export function AqCollegeProfileClient({
               {similarItems.map((item: any) => (
                 <Link
                   key={item.id}
-                  href={`/college/${item.slug}`}
+                  href={buildCollegeDetailPath(item)}
                   className="group bg-surface-container-lowest rounded-3xl p-5 border border-primary-container/10 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-[#fc6a1f]/40 transition-all duration-300 flex flex-col justify-between gap-3"
                 >
                   <div>

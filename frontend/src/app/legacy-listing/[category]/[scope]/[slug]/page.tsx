@@ -64,7 +64,7 @@ function buildOriginalPath(params: Params, searchParams?: SearchParams): string 
       : params.category === "management"
       ? "management-college"
       : "boarding-school";
-  const mid = params.scope === "state" ? "-available-in-" : "-in-";
+  const mid = "-in-";
   const boardPrefix = searchParams?.board ? `/${searchParams.board.toLowerCase()}` : "";
   return `${boardPrefix}/${cat}${mid}${safeDecode(params.slug)}`;
 }
@@ -88,7 +88,7 @@ export function generateMetadata({
         : resolveLegacyCityQuery(decodedSlug).displayName;
     const title = `Best ${boardLabel} Boarding Schools in ${locLabel} | ProEduServ.com`;
     const description = `Compare verified ${boardLabel} affiliated boarding schools in ${locLabel}. Check audited annual fees, facilities, ratings, and admission details for FREE on ProEduServ.com.`;
-    const canonicalPath = `/${boardSlug}/${params.scope === "state" ? "boarding-school-available-in-" : "boarding-school-in-"}${decodedSlug}`;
+    const canonicalPath = `/${boardSlug}/boarding-school-in-${decodedSlug}`;
     const canonical = `${LEGACY_SITE_URL}${canonicalPath}`;
     return {
       title,

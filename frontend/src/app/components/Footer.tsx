@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -67,7 +67,7 @@ export default function Footer() {
         const slug = st.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
         return {
           name: (grp.pattern || "{item}").replace("{item}", st).replace("{category}", rowTitle.split(" ")[0]),
-          slug: `/${singularPrefix}-available-in-${slug}`,
+          slug: `/${singularPrefix}-in-${slug}`,
         };
       });
     }
@@ -365,14 +365,14 @@ export default function Footer() {
                   const prefix =
                     moreModalCat.key === "boarding"
                       ? moreScope === "state"
-                        ? "/boarding-school-available-in-"
+                        ? "/boarding-school-in-"
                         : "/boarding-school-in-"
                       : moreModalCat.key === "management"
                       ? moreScope === "state"
-                        ? "/management-college-available-in-"
+                        ? "/management-college-in-"
                         : "/management-college-in-"
                       : moreScope === "state"
-                      ? "/engineering-college-available-in-"
+                      ? "/engineering-college-in-"
                       : "/engineering-college-in-";
                   const suffix =
                     moreModalCat.key === "boarding"

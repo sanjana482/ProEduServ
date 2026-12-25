@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { aqApi as api } from '../../lib/aqApi';
@@ -1875,9 +1875,9 @@ export const SuperAdminEnterpriseTabs: React.FC<{
                 { label: 'All Boarding (India)', path: '/boarding-schools' },
                 { label: 'Management Wardha (City)', path: '/management-college-in-wardha' },
                 { label: 'Boarding Allahabad (City)', path: '/boarding-school-in-allahabad' },
-                { label: 'Engineering Maharashtra (State)', path: '/engineering-college-available-in-maharashtra' },
-                { label: 'Management Maharashtra (State)', path: '/management-college-available-in-maharashtra' },
-                { label: 'Boarding Uttarakhand (State)', path: '/boarding-school-available-in-uttarakhand' },
+                { label: 'Engineering Maharashtra (State)', path: '/engineering-college-in-maharashtra' },
+                { label: 'Management Maharashtra (State)', path: '/management-college-in-maharashtra' },
+                { label: 'Boarding Uttarakhand (State)', path: '/boarding-school-in-uttarakhand' },
               ].map((preset) => (
                 <button
                   key={preset.path}

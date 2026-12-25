@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
+import { permanentRedirect } from "next/navigation";
 import { AqBoardingSchoolProfileClient } from "../../components/AqBoardingSchoolProfileClient";
 import JsonLd from "../../components/JsonLd";
 import { API_URL } from "../../lib/api";
 import { buildBoardingSchoolFaqs } from "../../lib/richFaqHelpers";
 import { LEGACY_SITE_URL, findLegacyVendorBySlugOrName } from "../../data/legacySeoData";
+import { buildBoardingDetailPath, buildInstitutionDetailSlug, slugifyUrlPart } from "../../lib/urlHelpers";
 
 async function fetchSchoolAndReviews(slug: string) {
   try {
-    const [bsRes, revRes] = await Promise.all([
-      fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { next: { revalidate: 60 } }),
-      fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(slug)}`, { next: { revalidate: 60 } }),
-    ]);
+    const bsRes = await fetch(`${API_URL}/boarding-schools/${encodeURIComponent(slug)}/`, { next: { revalidate: 60 } });
     const school = bsRes.ok ? await bsRes.json() : null;
+    const reviewSlug = school?.slug || slug;
+    const revRes = await fetch(`${API_URL}/portal/reviews/?slug=${encodeURIComponent(reviewSlug)}`, { next: { revalidate: 60 } });
     const revJson = revRes.ok ? await revRes.json() : null;
     return { school, approvedReviews: Array.isArray(revJson?.results) ? revJson.results : [] };
   } catch {
@@ -28,14 +29,14 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       const s = await res.json();
       if (s?.name) {
         const loc = [s.city, s.state].filter(Boolean).join(", ");
-        const leg = findLegacyVendorBySlugOrName(params.slug, s.name);
+        const leg = findLegacyVendorBySlugOrName(s.slug || params.slug, s.name);
         const title = s.seo_title || leg?.title || `${s.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities | ProEduServ`;
         const description =
           s.seo_description ||
           leg?.description ||
           (s.description && String(s.description).slice(0, 155)) ||
           `Explore ${s.name}${loc ? ` in ${loc}` : ""}: curriculum boards, grades, hostel facilities, annual boarding fees, and admissions.`;
-        const canonical = leg?.canonical || `${LEGACY_SITE_URL}/boarding-school/${params.slug}`;
+        const canonical = `${LEGACY_SITE_URL}${buildBoardingDetailPath(s)}`;
         return {
           title,
           description,
@@ -54,6 +55,15 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function BoardingSchoolProfilePage({ params }: { params: { slug: string } }) {
   const { school, approvedReviews } = await fetchSchoolAndReviews(params.slug);
 
+  if (school?.name) {
+    const expectedSlug = buildInstitutionDetailSlug(school);
+    if (params.slug !== expectedSlug) {
+      permanentRedirect(`/boarding-school/${expectedSlug}`);
+    }
+  }
+
+  const canonicalPath = school?.name ? buildBoardingDetailPath(school) : `/boarding-school/${params.slug}`;
+
   const faqs = school?.name ? buildBoardingSchoolFaqs(school) : [];
   const lowFee = Number(school?.annual_fee_min_inr || 0) || 150000;
   const highFee = Number(school?.annual_fee_max_inr || 0) || Math.max(lowFee, 500000);
@@ -70,12 +80,12 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
           pageSchema={{
             type: "WebPage",
             name: `${school.name}${loc ? `, ${loc}` : ""} – Boarding Fees, Admission & Facilities`,
-            url: `/boarding-school/${params.slug}`,
+            url: canonicalPath,
             description: schoolDesc,
           }}
           place={{
             name: `${school.name}${loc ? `, ${loc}` : ""} Campus`,
-            url: `/boarding-school/${params.slug}`,
+            url: canonicalPath,
             description: schoolDesc,
             image: school.cover_image_url || school.logo_url || undefined,
             streetAddress: school.address || [school.city, school.state, "India"].filter(Boolean).join(", "),
@@ -87,13 +97,13 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
           breadcrumbs={[
             { name: "Home", url: "/" },
             { name: "Boarding Schools", url: "/boarding-schools" },
-            ...(school.state ? [{ name: school.state, url: `/boarding-schools/${encodeURIComponent(String(school.state).toLowerCase().replace(/\s+/g, "-"))}` }] : []),
-            { name: school.name, url: `/boarding-school/${params.slug}` },
+            ...(school.state ? [{ name: school.state, url: `/boarding-school-in-${slugifyUrlPart(school.state)}` }] : []),
+            { name: school.name, url: canonicalPath },
           ]}
           organization={{
             type: "School",
             name: school.name,
-            url: `/boarding-school/${params.slug}`,
+            url: canonicalPath,
             description: schoolDesc,
             image: school.cover_image_url || school.logo_url || undefined,
             streetAddress: school.address || undefined,
@@ -116,7 +126,7 @@ export default async function BoardingSchoolProfilePage({ params }: { params: { 
         />
       )}
       <AqBoardingSchoolProfileClient
-        slug={params.slug}
+        slug={school?.slug || params.slug}
         initialSchool={school}
         initialApprovedReviews={approvedReviews}
       />

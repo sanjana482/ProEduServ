@@ -34,11 +34,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.push({ url: full, lastModified: now, changeFrequency, priority });
   };
 
-  for (const p of [...LEGACY_CSV_PATHS, ...ALL_LEGACY_SITEMAP_PATHS]) {
+  for (const rawPath of [...LEGACY_CSV_PATHS, ...ALL_LEGACY_SITEMAP_PATHS]) {
+    const p = rawPath.replace("-available-in-", "-in-");
     const pri =
       p === "/"
         ? 1.0
-        : p.includes("-available-in-") || p.startsWith("/explore/")
+        : p.includes("-in-") || p.startsWith("/explore/")
         ? 0.9
         : p.startsWith("/vendor-details/")
         ? 0.85

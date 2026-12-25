@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -1007,7 +1007,7 @@ export default function EngineeringDiscoveryWidgets({ category = "Engineering" }
                           Explore {activeBoardingCity.city} Boarding Schools →
                         </Link>
                         <Link
-                          href={activeBoardingCity.stateSlug ? `/boarding-school-available-in-${activeBoardingCity.stateSlug}` : "/boarding-schools"}
+                          href={activeBoardingCity.stateSlug ? `/boarding-school-in-${activeBoardingCity.stateSlug}` : "/boarding-schools"}
                           className="px-5 py-3 rounded-xl text-xs sm:text-sm font-bold bg-white text-primary border border-purple-200 hover:bg-surface-container-low transition-all text-center"
                         >
                           {activeBoardingCity.stateSlug ? `All ${activeBoardingCity.state} Schools` : "All Boarding Schools"}

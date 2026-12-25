@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { buildBoardingDetailPath, buildCollegeDetailPath } from "../lib/urlHelpers";
 import { Award, Building2, CheckCircle2, GraduationCap, MapPin, ShieldCheck } from "lucide-react";
 
 export function LegacyVendorFallback({
@@ -114,7 +115,7 @@ export function LegacyVendorFallback({
             {related.map((item) => (
               <Link
                 key={item.id}
-                href={item.kind === "boarding_school" ? `/boarding-school/${item.slug}` : `/college/${item.slug}`}
+                href={item.kind === "boarding_school" ? buildBoardingDetailPath(item) : buildCollegeDetailPath(item)}
                 className="rounded-2xl border border-purple-100 bg-white p-5 hover:border-[#fc6a1f] hover:shadow-md transition block space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">

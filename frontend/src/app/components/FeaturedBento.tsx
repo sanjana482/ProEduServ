@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatViews } from "../lib/formatViews";
 import { resolveMediaOriginUrl } from "../lib/api";
+import { buildBoardingDetailPath, buildCollegeDetailPath } from "../lib/urlHelpers";
 
 /**
  * Homepage "Featured" section – Bento Spotlight layout.
@@ -83,9 +84,13 @@ export function normalize(src: BentoSource, fallbackCategory: string): BentoItem
   const slug = src.slug || "";
 
   // Older manual picks stored "/college/<slug>" even for boarding schools.
-  let href = src.link || (kind === "boarding_school" ? `/boarding-school/${slug}` : `/college/${slug}`);
+  let href =
+    src.link ||
+    (kind === "boarding_school"
+      ? buildBoardingDetailPath({ ...src, slug })
+      : buildCollegeDetailPath({ ...src, slug, category: src.category || fallbackCategory }));
   if (kind === "boarding_school" && href.startsWith("/college/")) {
-    href = href.replace("/college/", "/boarding-school/");
+    href = buildBoardingDetailPath({ ...src, slug: href.replace("/college/", "") });
   }
 
   const boards = (src.boards || []).filter(Boolean);

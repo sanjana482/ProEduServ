@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -145,7 +145,7 @@ export default function AffiliatedDirectoryClient({
           {filtered.map((it) => {
             const targetUrl =
               scope === "state"
-                ? `/${boardSlug}/boarding-school-available-in-${it.slug}`
+                ? `/${boardSlug}/boarding-school-in-${it.slug}`
                 : `/${boardSlug}/boarding-school-in-${it.slug}`;
             return (
               <Link

@@ -74,14 +74,20 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  // Board x State / City boarding school listings (e.g. /cbse/boarding-school-available-in-arunachal-pradesh)
+  // Board x State / City boarding school listings (e.g. /cbse/boarding-school-in-arunachal-pradesh)
   const boardMatch = pl.match(/^\/(cbse|ib|icse|igcse|state-board)\/(boarding-school-available-in-|boarding-school-in-)(.+)$/);
   if (boardMatch) {
     const boardSlug = boardMatch[1];
     const prefix = boardMatch[2];
     const slugPart = p.slice(1 + boardSlug.length + 1 + prefix.length);
     if (slugPart) {
-      const scope = prefix === "boarding-school-available-in-" ? "state" : "city";
+      if (prefix === "boarding-school-available-in-") {
+        return NextResponse.redirect(
+          new URL(`/${boardSlug}/boarding-school-in-${slugPart}${req.nextUrl.search || ""}`, req.url),
+          301
+        );
+      }
+      const scope = INDIAN_STATE_SLUGS.has(slugPart.toLowerCase()) ? "state" : "city";
       const url = req.nextUrl.clone();
       url.pathname = `/legacy-listing/boarding/${scope}/${encodeURIComponent(slugPart)}`;
       url.searchParams.set("board", boardSlug);
@@ -93,6 +99,13 @@ export async function middleware(req: NextRequest) {
   for (const [prefix, category, defaultScope] of LEGACY_PREFIXES) {
     if (pl.startsWith(prefix) && p.length > prefix.length) {
       const slugPart = p.slice(prefix.length);
+      if (prefix.endsWith("-available-in-")) {
+        const cleanPrefix = prefix.replace("-available-in-", "-in-");
+        return NextResponse.redirect(
+          new URL(`${cleanPrefix}${slugPart}${req.nextUrl.search || ""}`, req.url),
+          301
+        );
+      }
       const slugLower = slugPart.toLowerCase();
       const scope =
         defaultScope === "city" && INDIAN_STATE_SLUGS.has(slugLower)

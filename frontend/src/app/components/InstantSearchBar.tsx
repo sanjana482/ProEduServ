@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { API_URL } from "../lib/api";
+import { buildCollegeDetailPath } from "../lib/urlHelpers";
 
 interface SearchResultItem {
   id: string;
@@ -91,7 +92,7 @@ export function InstantSearchBar({
               state: c.state || "",
               kind: "college",
               tag,
-              href: `/college/${c.slug}`,
+              href: buildCollegeDetailPath(c),
             });
           }
         }

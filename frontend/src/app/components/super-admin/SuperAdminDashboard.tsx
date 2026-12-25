@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { buildCollegeDetailPath } from '../../lib/urlHelpers';
 import Logo from '../Logo';
 import { useRouter } from 'next/navigation';
 import {
@@ -1580,7 +1581,7 @@ export const SuperAdminDashboard: React.FC = () => {
                             <td className="py-2.5 pr-4 text-xs uppercase text-slate-500">{c.status || 'published'}</td>
                             <td className="py-2.5 text-right space-x-3 whitespace-nowrap">
                               <a
-                                href={`/college/${c.slug}`}
+                                href={buildCollegeDetailPath(c)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="text-xs text-slate-500 hover:text-primary"

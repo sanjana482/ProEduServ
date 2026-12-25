@@ -1,6 +1,7 @@
 from django.core.cache import cache
 from django.db.models import Exists, F, OuterRef, Q
 from django.db.models.functions import Coalesce
+from django.utils.text import slugify
 from rest_framework import viewsets, filters
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
@@ -98,6 +99,54 @@ def _build_boarding_board_q(board_csv: str) -> Q:
     return q_board
 
 
+def _slugify_part(val: str) -> str:
+    return slugify(str(val or '').replace('&', ' and '))
+
+
+def _build_full_detail_slug(obj) -> str:
+    base_slug = _slugify_part(getattr(obj, 'slug', '') or getattr(obj, 'name', '') or 'institution') or 'institution'
+    city_slug = _slugify_part(getattr(obj, 'city', '') or '')
+    state_slug = _slugify_part(getattr(obj, 'state', '') or '')
+    final_slug = base_slug
+    if (
+        city_slug
+        and final_slug != city_slug
+        and not final_slug.endswith(f'-{city_slug}')
+        and not (state_slug and final_slug.endswith(f'-{city_slug}-{state_slug}'))
+    ):
+        final_slug = f'{final_slug}-{city_slug}'
+    if state_slug and final_slug != state_slug and not final_slug.endswith(f'-{state_slug}'):
+        final_slug = f'{final_slug}-{state_slug}'
+    return final_slug
+
+
+def _resolve_by_slug_or_full_slug(qs, lookup):
+    if not lookup:
+        return None
+    obj = qs.filter(slug=lookup).first()
+    if obj is not None:
+        return obj
+    if hasattr(qs.model, 'canonical_key'):
+        obj = qs.filter(canonical_key=lookup).first()
+        if obj is not None:
+            return obj
+    norm_lookup = _slugify_part(lookup)
+    parts = [p for p in norm_lookup.split('-') if p]
+    for take in (3, 2, 1):
+        if len(parts) >= take:
+            prefix = '-'.join(parts[:take])
+            candidates = list(qs.filter(slug__istartswith=prefix)[:40])
+            for cand in candidates:
+                if _build_full_detail_slug(cand) == norm_lookup:
+                    return cand
+                cand_slug = _slugify_part(cand.slug or '')
+                if cand_slug and norm_lookup.startswith(f'{cand_slug}-'):
+                    state_slug = _slugify_part(cand.state or '')
+                    if state_slug and norm_lookup.endswith(f'-{state_slug}'):
+                        return cand
+    return None
+
+
 class CollegeViewSet(BaseAdminOrReadViewSet):
     queryset = College.objects.all()
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -113,7 +162,7 @@ class CollegeViewSet(BaseAdminOrReadViewSet):
             if obj:
                 self.check_object_permissions(self.request, obj)
                 return obj
-        obj = qs.filter(slug=lookup).first()
+        obj = _resolve_by_slug_or_full_slug(qs, lookup)
         if obj is None:
             from rest_framework.exceptions import NotFound
             raise NotFound('College not found.')
@@ -479,7 +528,7 @@ class BoardingSchoolViewSet(BaseAdminOrReadViewSet):
             if obj:
                 self.check_object_permissions(self.request, obj)
                 return obj
-        obj = qs.filter(slug=lookup).first()
+        obj = _resolve_by_slug_or_full_slug(qs, lookup)
         if obj is None:
             from rest_framework.exceptions import NotFound
             raise NotFound('Boarding school not found.')

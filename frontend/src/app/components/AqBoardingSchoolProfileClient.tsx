@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { buildBoardingDetailPath } from "../lib/urlHelpers";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -1643,7 +1644,7 @@ export function AqBoardingSchoolProfileClient({
                   return (
                     <Link
                       key={s.slug}
-                      href={`/boarding-school/${s.slug}`}
+                      href={buildBoardingDetailPath(s)}
                       className="rounded-xl border border-purple-100 bg-[#faf7fc] p-4 hover:border-[#fc6a1f] hover:shadow-sm transition flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">

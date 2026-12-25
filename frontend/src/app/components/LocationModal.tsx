@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useId, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -477,7 +477,7 @@ export default function LocationModal({
         : "boarding-school";
 
       if (browseTab === "states") {
-        router.push(`/${singularPrefix}-available-in-${itemToApply.slug}`);
+        router.push(`/${singularPrefix}-in-${itemToApply.slug}`);
       } else {
         router.push(`/${singularPrefix}-in-${itemToApply.slug}`);
       }

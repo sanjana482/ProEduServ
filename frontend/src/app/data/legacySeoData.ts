@@ -182,9 +182,11 @@ export function getLegacySeoByPath(rawPath: string): ResolvedLegacySeo {
   const p = normalizeLegacyPath(rawPath);
   const pl = p.toLowerCase();
 
-  const csvHit = LEGACY_CSV_EXACT_MAP[p] || LEGACY_CSV_EXACT_MAP[pl];
+  const plAvail = pl.replace("-in-", "-available-in-");
+  const csvHit = LEGACY_CSV_EXACT_MAP[p] || LEGACY_CSV_EXACT_MAP[pl] || LEGACY_CSV_EXACT_MAP[plAvail];
   if (csvHit) {
-    const canonPath = pl === "/terms-conditions" || pl === "/engineering-college-in-kotputli-behror" ? "/" : p;
+    const cleanP = p.replace("-available-in-", "-in-");
+    const canonPath = pl === "/terms-conditions" || pl === "/engineering-college-in-kotputli-behror" ? "/" : cleanP;
     const prefixRulesForCsv: Array<[string, LegacyPatternCode, "boarding" | "engineering" | "management", "city" | "state"]> = [
       ["/boarding-school-in-", "bc", "boarding", "city"],
       ["/engineering-college-in-", "ec", "engineering", "city"],
@@ -234,8 +236,9 @@ export function getLegacySeoByPath(rawPath: string): ResolvedLegacySeo {
     };
   }
 
-  const patHit = LEGACY_PATTERN_ENTRIES[p] || LEGACY_PATTERN_ENTRIES[pl];
+  const patHit = LEGACY_PATTERN_ENTRIES[p] || LEGACY_PATTERN_ENTRIES[pl] || LEGACY_PATTERN_ENTRIES[plAvail];
   if (patHit) {
+    const cleanP = p.replace("-available-in-", "-in-");
     const [code, label] = patHit;
     const seo = renderLegacyPatternSeo(code, label);
     const category =
@@ -248,10 +251,10 @@ export function getLegacySeoByPath(rawPath: string): ResolvedLegacySeo {
         : undefined;
     const scope = code === "bc" || code === "ec" || code === "mc" ? "city" : code === "bs" || code === "es" || code === "ms" ? "state" : undefined;
     return {
-      path: p,
+      path: cleanP,
       title: seo.title,
       description: seo.description,
-      canonical: `${LEGACY_SITE_URL}${p}`,
+      canonical: `${LEGACY_SITE_URL}${cleanP}`,
       foundInCsv: true,
       label,
       category,
@@ -425,11 +428,13 @@ export function getCanonicalForModernListing(
     }
   }
   if (stateSlug && stateSlug !== "india" && stateSlug !== "all" && stateSlug !== "all-india") {
-    const sPath = `${prefixState}${stateSlug.toLowerCase().trim()}`;
-    if (LEGACY_PATTERN_ENTRIES[sPath]) {
-      const [code, label] = LEGACY_PATTERN_ENTRIES[sPath];
+    const cleanS = stateSlug.toLowerCase().trim();
+    const sPath = `${prefixState}${cleanS}`;
+    const newSPath = `${prefixCity}${cleanS}`;
+    if (LEGACY_PATTERN_ENTRIES[sPath] || LEGACY_PATTERN_ENTRIES[newSPath]) {
+      const [code, label] = LEGACY_PATTERN_ENTRIES[sPath] || LEGACY_PATTERN_ENTRIES[newSPath];
       const seo = renderLegacyPatternSeo(code, label);
-      return { path: sPath, ...seo };
+      return { path: newSPath, ...seo };
     }
   }
   return null;

@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { buildBoardingDetailPath, buildCollegeDetailPath } from "./lib/urlHelpers";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import HomeAdditionalSections from "./components/HomeAdditionalSections";
@@ -69,7 +70,9 @@ export default function HomeClient() {
         image: resolveMediaOriginUrl(obj.cover_image_url || obj.cover_image || ""),
         logo: resolveMediaOriginUrl(obj.logo_url || obj.logo || ""),
         description: obj.description || obj.short_description || "",
-        link: isSchool ? `/boarding-school/${slug}` : `/college/${slug}`,
+        link: isSchool
+          ? buildBoardingDetailPath({ ...obj, slug })
+          : buildCollegeDetailPath({ ...obj, slug, category: row.section === "engineering" ? "engineering" : "management" }),
       };
     };
     fetch(`${apiBase}/featured-showcase/?section=all`, { cache: "no-store" })
@@ -674,7 +677,7 @@ export default function HomeClient() {
                 </div>
                 <div className="space-y-2.5">
                   <Link
-                    href={`/boarding-school-available-in-${statePickerTarget.slug}`}
+                    href={`/boarding-school-in-${statePickerTarget.slug}`}
                     onClick={() => setStatePickerTarget(null)}
                     className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
                   >
@@ -688,7 +691,7 @@ export default function HomeClient() {
                     <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
                   </Link>
                   <Link
-                    href={`/engineering-college-available-in-${statePickerTarget.slug}`}
+                    href={`/engineering-college-in-${statePickerTarget.slug}`}
                     onClick={() => setStatePickerTarget(null)}
                     className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
                   >
@@ -702,7 +705,7 @@ export default function HomeClient() {
                     <span className="material-symbols-outlined text-lg group-hover:translate-x-1 transition-transform">arrow_forward</span>
                   </Link>
                   <Link
-                    href={`/management-college-available-in-${statePickerTarget.slug}`}
+                    href={`/management-college-in-${statePickerTarget.slug}`}
                     onClick={() => setStatePickerTarget(null)}
                     className="flex items-center justify-between p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:bg-[#430d6e] hover:text-white group transition"
                   >
