@@ -1,0 +1,26 @@
+# ==============================================================================
+# Mailcow Mail VPS — Daily 15-Day Auto-Expunge Cron Job
+# ==============================================================================
+# INSTALL ON THE MAIL VPS (NOT on Django / Render!).
+# Recommended path on the Mail VPS:
+#   /etc/cron.d/mailcow-expunge-15d
+#
+# Ensure root ownership & permissions (required by /etc/cron.d):
+#   sudo chown root:root /etc/cron.d/mailcow-expunge-15d
+#   sudo chmod 644 /etc/cron.d/mailcow-expunge-15d
+#
+# Adjust MAILCOW_DIR if mailcow-dockerized is installed outside /opt/mailcow-dockerized.
+#
+# WARNING — PERMANENT & GLOBAL:
+# `doveadm expunge -A mailbox '*' SAVEDBEFORE 15d` PERMANENTLY deletes EVERY
+# message saved more than 15 days ago across ALL mailboxes and ALL folders
+# (INBOX, Sent, Drafts, Junk, Trash, Archive) on the Mailcow server.
+# Expunged mail cannot be recovered unless you have external backups.
+# ==============================================================================
+
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+MAILCOW_DIR=/opt/mailcow-dockerized
+
+# Runs daily at 03:15 UTC on the Mail VPS host
+15 3 * * * root cd /opt/mailcow-dockerized && docker compose exec -T dovecot-mailcow doveadm expunge -A mailbox '*' SAVEDBEFORE 15d >> /var/log/mailcow-expunge-15d.log 2>&1

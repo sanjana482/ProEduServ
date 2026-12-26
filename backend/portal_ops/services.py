@@ -4,6 +4,7 @@ import urllib.error
 import ssl
 import socket
 import smtplib
+import html
 import json
 import os
 import random
@@ -293,6 +294,55 @@ def _http_post_json(url: str, payload: dict, headers: dict, timeout: float = 12.
         return False, str(exc)
 
 
+def _clean_header_value(val: str) -> str:
+    return re.sub(r"[\r\n]+", " ", str(val or "")).strip()
+
+
+def _clean_header_name(val: str) -> str:
+    return re.sub(r"[\r\n<>\"]+", " ", str(val or "")).strip()[:100]
+
+
+def _format_reply_to_header(email_addr: str, display_name: str = "") -> str:
+    clean_addr = _clean_header_value(email_addr)
+    clean_name = _clean_header_name(display_name)
+    if not clean_addr or "@" not in clean_addr:
+        return ""
+    if clean_name:
+        return f"{clean_name} <{clean_addr}>"
+    return clean_addr
+
+
+def _inject_sender_attribution(
+    body_html: str,
+    sender_label: str,
+    sender_email: str,
+    official_from_email: str,
+    reply_to_email: str = "",
+) -> str:
+    """Append a clear professional attribution banner showing who submitted/sent the email, via which official address, and where replies go."""
+    if not body_html or 'data-pes-attribution="1"' in body_html:
+        return body_html
+    safe_sender = html.escape(sender_label or "ProEduServ")
+    safe_sender_email = html.escape(sender_email or "")
+    safe_official = html.escape(official_from_email or "noreply@proeduserv.com")
+    safe_reply = html.escape(reply_to_email or official_from_email or "")
+    sender_part = f"<strong>{safe_sender}</strong>" + (f" ({safe_sender_email})" if safe_sender_email else "")
+    banner = (
+        '<div data-pes-attribution="1" style="margin:18px 0 4px;padding:12px 14px;background:#faf7fc;'
+        'border:1px solid #e7dcf5;border-left:4px solid #6b21a8;border-radius:10px;font-size:12px;line-height:1.55;color:#475569;">'
+        f'<div><strong>From:</strong> {sender_part}</div>'
+        f'<div><strong>Delivered via:</strong> ProEduServ Official Mail (<code>{safe_official}</code>)</div>'
+        + (f'<div><strong>Reply-To:</strong> Clicking <em>Reply</em> sends directly to <code>{safe_reply}</code></div>' if safe_reply else '')
+        + '</div>'
+    )
+    marker = '<tr><td style="background:#faf7fc;border-top:1px solid #ede4f7;'
+    if marker in body_html:
+        return body_html.replace(marker, f'<tr><td style="padding:0 30px 18px;">{banner}</td></tr>{marker}', 1)
+    if "</body>" in body_html:
+        return body_html.replace("</body>", banner + "</body>", 1)
+    return body_html + banner
+
+
 def _send_via_https_provider(
     recipient: str,
     subject: str,
@@ -301,6 +351,8 @@ def _send_via_https_provider(
     from_name: str,
     from_email: str,
     template_slug: str,
+    reply_to: str = "",
+    reply_to_name: str = "",
 ) -> tuple[bool, str] | None:
     """
     Send email over HTTPS Port 443 (works reliably on Render Free Tier where SMTP 587/465 is blocked).
@@ -327,15 +379,18 @@ def _send_via_https_provider(
                 or custom_from
                 or "noreply@proeduserv.com"
             )
+        explicit_rt = _clean_header_value(reply_to) if reply_to and "@" in reply_to else ""
         reply_to_email = (
-            (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
+            explicit_rt
+            or (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
             or sender_email
         )
+        reply_to_hdr_name = _clean_header_name(reply_to_name) or _clean_header_name(from_name) or "ProEduServ"
         ok, info = _http_post_json(
             "https://api.brevo.com/v3/smtp/email",
             {
-                "sender": {"name": from_name or "ProEduServ", "email": sender_email},
-                "replyTo": {"name": from_name or "ProEduServ", "email": reply_to_email},
+                "sender": {"name": _clean_header_name(from_name) or "ProEduServ", "email": sender_email},
+                "replyTo": {"name": reply_to_hdr_name, "email": reply_to_email},
                 "to": [{"email": recipient}],
                 "subject": subject,
                 "htmlContent": body_html or f"<p>{plain_text}</p>",
@@ -366,11 +421,14 @@ def _send_via_https_provider(
                 or os.getenv("DEFAULT_FROM_EMAIL", "").strip()
                 or "onboarding@resend.dev"
             )
+        explicit_rt_r = _format_reply_to_header(reply_to, reply_to_name)
         resend_reply_to = (
-            (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
+            explicit_rt_r
+            or (custom_from if custom_from and "@" in custom_from and custom_from.lower() not in ("noreply@proeduserv.com", "noreply@proeduserv.in") else "")
             or sender_email
         )
-        formatted = f"{from_name} <{sender_email}>" if "<" not in sender_email else sender_email
+        clean_fn_r = _clean_header_name(from_name) or "ProEduServ"
+        formatted = f"{clean_fn_r} <{sender_email}>" if "<" not in sender_email else sender_email
         ok, info = _http_post_json(
             "https://api.resend.com/emails",
             {
@@ -397,9 +455,10 @@ def _send_via_https_provider(
             "subject": subject,
             "html": body_html or f"<p>{plain_text}</p>",
             "text": plain_text,
-            "from_name": from_name or "ProEduServ",
+            "from_name": _clean_header_name(from_name) or "ProEduServ",
             "from_email": (from_email or "").strip(),
-            "reply_to": (from_email or "").strip(),
+            "reply_to": _clean_header_value(reply_to) if reply_to and "@" in reply_to else (from_email or "").strip(),
+            "reply_to_name": _clean_header_name(reply_to_name),
             "secret": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
         }
         ok, info = _http_post_json(webhook_url, payload, {}, timeout=15.0)
@@ -436,9 +495,11 @@ def _send_smtp_ipv4(
     plain_text: str,
     body_html: str,
     timeout: float = 8.0,
+    reply_to_header: str = "",
 ) -> None:
     from email.utils import formatdate, make_msgid
-    _reply_addr = formatted_from.split("<", 1)[1].split(">", 1)[0].strip() if "<" in formatted_from else formatted_from
+    _fallback_reply = formatted_from.split("<", 1)[1].split(">", 1)[0].strip() if "<" in formatted_from else formatted_from
+    _reply_addr = _clean_header_value(reply_to_header) if reply_to_header and "@" in reply_to_header else _fallback_reply
     msg = EmailMultiAlternatives(
         subject=subject,
         body=plain_text,
@@ -466,7 +527,17 @@ def _send_smtp_ipv4(
             server.sendmail(formatted_from, [recipient], raw_bytes)
 
 
-def send_portal_email(recipient: str, subject: str, body_html: str, template_slug: str = "", extra_console_note: str = "", from_email_override: str = "") -> tuple[bool, str]:
+def send_portal_email(
+    recipient: str,
+    subject: str,
+    body_html: str,
+    template_slug: str = "",
+    extra_console_note: str = "",
+    from_email_override: str = "",
+    reply_to: str = "",
+    reply_to_name: str = "",
+    from_name_override: str = "",
+) -> tuple[bool, str]:
     """
     Provider-agnostic email service for ProEduServ:
     1. Prefers HTTPS Port 443 providers (BREVO_API_KEY, RESEND_API_KEY, or EMAIL_WEBHOOK_URL)
@@ -502,7 +573,7 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
     elif use_tls and use_ssl:
         use_ssl = False
 
-    from_name = (cfg.from_name if cfg and cfg.from_name else "ProEduServ").strip()
+    from_name = _clean_header_name(from_name_override) or (cfg.from_name if cfg and cfg.from_name else "ProEduServ").strip()
     raw_from = (from_email_override or addrs["from_email"] or "").strip()
     if "@" in username:
         if not raw_from or raw_from.lower() == "noreply@proeduserv.com":
@@ -528,6 +599,8 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
         from_name=from_name,
         from_email=from_email,
         template_slug=template_slug,
+        reply_to=reply_to,
+        reply_to_name=reply_to_name,
     )
     if https_result is not None:
         return https_result
@@ -578,6 +651,7 @@ def send_portal_email(recipient: str, subject: str, body_html: str, template_slu
                 plain_text=plain_text,
                 body_html=body_html,
                 timeout=8.0,
+                reply_to_header=_format_reply_to_header(reply_to, reply_to_name),
             )
             EmailLog.objects.create(recipient=recipient, subject=subject, template_slug=template_slug, status="sent")
             return True, "sent"
@@ -1636,12 +1710,54 @@ def send_email(event: str, receiver_type: str, data: dict | None = None) -> tupl
         recipient = (payload.get("email") or "").strip()
 
     slug_used = tpl.slug if tpl else f"{ev}_{rt}"
+    reply_to_addr = _clean_header_value(payload.get("reply_to") or "")
+    reply_to_disp = _clean_header_name(payload.get("reply_to_name") or "")
+    from_name_ovr = _clean_header_name(payload.get("from_name_override") or "")
+    official_from = (addrs["from_email"] or "noreply@proeduserv.com").strip()
+
+    if ev in ("enquiry_submitted", "counsellor_request", "review_submitted"):
+        if rt in ("school", "admin", "lead"):
+            sender_email = _clean_header_value(payload.get("user_email") or payload.get("email") or "")
+            sender_name = _clean_header_name(payload.get("name") or payload.get("parent_name") or "Parent / Student")
+            if not reply_to_addr and "@" in sender_email and sender_email.lower() != "not provided":
+                reply_to_addr = sender_email
+                reply_to_disp = sender_name
+            if not from_name_ovr:
+                from_name_ovr = f"{sender_name} via ProEduServ"
+            body = _inject_sender_attribution(
+                body,
+                sender_label=sender_name,
+                sender_email=sender_email if "@" in sender_email else "",
+                official_from_email=official_from,
+                reply_to_email=reply_to_addr,
+            )
+        elif rt == "parent":
+            inst_label = _clean_header_name(payload.get("institution") or "ProEduServ Admissions Desk")
+            official_reply = _clean_header_value(payload.get("school_reply_email") or "")
+            if not official_reply or "@" not in official_reply:
+                official_reply = (addrs.get("to_email") or official_from).strip()
+            if not reply_to_addr and "@" in official_reply:
+                reply_to_addr = official_reply
+                reply_to_disp = inst_label
+            if not from_name_ovr:
+                from_name_ovr = f"{inst_label} via ProEduServ" if payload.get("institution") else "ProEduServ Admissions"
+            body = _inject_sender_attribution(
+                body,
+                sender_label=inst_label,
+                sender_email=official_from,
+                official_from_email=official_from,
+                reply_to_email=reply_to_addr,
+            )
+
     ok, info = send_portal_email(
         recipient=recipient,
         subject=subject,
         body_html=body,
         template_slug=slug_used,
-        from_email_override=addrs["from_email"],
+        from_email_override=official_from,
+        reply_to=reply_to_addr,
+        reply_to_name=reply_to_disp,
+        from_name_override=from_name_ovr,
     )
     # Also notify configured Lead Email when a lead event happens to an external lead
     if rt == "lead" and addrs["lead_email"] and addrs["lead_email"].lower() != recipient.lower():
@@ -1650,7 +1766,10 @@ def send_email(event: str, receiver_type: str, data: dict | None = None) -> tupl
             subject=f"[Lead Copy] {subject}",
             body_html=body,
             template_slug=f"{slug_used}_copy",
-            from_email_override=addrs["from_email"],
+            from_email_override=official_from,
+            reply_to=reply_to_addr,
+            reply_to_name=reply_to_disp,
+            from_name_override=from_name_ovr,
         )
     return ok, info
 

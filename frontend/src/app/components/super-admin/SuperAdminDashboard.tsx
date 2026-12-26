@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Trash2,
   ArrowLeft,
+  Mail,
 } from 'lucide-react';
 import { aqApi as api } from '../../lib/aqApi';
 import { InstitutionRepeaterEditor } from './InstitutionRepeaterEditor';
@@ -24,9 +25,10 @@ import { SuperAdminEnterpriseTabs, type EnterpriseTabId } from './SuperAdminEnte
 import { HomepageControlEditor } from './HomepageControlEditor';
 import { WebsiteCmsSections, type WebsiteBuilderTab } from './WebsiteCmsSections';
 import { OneShotAndCommStudio } from './OneShotAndCommStudio';
+import { MailboxesManagerTab } from './MailboxesManagerTab';
 import { NotificationBell } from '../portal/NotificationBell';
 
-type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | 'one-shot-seo' | 'email-broadcast' | WebsiteBuilderTab | EnterpriseTabId;
+type TabId = 'overview' | 'cms' | 'colleges' | 'edit-institution' | 'review-queue' | 'seo' | 'add-new' | 'leads' | 'one-shot-seo' | 'email-broadcast' | 'mailboxes' | WebsiteBuilderTab | EnterpriseTabId;
 type ImportMode = 'form' | 'excel' | 'csv' | 'json';
 
 const SUPER_ADMIN_TAB_KEY = 'pes_superadmin_active_tab';
@@ -39,7 +41,7 @@ const SUPER_ADMIN_VALID_TABS = new Set<string>([
   'one-shot-seo', 'email-broadcast',
   'footer-builder', 'counselling-modal', 'cookie-banner', 'entrance-exams', 'master-locations',
   'approvals', 'registered-parents', 'reviews-activity', 'institution-enquiries',
-  'content', 'landing-pages', 'rankings', 'plans', 'team', 'site-control',
+  'content', 'landing-pages', 'rankings', 'plans', 'team', 'site-control', 'mailboxes',
   'master-data', 'logs', 'duplicates', 'tickets',
 ]);
 
@@ -767,6 +769,7 @@ export const SuperAdminDashboard: React.FC = () => {
                   { id: 'plans', icon: <PlusCircle className="w-4 h-4" />, label: 'Plans & Billing' },
                   { id: 'team', icon: <LayoutDashboard className="w-4 h-4" />, label: 'Team & RBAC' },
                   { id: 'site-control', icon: <Home className="w-4 h-4" />, label: 'Site, SMTP & Popup' },
+                  { id: 'mailboxes', icon: <Mail className="w-4 h-4" />, label: 'Mailboxes' },
                   { id: 'master-data', icon: <Building2 className="w-4 h-4" />, label: 'Master Data & Synonyms' },
                   { id: 'logs', icon: <AlertTriangle className="w-4 h-4" />, label: 'Logs & Revert' },
                 ],
@@ -1793,6 +1796,9 @@ export const SuperAdminDashboard: React.FC = () => {
               onNotify={(m) => setMsg(m)}
             />
           )}
+        {!initialLoading && tab === 'mailboxes' && (
+          <MailboxesManagerTab onNotify={(m) => setMsg(m)} />
+        )}
         {!initialLoading &&
           (['institution-enquiries', 'approvals', 'registered-parents', 'reviews-activity', 'duplicates', 'tickets', 'team', 'plans', 'content', 'landing-pages', 'site-control', 'master-data', 'rankings', 'logs'] as string[]).includes(tab) && (
             <SuperAdminEnterpriseTabs

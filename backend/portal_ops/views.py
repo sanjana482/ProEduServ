@@ -912,7 +912,18 @@ def superadmin_ticket_reply(request, ticket_id):
     if msg:
         TicketReply.objects.create(ticket=t, author_name=request.user.username, author_role="staff", message=msg)
         notify_user(t.sender_email, f"Reply on {t.ticket_no}", msg[:120], "ticket", "/parent")
-        send_portal_email(t.sender_email, f"Update on Ticket {t.ticket_no}", f"<p>Hello {t.sender_name},</p><p>{msg}</p>", "ticket_reply")
+        from .services import get_superadmin_email_addresses
+        _addrs = get_superadmin_email_addresses()
+        _reply_to = (_addrs.get("to_email") or _addrs.get("from_email") or "").strip()
+        send_portal_email(
+            t.sender_email,
+            f"Update on Ticket {t.ticket_no}",
+            f"<p>Hello {t.sender_name},</p><p>{msg}</p>",
+            "ticket_reply",
+            reply_to=_reply_to,
+            reply_to_name="ProEduServ Support",
+            from_name_override="ProEduServ Support",
+        )
     log_audit(request, "tickets", "reply", t.id, t.ticket_no, new_value={"status": t.status, "reply": msg})
     return Response({"ok": True})
 
@@ -1668,6 +1679,9 @@ def superadmin_master_data(request, item_id=None):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def superadmin_email_settings(request):
+    denied = _require_admin_perm(request, "settings", "view" if request.method == "GET" else "edit")
+    if denied:
+        return denied
     ensure_defaults()
     cfg, _ = EmailConfig.objects.get_or_create(id=1)
     if request.method == "GET":
@@ -1740,6 +1754,9 @@ def superadmin_email_settings(request):
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def superadmin_send_test_email(request):
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
     to_email = (request.data.get("email") or request.user.email or "").strip()
     if not to_email:
         return Response({"error": "Recipient email required."}, status=400)
@@ -1752,6 +1769,9 @@ def superadmin_send_test_email(request):
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def superadmin_rankings(request):
+    denied = _require_admin_perm(request, "rankings", "view" if request.method == "GET" else "edit")
+    if denied:
+        return denied
     if request.method == "GET":
         return Response({"results": list(InstitutionRank.objects.values("id", "institution_id", "institution_kind", "institution_name", "scope", "scope_value", "rank_position", "is_pinned"))})
     denied = _require_admin_perm(request, "rankings", "edit")
@@ -2322,17 +2342,28 @@ def portal_enquiries_create(request):
         "class_name": enq.class_name,
         "city": enq.user_city or enq.institution_city or "India",
     }
-    if enq.email:
-        try:
-            send_email("enquiry_submitted", "parent", enq_ctx)
-        except Exception:
-            pass
     owner_acc = PortalAccount.objects.filter(role="school").filter(
         Q(institution_name__iexact=inst_name) | (Q(linked_school_id=enq.institution_id) if enq.institution_id else Q(pk=-1))
     ).first()
+    school_reply = (owner_acc.email or "").strip() if owner_acc and owner_acc.email else ""
+    if enq.email:
+        try:
+            send_email("enquiry_submitted", "parent", {**enq_ctx, "school_reply_email": school_reply})
+        except Exception:
+            pass
     if owner_acc and owner_acc.email:
         try:
-            send_email("enquiry_submitted", "school", {**enq_ctx, "email": owner_acc.email})
+            send_email(
+                "enquiry_submitted",
+                "school",
+                {
+                    **enq_ctx,
+                    "email": owner_acc.email,
+                    "user_email": enq.email or "",
+                    "reply_to": enq.email or "",
+                    "reply_to_name": parent_name,
+                },
+            )
         except Exception:
             pass
     try:
@@ -3156,3 +3187,178 @@ def superadmin_institution_quick_edit(request, kind, inst_id):
     obj.save()
     log_audit(request, "institutions", "quick_edit", obj.id, f"{kind}: {obj.name}")
     return Response({"ok": True, "message": f"Updated '{obj.name}' successfully!"})
+
+
+# ==============================================================================
+# MAILBOX & ALIAS MANAGEMENT (MAILCOW HTTPS API, RBAC + AUDIT LOGGED)
+# ==============================================================================
+
+
+@api_view(["GET", "POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailboxes(request):
+    action = "view" if request.method == "GET" else "edit"
+    denied = _require_admin_perm(request, "settings", action)
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    try:
+        if request.method == "GET":
+            return Response({"ok": True, **mailcow_service.list_mailboxes()})
+
+        if request.method == "DELETE":
+            target = (request.data.get("email") or request.GET.get("email") or "").strip()
+            res = mailcow_service.delete_mailbox(target)
+            log_audit(request, "settings", "mailbox_delete", res["email"], res["email"])
+            return Response({"ok": True, **res})
+
+        d = request.data or {}
+        local_part = (d.get("name") or d.get("local_part") or d.get("localPart") or "").strip()
+        display_name = (d.get("display_name") or d.get("displayName") or "").strip()
+        password = d.get("password") or ""
+        quota_mb = d.get("quota_mb", d.get("quotaMb", mailcow_service.DEFAULT_MAILBOX_QUOTA_MB))
+        created = mailcow_service.create_mailbox(
+            local_part=local_part,
+            password=password,
+            display_name=display_name,
+            quota_mb=quota_mb,
+        )
+        # Never store or log mailbox passwords in AuditLog
+        log_audit(
+            request,
+            "settings",
+            "mailbox_create",
+            created["email"],
+            created["email"],
+            new_value={"quota_mb": created["quota_mb"], "active": True},
+        )
+        return Response({"ok": True, "mailbox": created}, status=201)
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailbox_reset_password(request):
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    d = request.data or {}
+    email = (d.get("email") or "").strip()
+    new_password = d.get("password") or ""
+    try:
+        res = mailcow_service.reset_mailbox_password(email, new_password)
+        # Never store or log mailbox passwords in AuditLog
+        log_audit(
+            request,
+            "settings",
+            "mailbox_reset_password",
+            res["email"],
+            res["email"],
+            new_value={"password_reset": True},
+        )
+        return Response({"ok": True, **res})
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailbox_toggle_status(request):
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    d = request.data or {}
+    email = (d.get("email") or "").strip()
+    if "active" not in d:
+        return Response({"ok": False, "error": "'active' boolean field is required."}, status=400)
+    active = bool(d.get("active"))
+    try:
+        res = mailcow_service.set_mailbox_active(email, active)
+        log_audit(
+            request,
+            "settings",
+            "mailbox_status",
+            res["email"],
+            res["email"],
+            new_value={"active": res["active"]},
+        )
+        return Response({"ok": True, **res})
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
+
+
+@api_view(["POST", "DELETE"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailbox_delete(request):
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    d = request.data or {}
+    email = (d.get("email") or request.GET.get("email") or "").strip()
+    try:
+        res = mailcow_service.delete_mailbox(email)
+        log_audit(request, "settings", "mailbox_delete", res["email"], res["email"])
+        return Response({"ok": True, **res})
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailbox_aliases(request):
+    action = "view" if request.method == "GET" else "edit"
+    denied = _require_admin_perm(request, "settings", action)
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    try:
+        if request.method == "GET":
+            return Response({"ok": True, **mailcow_service.list_aliases()})
+
+        d = request.data or {}
+        address = (d.get("address") or d.get("name") or "").strip()
+        goto = (d.get("goto") or "").strip()
+        active = bool(d.get("active", True))
+        created = mailcow_service.create_alias(address, goto, active=active)
+        log_audit(
+            request,
+            "settings",
+            "alias_create",
+            created["address"],
+            f"{created['address']} -> {created['goto']}",
+        )
+        return Response({"ok": True, "alias": created}, status=201)
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
+
+
+@api_view(["DELETE", "POST"])
+@permission_classes([IsAuthenticated])
+def superadmin_mailbox_alias_delete(request, alias_id=None):
+    denied = _require_admin_perm(request, "settings", "edit")
+    if denied:
+        return denied
+
+    from . import mailcow_service
+
+    target_id = str(alias_id or (request.data or {}).get("id") or request.GET.get("id") or "").strip()
+    try:
+        res = mailcow_service.delete_alias(target_id)
+        log_audit(request, "settings", "alias_delete", res["id"], f"alias:{res['id']}")
+        return Response({"ok": True, **res})
+    except mailcow_service.MailcowError as exc:
+        return Response({"ok": False, "error": exc.message}, status=exc.status_code)
