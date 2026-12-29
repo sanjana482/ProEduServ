@@ -10,7 +10,7 @@ from typing import Any
 from django.conf import settings
 
 DEFAULT_MAILBOX_QUOTA_MB = 1024
-DOMAIN_QUOTA_MB = 1024
+DOMAIN_QUOTA_MB = int(os.getenv("MAIL_DOMAIN_QUOTA_MB", "10240"))
 MIN_MAILBOX_QUOTA_MB = 10
 LOCAL_PART_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
 EMAIL_RE = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$", re.IGNORECASE)
