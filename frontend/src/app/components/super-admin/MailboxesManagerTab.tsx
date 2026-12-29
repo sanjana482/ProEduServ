@@ -57,7 +57,7 @@ export const MailboxesManagerTab: React.FC<Props> = ({ onNotify }) => {
   // Create mailbox form state (ephemeral password, cleared immediately after submit)
   const [newName, setNewName] = useState('');
   const [newDisplayName, setNewDisplayName] = useState('');
-  const [newQuotaMb, setNewQuotaMb] = useState('100');
+  const [newQuotaMb, setNewQuotaMb] = useState('1024');
   const [newPassword, setNewPassword] = useState('');
   const [showNewPw, setShowNewPw] = useState(false);
   const [creatingMb, setCreatingMb] = useState(false);

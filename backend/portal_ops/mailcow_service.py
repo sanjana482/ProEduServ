@@ -9,7 +9,7 @@ from typing import Any
 
 from django.conf import settings
 
-DEFAULT_MAILBOX_QUOTA_MB = 100
+DEFAULT_MAILBOX_QUOTA_MB = 1024
 DOMAIN_QUOTA_MB = 1024
 MIN_MAILBOX_QUOTA_MB = 10
 LOCAL_PART_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$")
@@ -212,6 +212,9 @@ def _mailcow_request(method: str, endpoint: str, payload: Any = None, timeout: f
 
     req = urllib.request.Request(full_url, data=data_bytes, headers=headers, method=method.upper())
     ctx = ssl.create_default_context()
+    if (urllib.parse.urlparse(base_url).hostname or "").lower() in ("127.0.0.1", "localhost"):
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
     try:
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
             raw = resp.read().decode("utf-8", errors="replace").strip()
